@@ -211,12 +211,12 @@ test("deployer et redeployer s'executent depuis la liste via les demandeurs part
   assert.match(tableau, /patchLiaisonSite\(edition\.site\.id, corps\)/);
 });
 
-test("les libelles « absent » trompeurs disparaissent de la liste au profit de libelleLiaison", () => {
+test("les libelles « absent » trompeurs disparaissent de la liste au profit de decisionLiaisonFournisseur", () => {
   const tableau = lire("../components/admin/tableau-sites.tsx");
   assert.doesNotMatch(tableau, /GitHub · \{repo \? "lié" : "absent"\}/);
   assert.doesNotMatch(tableau, /Vercel · \{site\.deploiement\?\.\vercel_project_id \? "lié" : "absent"\}/);
-  assert.match(tableau, /GitHub · \{libelleLiaison\(Boolean\(repo\), urlReelle\)\}/);
-  assert.match(tableau, /Vercel · \{libelleLiaison\(Boolean\(site\.deploiement\?\.vercel_project_id\), urlReelle\)\}/);
+  assert.match(tableau, /GitHub · \{decisionGithub\.libelle\}/);
+  assert.match(tableau, /Vercel · \{decisionVercel\.libelle\}/);
 });
 
 test("une adresse fictive n'est jamais rendue comme un lien dans la liste", () => {

@@ -19,6 +19,7 @@ import {
 import { libelleTypeSite } from "./type-site";
 import { LIBELLES } from "../admin-billing";
 import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
+import { estCauseJetonVercelInvalide, libelleCauseStatutSite } from "./causes-sites";
 import { libelleCible } from "./integrations";
 import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSiteAnalytics } from "./panneau-site-analytics";
@@ -30,6 +31,7 @@ import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentifi
 import {
   adressePubliqueInvalide,
   chargerSuggestionsSite,
+  decisionLiaisonFournisseur,
   corpsLiaisonAdresse,
   corpsLiaisonDepot,
   corpsLiaisonProjet,
@@ -651,6 +653,44 @@ export function FicheSite({
   const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
   const supabase = integrationsDuSite?.supabase ?? null;
+  // Deux faits par fournisseur, comme dans la liste : le rattachement en base
+  // (le detail `development` ci-dessous) et la connexion fournisseur prouvee
+  // par les integrations deja chargees pour cette section. Un depot lu
+  // (`depotGitHub`) ou une lecture Vercel sans erreur prouve la connexion ;
+  // l'erreur explicite des integrations est la cause ; sans integrations
+  // chargees, ni preuve ni cause ne sont inventees.
+  const decisionGithubFiche = decisionLiaisonFournisseur({
+    present: Boolean(detail?.development?.github_repository),
+    preuveVerifiee: Boolean(depotGitHub),
+    causeCourte: depotGitHub ? null : (integrationsDuSite?.github.error ?? null),
+    titreAbsent: "Aucun dépôt GitHub référencé pour ce site",
+    titreLieNonVerifie: "Connexion fournisseur non vérifiée depuis cette fiche",
+    titreConnecte: "Dépôt GitHub lu avec succès lors du chargement des intégrations",
+  });
+  const erreurVercelFiche = integrationsDuSite?.vercel.error ?? null;
+  const decisionVercelFiche = decisionLiaisonFournisseur({
+    present: Boolean(detail?.development?.vercel_project_id),
+    preuveVerifiee: Boolean(integrationsDuSite) && !erreurVercelFiche,
+    causeCourte: erreurVercelFiche
+      ? libelleCauseStatutSite({ code: null, message: erreurVercelFiche })
+      : null,
+    jetonVercelInvalide: estCauseJetonVercelInvalide({ code: null, message: erreurVercelFiche }),
+    titreAbsent: "Aucun projet Vercel référencé pour ce site",
+    titreLieNonVerifie: "Connexion fournisseur non vérifiée depuis cette fiche",
+    titreConnecte: "Projet Vercel interrogé avec succès lors du chargement des intégrations",
+  });
+  const libelleConnexionGithubFiche =
+    decisionGithubFiche.etat === "lie-connecte"
+      ? "Connecté"
+      : decisionGithubFiche.etat === "lie-a-verifier"
+        ? `Connexion à vérifier — ${decisionGithubFiche.causeCourte ?? ""}`
+        : "Non vérifiée";
+  const libelleConnexionVercelFiche =
+    decisionVercelFiche.etat === "lie-connecte"
+      ? "Connecté"
+      : decisionVercelFiche.etat === "lie-a-verifier"
+        ? `Connexion à vérifier — ${decisionVercelFiche.causeCourte ?? ""}`
+        : "Non vérifiée";
 
   return (
     <>
@@ -1157,7 +1197,13 @@ export function FicheSite({
               {detail.development ? (
                 <dl>
                   <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non lié"}</dd></div>
+                  {detail.development.github_repository ? (
+                    <div><dt>Connexion GitHub</dt><dd title={decisionGithubFiche.titre}>{libelleConnexionGithubFiche}</dd></div>
+                  ) : null}
                   <div><dt>Projet Vercel</dt><dd>{detail.development.vercel_project_id ?? "Non lié"}</dd></div>
+                  {detail.development.vercel_project_id ? (
+                    <div><dt>Connexion Vercel</dt><dd title={decisionVercelFiche.titre}>{libelleConnexionVercelFiche}</dd></div>
+                  ) : null}
                   <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}</dd></div>
                   <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
                 </dl>

@@ -150,11 +150,12 @@ test("le centre affiche l’état du déploiement Vercel et la date du dernier �
   assert.match(panneauSites, /<Horodatage valeur=\{date\} \/>/);
 });
 
-test("les liaisons GitHub et Vercel ne prétendent pas vérifier les connexions", () => {
-  assert.match(panneauSites, /GitHub · \{libelleLiaison\(Boolean\(repo\), urlReelle\)\}/);
+test("les liaisons GitHub et Vercel ne prétendent pas vérifier les connexions sans preuve", () => {
+  assert.match(panneauSites, /GitHub · \{decisionGithub\.libelle\}/);
   assert.match(panneauSites, /accès et permissions GitHub non vérifiés/);
-  assert.match(panneauSites, /Vercel · \{libelleLiaison\(Boolean\(site\.deploiement\?\.vercel_project_id\), urlReelle\)\}/);
+  assert.match(panneauSites, /Vercel · \{decisionVercel\.libelle\}/);
   assert.match(panneauSites, /accès, domaine et protection publique non vérifiés/);
+  assert.match(stylesSites, /\.pointLiaison\[data-ton="vert"\]\s*\{/);
   assert.doesNotMatch(stylesSites, /\.pointLiaisonActif\s*\{/);
 });
 

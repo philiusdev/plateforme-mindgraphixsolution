@@ -642,6 +642,7 @@
 .liaisonLigne {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -659,6 +660,16 @@
   height: 6px;
   border-radius: 50%;
   background: var(--line-fort);
+}
+
+/* Ton de la decision de liaison : vert seulement sur connexion prouvee,
+   orange seulement sur cause explicite deja relue, neutre sinon. */
+.pointLiaison[data-ton="vert"] {
+  background: var(--success);
+}
+
+.pointLiaison[data-ton="orange"] {
+  background: var(--warning);
 }
 
 /* ---------- Cellule URL / Domaine ---------- */

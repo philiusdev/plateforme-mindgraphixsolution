@@ -58,9 +58,10 @@ import {
   corpsLiaisonProjet,
   corpsLiaisonSuggestionGithub,
   corpsLiaisonSuggestionVercel,
+  decisionLiaisonFournisseur,
   demanderLiaisonDetectee,
-  libelleLiaison,
   patchLiaisonSite,
+  TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
   propositionsExecutables,
   type PropositionExecutable,
   type ReponseLiaison,
@@ -298,8 +299,10 @@ function initialesSite(nom: string): string {
  *
  * Sans etat (`statut` null, projet lie), la cause ne vient que du sondage
  * status deja en place : explicite, elle s'affiche en ligne discrete sous
- * « Etat non recu » — et le jeton Vercel invalide seul propose le lien vers
- * les Connexions fournisseurs de la vue Systeme (onglet `development`).
+ * « Etat non recu ». Le lien vers les Connexions fournisseurs de la vue
+ * Systeme (onglet `development`), reserve au jeton Vercel invalide, est
+ * porte par le badge Vercel de la ligne (`decisionLiaisonFournisseur`) pour
+ * ne pas le dupliquer.
  * Sans cause renvoyee, le libelle dit honnetement « Etat Vercel non
  * synchronise » : la route status actuelle lit la base et ne peut pas dire
  * davantage, aucune raison n'est inventee ici.
@@ -308,9 +311,7 @@ function etatDeploiement(
   statut: "queued" | "ready" | "error" | null,
   date: string | null,
   cause?: CauseStatutSite | null,
-  onVoirConnexionsFournisseurs?: () => void,
 ): ReactElement {
-  const causeJetonVercelInvalide = statut === null && estCauseJetonVercelInvalide(cause);
   const texteCause = cause ? libelleCauseStatutSite(cause) : null;
   const libelle = statut === "ready"
     ? "Déployé"
@@ -343,14 +344,6 @@ function etatDeploiement(
           className={styles.causeDeploiement}
           title={cause.message && cause.message !== texteCause ? cause.message : undefined}>
           <span>{texteCause}</span>
-          {causeJetonVercelInvalide && onVoirConnexionsFournisseurs ? (
-            <button
-              className={styles.lienCauseDeploiement}
-              type="button"
-              onClick={onVoirConnexionsFournisseurs}>
-              Voir Connexions fournisseurs
-            </button>
-          ) : null}
         </span>
       ) : null}
     </>
@@ -459,6 +452,13 @@ export function PanneauSites({
   // recu »), memorisee par site : le 200 actuel de mgs n'en porte aucune, le
   // repli « Etat Vercel non synchronise » s'applique alors tel quel.
   const [causesStatutParSite, setCausesStatutParSite] = useState<Record<string, CauseStatutSite>>({});
+  // Issue du champ `synchronise` des memes reponses status deja chargees
+  // (sondage automatique ou « Resynchroniser »), memorisee par site : vraie
+  // seulement quand le fournisseur a repondu avec succes lors de ce sondage.
+  // Aucun appel reseau supplementaire — c'est la reponse existante qui est
+  // relue, jamais le statut en base de la liste, qui ne prouve pas que le
+  // fournisseur repond encore.
+  const [synchronisationVercelParSite, setSynchronisationVercelParSite] = useState<Record<string, boolean>>({});
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
   // Meme montage que le registre et l'onglet Clients : une seule fiche client
@@ -578,7 +578,7 @@ export function PanneauSites({
 
     let actif = true;
     void Promise.allSettled(
-      aSynchroniser.map(async (site): Promise<{ siteId: string; cause: CauseStatutSite | null; synchronise: boolean }> => {
+      aSynchroniser.map(async (site): Promise<{ siteId: string; cause: CauseStatutSite | null; synchronise: boolean; synchroniseFournisseur: boolean }> => {
         const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
         const corps: unknown = await response.json().catch(() => null);
         const etat = response.ok
@@ -587,18 +587,30 @@ export function PanneauSites({
         // Prolongation sans nouveau polling : la meme reponse status porte,
         // quand mgs la relaie en refus, le code/message explicite par site.
         // Le 200 lu en base n'en a aucun et rend `null` (repli documente).
-        return { siteId: site.id, cause: analyserCauseStatutSite(corps), synchronise: Boolean(etat) };
+        // Le champ `synchronise` de cette meme reponse dit si le fournisseur
+        // a repondu avec succes : c'est la seule preuve de connexion que le
+        // badge Vercel consomme, sans aucun appel supplementaire.
+        const synchroniseFournisseur =
+          response.ok && (corps as { synchronise?: unknown } | null)?.synchronise === true;
+        return { siteId: site.id, cause: analyserCauseStatutSite(corps), synchronise: Boolean(etat), synchroniseFournisseur };
       }),
     ).then((resultats) => {
       if (!actif) return;
       const causes: Record<string, CauseStatutSite> = {};
+      const synchronisations: Record<string, boolean> = {};
       for (const resultat of resultats) {
         if (resultat.status === "fulfilled" && resultat.value.cause) {
           causes[resultat.value.siteId] = resultat.value.cause;
         }
+        if (resultat.status === "fulfilled") {
+          synchronisations[resultat.value.siteId] = resultat.value.synchroniseFournisseur;
+        }
       }
       if (Object.keys(causes).length > 0) {
         setCausesStatutParSite((courant) => ({ ...courant, ...causes }));
+      }
+      if (Object.keys(synchronisations).length > 0) {
+        setSynchronisationVercelParSite((courant) => ({ ...courant, ...synchronisations }));
       }
       if (resultats.some((resultat) => resultat.status === "fulfilled" && resultat.value.synchronise)) {
         onSynchronisqueSites?.();
@@ -930,6 +942,12 @@ export function PanneauSites({
       if (cause) {
         setCausesStatutParSite((courant) => ({ ...courant, [site.id]: cause }));
       }
+      // Meme reponse status, meme lecture que le sondage automatique : le
+      // champ `synchronise` decide de la preuve affichee par le badge.
+      setSynchronisationVercelParSite((courant) => ({
+        ...courant,
+        [site.id]: (corps as { synchronise?: unknown } | null)?.synchronise === true,
+      }));
       onSynchronisqueSites?.();
     } catch {
       setCorrectionErreur("La resynchronisation de l’état Vercel a échoué.");
@@ -1653,6 +1671,39 @@ export function PanneauSites({
                       const primaire = executables[0] ?? null;
                       const propositionsSecondaires = executables.slice(1);
                       const activite = libellesActiviteSite(site.actif, site.last_seen_at);
+                      // Deux faits distincts par fournisseur : le rattachement
+                      // en base (l'identifiant de la ligne) et la connexion
+                      // prouvee dans les payloads deja charges. Pour GitHub, la
+                      // liste ne charge aucune verification fournisseur : ni
+                      // preuve ni cause ne sont donc passees. Pour Vercel, seules
+                      // la cause explicite du sondage status et son champ
+                      // `synchronise` deja memorises font foi — le statut en
+                      // base de la ligne ne prouve pas une connexion recente.
+                      const decisionGithub = decisionLiaisonFournisseur({
+                        present: Boolean(repo),
+                        titreAbsent: "Aucun dépôt GitHub référencé pour ce site",
+                        titreLieNonVerifie: repo
+                          ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
+                          : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
+                      });
+                      const causeStatutVercel = causesStatutParSite[site.id] ?? null;
+                      const decisionVercel = decisionLiaisonFournisseur({
+                        present: Boolean(site.deploiement?.vercel_project_id),
+                        preuveVerifiee: synchronisationVercelParSite[site.id] === true,
+                        causeCourte: causeStatutVercel
+                          ? libelleCauseStatutSite(causeStatutVercel)
+                          : synchronisationVercelParSite[site.id] === false
+                            ? "État Vercel non synchronisé"
+                            : null,
+                        jetonVercelInvalide: estCauseJetonVercelInvalide(causeStatutVercel),
+                        titreAbsent: "Aucun projet Vercel référencé pour ce site",
+                        titreLieNonVerifie: site.deploiement?.vercel_project_id
+                          ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
+                          : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
+                        titreConnecte: site.deploiement?.vercel_project_id
+                          ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; fournisseur interrogé avec succès lors de la dernière synchronisation depuis cette liste`
+                          : undefined,
+                      });
 
                       return (
                         <tr key={site.id}>
@@ -1701,31 +1752,37 @@ export function PanneauSites({
                                     site.deploiement.statut,
                                     site.deploiement.updated_at,
                                     causesStatutParSite[site.id] ?? null,
-                                    () => onNavigate("development"),
                                   )
                                 : null}
                             </div>
                             <div className={styles.liaisonLigne}>
                               <span
                                 className={styles.liaisonItem}
-                                title={repo
-                                  ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés`
-                                  : "Aucun dépôt GitHub référencé pour ce site"}>
+                                title={decisionGithub.titre}>
                                 <span
                                   className={styles.pointLiaison}
+                                  data-ton={decisionGithub.ton}
                                   aria-hidden="true"
                                 />
-                                GitHub · {libelleLiaison(Boolean(repo), urlReelle)}
+                                GitHub · {decisionGithub.libelle}
                               </span>
                               <span
                                 className={styles.liaisonItem}
-                                title={
-                                  site.deploiement?.vercel_project_id
-                                    ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés`
-                                    : "Aucun projet Vercel référencé pour ce site"
-                                }>
-                                <span className={styles.pointLiaison} aria-hidden="true" />
-                                Vercel · {libelleLiaison(Boolean(site.deploiement?.vercel_project_id), urlReelle)}
+                                title={decisionVercel.titre}>
+                                <span
+                                  className={styles.pointLiaison}
+                                  data-ton={decisionVercel.ton}
+                                  aria-hidden="true"
+                                />
+                                Vercel · {decisionVercel.libelle}
+                                {decisionVercel.lienConnexionsFournisseurs ? (
+                                  <button
+                                    className={styles.lienCauseDeploiement}
+                                    type="button"
+                                    onClick={() => onNavigate("development")}>
+                                    Voir Connexions fournisseurs
+                                  </button>
+                                ) : null}
                               </span>
                             </div>
                           </td>

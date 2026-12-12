@@ -160,10 +160,13 @@ test("le sondage existant memorise la cause par site sans changer sa boucle", ()
 });
 
 test("cause jeton : ligne sous « État non reçu » + navigation Systeme seulement dans ce cas", () => {
-  assert.match(tableau, /causeJetonVercelInvalide && onVoirConnexionsFournisseurs \? \([\s\S]{0,400}Voir Connexions fournisseurs/);
+  // Le lien est porte par le badge Vercel (`decisionVercel`), pas duplique
+  // sous « État non reçu » : meme mecanisme `onNavigate("development")`.
+  assert.match(tableau, /decisionVercel\.lienConnexionsFournisseurs \? \([\s\S]{0,400}Voir Connexions fournisseurs/);
   assert.match(tableau, /\(\) => onNavigate\("development"\)/);
   assert.equal((tableau.match(/onNavigate\("development"\)/g) ?? []).length, 1);
   assert.match(tableau, /libelleCauseStatutSite\(cause\)/);
+  assert.doesNotMatch(tableau, /onVoirConnexionsFournisseurs/);
 });
 
 test("sans cause renvoyee : repli « État Vercel non synchronisé » affiche, aucune raison inventee", () => {
