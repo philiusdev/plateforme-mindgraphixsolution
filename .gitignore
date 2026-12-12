@@ -31,3 +31,4 @@ supabase/.temp/
 # Artifacts Playwright : rapports et resultats de la suite E2E, regeneres a chaque lancement.
 test-results/
 playwright-report/
+graphify-out/
