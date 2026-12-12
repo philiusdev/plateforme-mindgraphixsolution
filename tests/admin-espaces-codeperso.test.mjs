@@ -128,6 +128,7 @@ test("editeur : seul le 403 du code incorrect bascule dans la banniere dediee", 
 test("editeur : la preparation verifie avant l'acces pret, rouvre avec erreur, puis abandonne en banniere", () => {
   const editeur = lire("components/admin/editeur-code.tsx");
   const reauth = lire("components/admin/reauthentification.tsx");
+  const stepUp = lire("components/admin/step-up.ts");
 
   // Verification effective via le relais console dedie, en-tete encode comme les ecritures gardees.
   assert.match(editeur, /async function verifierCodePersonnelEditeur\(phrase: string\)/);
@@ -147,12 +148,12 @@ test("editeur : la preparation verifie avant l'acces pret, rouvre avec erreur, p
   // Succes explicite visible plutot qu'une disparition silencieuse.
   assert.match(editeur, /setSucces\(MESSAGE_CODE_CONFIRME_EDITEUR\)/);
   // Le demandeur accepte un message initial optionnel sans casser ses autres appelants.
-  assert.match(reauth, /export async function demanderPhraseSecurite\(messageInitial\?: string\)/);
-  assert.match(reauth, /demandeurPhraseActif\("saisir", messageInitial\)/);
+  assert.match(stepUp, /export async function demanderPhraseSecurite\(messageInitial\?: string\)/);
+  assert.match(stepUp, /demandeurPhraseActif\("saisir", messageInitial\)/);
   assert.match(reauth, /setErreur\(messageInitial \?\? null\)/);
   // Le flux generique 428 -> boite -> rejeu reste en place pour les autres actions.
-  assert.match(reauth, /export async function fetchAvecReauthentification\(/);
-  assert.match(reauth, /reponse\.status !== 428/);
+  assert.match(stepUp, /export async function fetchAvecReauthentification\(/);
+  assert.match(stepUp, /reponse\.status !== 428/);
   // Aucun code personnel n'est journalise par ces parcours.
   assert.doesNotMatch(editeur, /console\.(log|warn|error|info)[^\n]*phrase/i);
 });
