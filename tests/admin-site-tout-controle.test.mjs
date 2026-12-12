@@ -10,6 +10,8 @@ const routeCode = lire("../app/api/admin/sites/[siteId]/code/route.ts");
 const routeIA = lire("../app/api/admin/sites/[siteId]/ai/route.ts");
 const routeAssistantIA = lire("../app/api/admin/sites/[siteId]/assistant/route.ts");
 const routeAnalytics = lire("../app/api/admin/sites/[siteId]/analytics/route.ts");
+const routeMonitoring = lire("../app/api/admin/sites/[siteId]/monitoring/route.ts");
+const routeAlertesMonitoring = lire("../app/api/admin/sites/[siteId]/monitoring/alertes/[type]/route.ts");
 const routeSnapshot = lire("../app/api/admin/sites/[siteId]/boutique/snapshot/route.ts");
 const routeProduitsFaso = lire("../app/api/admin/sites/[siteId]/boutique/produits/route.ts");
 const routeCommandesFaso = lire("../app/api/admin/sites/[siteId]/boutique/commandes/route.ts");
@@ -19,6 +21,7 @@ const routePreuve = lire("../app/api/admin/sites/[siteId]/boutique/preuves/[proo
 const editeur = lire("../components/admin/editeur-code.tsx");
 const fiche = lire("../components/admin/fiche-site.tsx");
 const panneauAnalytics = lire("../components/admin/panneau-site-analytics.tsx");
+const panneauMonitoring = lire("../components/admin/panneau-site-monitoring.tsx");
 const panneauBoutique = lire("../components/admin/panneau-site-boutique.tsx");
 
 test("code/tree : lecture gardée comme l’éditeur d’origine, relais vers le contrat", () => {
@@ -121,6 +124,24 @@ test("analytics dans la fiche : barres CSS, par_endpoint, dégradé explicite", 
   assert.match(panneauAnalytics, /sont indisponibles pour le moment/);
   assert.match(panneauAnalytics, /Réessayer/);
   assert.doesNotMatch(panneauAnalytics, /from "recharts"|from "chart\.js"|d3/);
+});
+
+test("monitoring : GET sites.view, acquittement sites.manage + code personnel, panneau gaté", () => {
+  assert.match(routeMonitoring, /requirePlatformPermission\(request, "sites\.view"\)/);
+  assert.match(routeMonitoring, /\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/monitoring/);
+  assert.match(routeMonitoring, /proxyAdmin\(request,/);
+  assert.match(routeAlertesMonitoring, /verifierOrigineMutation\(request\)/);
+  assert.match(routeAlertesMonitoring, /requirePlatformPermission\(request, "sites\.manage"\)/);
+  assert.match(routeAlertesMonitoring, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(routeAlertesMonitoring, /monitoring\/alertes\/\$\{encodeURIComponent\(type\)\}/);
+  assert.match(routeAlertesMonitoring, /proxyAdmin\(request,/);
+  assert.match(fiche, /PanneauSiteMonitoring/);
+  assert.match(fiche, /roleAutorisePermission\(role, "sites\.view"\)/);
+  assert.match(fiche, /peutAcquitter=\{permissions\?\.sites_manage === true\}/);
+  assert.match(panneauMonitoring, /par_endpoint/);
+  assert.match(panneauMonitoring, /peutAcquitterAlerte\(alerte, peutAcquitter\)/);
+  assert.match(panneauMonitoring, /fetchAvecReauthentification\(/);
+  assert.match(panneauMonitoring, /Réessayer/);
 });
 
 test("boutique snapshot : slug royal-shop résolu serveur, lecture sites.view", () => {
