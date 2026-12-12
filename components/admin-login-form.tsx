@@ -14,6 +14,8 @@ const MESSAGES: Record<string, string> = {
   "trop-de-tentatives": "Trop de tentatives. Patientez quelques instants avant de réessayer.",
   "echec-connexion": "La connexion n’a pas abouti. Demande un nouveau lien.",
   "compte-verrouille": "Ce compte est verrouillé. Un autre administrateur doit le débloquer avant toute nouvelle connexion.",
+  "second-facteur-requis": "Un second facteur doit être validé pour cette session. Demande un nouveau lien pour le confirmer.",
+  "session-expiree": "Votre session a expiré. Demande un nouveau lien pour vous reconnecter.",
 };
 
 export function AdminLoginForm() {

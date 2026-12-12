@@ -9,10 +9,10 @@ import {
 import {
   URL_ESPACE_CLIENT_VITRINE,
   aiguillageDepuisMe,
-  type MeMgs,
+  refusSecondFacteurMe,
 } from "@/lib/classification-session";
 import { verifierSessionAdministrateur } from "@/lib/mgs-api/admin-auth";
-import { lireMeMgs } from "@/lib/mgs-api/me";
+import { lireMeMgs, type LectureMe } from "@/lib/mgs-api/me";
 import { entetesDepuisCookies } from "@/lib/mgs-api/server";
 
 /**
@@ -28,40 +28,62 @@ import { entetesDepuisCookies } from "@/lib/mgs-api/server";
  * preuve d'activite, comportement historique inchange) vers le tableau
  * de bord ; membre valide redirige vers l'espace client de la vitrine
  * (`URL_ESPACE_CLIENT_VITRINE`), seul lieu de l'espace client ; sinon,
- * redirection vers la connexion existante.
+ * redirection vers la connexion existante. Deux refus portent un motif
+ * explicite (`?erreur=...`) pour que le formulaire dise pourquoi : second
+ * facteur requis, ou classification prouvee mais activite refusee (session
+ * expiree).
  */
-async function adminConnecte(): Promise<string | null> {
+async function adminConnecte(): Promise<{
+  email: string | null;
+  activiteRefusee: boolean;
+  secondFacteurRequis: boolean;
+}> {
   const cookieStore = await cookies();
-  if (!cookieStore.getAll().length) return null;
+  if (!cookieStore.getAll().length)
+    return { email: null, activiteRefusee: false, secondFacteurRequis: false };
 
   const resultat = await verifierSessionAdministrateur(
     entetesDepuisCookies(cookieStore.getAll()),
   );
-  if (!resultat.ok) return null;
+  if (!resultat.ok)
+    return {
+      email: null,
+      activiteRefusee: false,
+      secondFacteurRequis: resultat.code === "DOUBLE_AUTHENTIFICATION_REQUISE",
+    };
 
   // Better Auth peut garder une session 30 jours ; la console conserve sa
   // fenetre d'inactivite d'une heure. La preuve est signee et liee a l'adresse.
   const activite = cookieStore.get(NOM_COOKIE_ACTIVITE)?.value;
-  if (!activiteRecente(activite, resultat.email)) return null;
+  if (!activiteRecente(activite, resultat.email))
+    return { email: null, activiteRefusee: true, secondFacteurRequis: false };
 
-  return resultat.email;
+  return { email: resultat.email, activiteRefusee: false, secondFacteurRequis: false };
 }
 
-async function membreConnecte(): Promise<MeMgs | null> {
+async function membreConnecte(): Promise<LectureMe> {
   const cookieStore = await cookies();
-  if (!cookieStore.getAll().length) return null;
+  if (!cookieStore.getAll().length)
+    return { ok: false, status: 401, message: "Connexion requise.", code: null };
 
-  const lecture = await lireMeMgs(entetesDepuisCookies(cookieStore.getAll()));
-  if (!lecture.ok) return null;
-  return lecture.me;
+  return lireMeMgs(entetesDepuisCookies(cookieStore.getAll()));
 }
 
 export default async function Page() {
-  const me = await membreConnecte();
+  const lecture = await membreConnecte();
+
+  if (refusSecondFacteurMe(lecture)) {
+    redirect("/connexion?erreur=second-facteur-requis");
+  }
+
+  const me = lecture.ok ? lecture.me : null;
 
   if (me && aiguillageDepuisMe(me) === "plateforme") {
-    const email = await adminConnecte();
-    if (!email) redirect("/connexion");
+    const admin = await adminConnecte();
+    if (!admin.email) {
+      if (admin.secondFacteurRequis) redirect("/connexion?erreur=second-facteur-requis");
+      redirect(admin.activiteRefusee ? "/connexion?erreur=session-expiree" : "/connexion");
+    }
     // La console est un outil interne : elle n'a pas d'adresse publique.
     return <AdminDashboard />;
   }

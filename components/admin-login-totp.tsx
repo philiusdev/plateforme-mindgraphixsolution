@@ -60,6 +60,7 @@ export function AdminLoginTotp({
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [codesVus, setCodesVus] = useState(false);
+  const [tentativeEnrolement, setTentativeEnrolement] = useState(0);
 
   useEffect(() => {
     if (mode !== "enrollment") return;
@@ -106,7 +107,14 @@ export function AdminLoginTotp({
     return () => {
       annule = true;
     };
-  }, [mode]);
+  }, [mode, tentativeEnrolement]);
+
+  function relancerEnrolement() {
+    setErreur(null);
+    setEnrolement(null);
+    setChargement(true);
+    setTentativeEnrolement((valeur) => valeur + 1);
+  }
 
   async function confirmerSession(): Promise<boolean> {
     const reponse = await fetch("/api/admin/session", {
@@ -170,6 +178,19 @@ export function AdminLoginTotp({
         titre="Préparation du second facteur"
         description="Génération de la clé d’enrôlement…"
       />
+    );
+  }
+
+  if (mode === "enrollment" && !enrolement) {
+    return (
+      <div className="stack auth-login-step auth-login-step--security">
+        <p className="notice warning" role="alert">
+          {erreur ?? "L’enrôlement du second facteur a échoué."}
+        </p>
+        <Bouton variante="secondary" onClick={relancerEnrolement}>
+          Réessayer
+        </Bouton>
+      </div>
     );
   }
 

@@ -47,6 +47,21 @@ export async function verifierSessionAdministrateur(
     | (CorpsSession & { error?: { code?: unknown; message?: unknown } })
     | null;
 
+  // `mgs-vps` renvoie `administrateur` avec ces drapeaux quand un challenge ou
+  // un enrolement est encore requis : ce test precede donc la branche `ok:true`,
+  // sinon une session non prouvee serait traitee comme une session administrateur.
+  if (corps?.requires_totp === true || corps?.requires_enrollment === true) {
+    return {
+      ok: false,
+      status: 403,
+      code: "DOUBLE_AUTHENTIFICATION_REQUISE",
+      message:
+        corps.requires_enrollment === true
+          ? "Un second facteur (TOTP) doit etre active avant d’acceder a l’administration."
+          : "Un second facteur (TOTP) doit etre valide pour cette session.",
+    };
+  }
+
   if (reponse.ok && corps?.ok === true && corps.administrateur) {
     const email = typeof corps.administrateur.email === "string"
       ? corps.administrateur.email.trim().toLowerCase()
@@ -58,18 +73,6 @@ export async function verifierSessionAdministrateur(
       status: 403,
       code: "ADMIN_INCONNU",
       message: "Ce compte n’est pas administrateur de la plateforme.",
-    };
-  }
-
-  if (corps?.requires_totp === true || corps?.requires_enrollment === true) {
-    return {
-      ok: false,
-      status: 403,
-      code: "DOUBLE_AUTHENTIFICATION_REQUISE",
-      message:
-        corps.requires_enrollment === true
-          ? "Un second facteur (TOTP) doit etre active avant d’acceder a l’administration."
-          : "Un second facteur (TOTP) doit etre valide pour cette session.",
     };
   }
 

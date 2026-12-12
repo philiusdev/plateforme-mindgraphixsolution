@@ -24,15 +24,14 @@
  *    indique ») tant que l'API ne le porte pas, et plusieurs noms sont lus
  *    pour le jour ou elle le portera (`totpActive`, `totp_active`,
  *    `twoFactorEnabled`, `two_factor_enabled`, a la racine ou sur
- *    l'utilisateur). Meme prudence pour un eventuel `rolePlateforme`
- *    explicite, lu s'il apparait sans jamais etre suppose.
- *  - Un administrateur plateforme sans second facteur actif n'est pas
- *    distingue d'un membre par `administrateurPlateforme` (faux dans les
- *    deux cas). L'aiguillage le traite donc comme membre tant qu'aucun
- *    champ de role explicite n'est lu : l'enrolement du premier second
- *    facteur reste le flux admin historique de `/connexion/termine`, qui
- *    classe la session par `/v1/admin/session` des que l'aiguillage dit
- *    « plateforme ».
+ *    l'utilisateur).
+ *  - `rolePlateforme` expose le role plateforme brut (`null` hors registre),
+ *    sans condition de second facteur. Un administrateur sans TOTP actif a
+ *    donc `administrateurPlateforme` faux mais `rolePlateforme` present : il
+ *    est distingue d'un membre, l'aiguillage dit « plateforme », et la
+ *    classification historique de `/connexion/termine` (`/v1/admin/session`)
+ *    le conduit alors a l'enrolement du premier second facteur, sans lui
+ *    donner aucun acces avant cette preuve.
  */
 
 import type { LectureMe } from "./mgs-api/me.ts";

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { NOM_COOKIE_ACTIVITE } from "@/lib/admin-session-idle";
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
 import { appelMgs, entetesRelayes, recopierCookies } from "@/lib/mgs-api/server";
 
@@ -7,7 +8,9 @@ import { appelMgs, entetesRelayes, recopierCookies } from "@/lib/mgs-api/server"
  * Deconnexion de la console.
  *
  * La session Better Auth est revoquee par `mgs-vps`, qui efface ses cookies.
- * `Clear-Site-Data` reste pose ici : il nettoie aussi les cookies de l'ancien
+ * Le cookie d'activite de la console est en outre supprime explicitement ici :
+ * `Clear-Site-Data` ne garantit pas son retrait sur tous les navigateurs.
+ * `Clear-Site-Data` reste pose : il nettoie aussi les cookies de l'ancien
  * parcours Supabase qui pourraient trainer sur un poste deja connecte.
  */
 export async function POST(request: Request) {
@@ -32,5 +35,7 @@ export async function POST(request: Request) {
 
   entetes.set("Clear-Site-Data", '"cache", "cookies", "storage"');
   entetes.set("Cache-Control", "no-store");
-  return NextResponse.json({ ok: true }, { headers: entetes });
+  const reponse = NextResponse.json({ ok: true }, { headers: entetes });
+  reponse.cookies.delete(NOM_COOKIE_ACTIVITE);
+  return reponse;
 }

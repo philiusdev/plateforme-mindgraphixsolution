@@ -240,8 +240,8 @@ export function AdminDashboard() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [charge, setCharge] = useState(true);
   const [expiree, setExpiree] = useState(false);
-  // Horodatage de la derniere lecture autorisee reussie : le bandeau
-  // d'expiration estime l'echeance a partir de cette activite reelle.
+  // Horodatage de la derniere lecture ou ecriture autorisee reussie : le
+  // bandeau d'expiration estime l'echeance a partir de cette activite reelle.
   const [derniereActiviteMs, setDerniereActiviteMs] = useState<number | null>(null);
   const [erreurInitiale, setErreurInitiale] = useState<string | null>(null);
   const [erreurAnnonces, setErreurAnnonces] = useState<string | null>(null);
@@ -1266,6 +1266,9 @@ export function AdminDashboard() {
           throw new Error("Session expirée. Reconnectez-vous.");
         }
         if (!response.ok) throw new Error(resultat?.error ?? "Opération non effectuée.");
+        // L'ecriture reussie est aussi une activite reelle : meme horodatage
+        // que les lectures pour le bandeau d'expiration.
+        setDerniereActiviteMs(Date.now());
         const rafraichie = await lire(sections);
         return {
           ok: true,

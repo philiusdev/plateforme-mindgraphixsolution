@@ -124,10 +124,15 @@ export async function POST(request: Request) {
       { headers: entetesReponse },
     );
 
-    if (emailAdministrateur) {
-      // La preuve d'activite n'est posee qu'apres une session verifiee (TOTP
-      // compris). Elle porte la date de debut de la session pour que la limite
-      // absolue de 12 h ne puisse pas etre repoussee par un simple appel.
+    if (
+      emailAdministrateur &&
+      corps.requires_totp !== true &&
+      corps.requires_enrollment !== true
+    ) {
+      // La preuve d'activite n'est posee que si ni un challenge ni un enrolement
+      // n'est requis : une session en attente du second facteur n'est pas encore
+      // une session prouvee. Elle porte la date de debut de la session pour que
+      // la limite absolue de duree ne puisse pas etre repoussee par un simple appel.
       const existante = (await cookies()).get(NOM_COOKIE_ACTIVITE)?.value;
       const debut =
         existante && activiteRecente(existante, emailAdministrateur)
