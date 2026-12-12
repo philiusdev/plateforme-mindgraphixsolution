@@ -1053,7 +1053,7 @@ export function AdminBillingPanel({
       </PanneauConsole>
 
       <div className="panel-grid">
-      <PanneauPreuvesPaiement peutGerer={peutGerer} />
+      <PanneauPreuvesPaiement peutGerer={peutGerer} facturesImpayees={factures} />
 
       <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
         {billing.situation && !billing.situation.configure ? (

@@ -522,6 +522,10 @@ export function AdminAgencyPanel({
   /** Demande d'agence visee depuis la recherche globale : ouverture exacte par id. */
   demandeRechercheId?: string | null;
 }) {
+  // Devis cree depuis la file des demandes : il s'ouvre dans le panneau des
+  // devis juste en dessous, la ou son envoi deja code prend le relais.
+  const [devisCreeId, setDevisCreeId] = useState<string | null>(null);
+
   return (
     <div className="console-page">
       <EnTeteConsole
@@ -539,9 +543,10 @@ export function AdminAgencyPanel({
         peutGerer={peutGerer}
         peutGererSuivi={peutGererSuivi}
         demandeRechercheId={demandeRechercheId}
+        onDevisCree={setDevisCreeId}
       />
 
-      <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} />
+      <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} devisAOuvrir={devisCreeId} />
 
       <AdminAgencyConfig confirmer={confirmer} peutGerer={peutGerer} />
 

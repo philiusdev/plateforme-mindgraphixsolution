@@ -336,3 +336,114 @@
   border-color: var(--primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
+
+/* Creation d'un devis en lignes, dans la fiche de la demande : une carte
+   bordée de meme famille que les messages, des lignes en grille responsive
+   (description large, quantite et prix resserres) et un total en chiffres
+   tabulaires. Les champs partagent le cadre des filtres : bordure fine,
+   focus accent avec halo discret. */
+.devisFormulaire {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  font-variant-numeric: tabular-nums;
+}
+
+.devisLigne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 150px 110px auto;
+  gap: 10px;
+  align-items: end;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+}
+
+.devisLigne legend {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.devisChamp,
+.devisChampLarge,
+.devisChampDescription {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.devisChamp label,
+.devisChampLarge label,
+.devisChampDescription label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.devisFormulaire input,
+.devisFormulaire textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.devisFormulaire textarea {
+  resize: vertical;
+}
+
+.devisFormulaire input:hover:not(:disabled),
+.devisFormulaire textarea:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+.devisFormulaire input:focus-visible,
+.devisFormulaire textarea:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.devisMontantLigne {
+  margin: 0;
+  padding-bottom: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.devisTotal {
+  margin: 0;
+  color: var(--ink-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.devisTotal strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .devisLigne {
+    grid-template-columns: 1fr;
+  }
+}

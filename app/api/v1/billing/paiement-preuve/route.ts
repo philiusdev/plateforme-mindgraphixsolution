@@ -1,25 +1,16 @@
-import { NextResponse } from "next/server";
+import { proxySite } from "@/lib/mgs-api/site-proxy";
 
 /**
- * Depot d'une preuve de paiement pour une facture d'agence.
+ * Depot d'une preuve de paiement pour une facture d'agence, cote site client.
  *
- * `mgs-vps` ne dispose pas encore d'une route de site pour deposer une preuve
- * sur une facture d'agence : les routes `payment-proofs` existantes concernent
- * les commandes de boutique, pas la facturation de l'agence. La console ne
- * peut donc ni stocker le fichier ni creer la preuve sans revenir a Supabase.
- *
- * Le reglement manuel reste possible aupres de l'agence ; la route refuse
- * explicitement au lieu d'accepter un fichier qu'elle ne saurait pas traiter.
+ * Le chemin public ne change pas : le site continue d'appeler la console, qui
+ * relaie corps et en-tetes tels quels (cle de site et secret Bearer) vers
+ * `POST /api/v1/billing/preuve` chez `mgs-vps`, seul juge de
+ * l'authentification du site. La preuve y est creee en attente dans la table
+ * que le panneau des preuves admin lit deja ; la console ne stocke rien.
+ * Tant que `mgs-vps` n'expose pas cette route, sa reponse d'absence est
+ * relayee telle quelle : aucun faux succes.
  */
-export async function POST() {
-  return NextResponse.json(
-    {
-      error: "Le dépôt de preuves de paiement n’est pas disponible sur cette console.",
-      code: "PREUVE_PAIEMENT_NON_PORTEE",
-      detail:
-        "mgs-vps n’expose pas encore de dépôt de preuve pour les factures d’agence. " +
-        "Réglez auprès de l’agence : aucun fichier n’a été enregistré et aucune facture n’a été marquée payée.",
-    },
-    { status: 503, headers: { "Cache-Control": "no-store, private" } },
-  );
+export async function POST(request: Request) {
+  return proxySite(request, "/api/v1/billing/preuve");
 }

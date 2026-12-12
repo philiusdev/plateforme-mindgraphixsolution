@@ -18,6 +18,14 @@ import {
 } from "@/components/ui";
 import { STATUTS_DEMANDE, decrireStatutAgent, type CodeStatutDemande } from "@/lib/agency-shared-contract";
 import { schemaFiltres } from "@/lib/agency-validation";
+import {
+  analyserLignes,
+  construireCorpsCreationDevis,
+  MAX_LIGNES_DEVIS,
+  montantLigneCents,
+  nouvelleLigneSaisie,
+  type LigneSaisie,
+} from "@/lib/agency-devis-form";
 
 import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
@@ -88,6 +96,14 @@ import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
  *          `evenements`. Une reponse `{ disponible: false }` est traitee comme
  *          une panne : elle dit que la base ne repond pas, pas que la file est
  *          vide.
+ *
+ *   POST   /api/admin/agency/devis
+ *          -> 201 { devis: { id, number, total_cents, lignes, ... } }
+ *          Corps : { request_id, lignes: [{ label, quantity,
+ *          unit_price_cents }], jours_validite, notes }. La creation d'un
+ *          devis en lignes est le seul geste de chiffrage de cet ecran : la
+ *          transition `chiffrer` de la demande est ensuite enchainee avec le
+ *          total renvoye par la creation, dans le meme geste.
  *
  *   PATCH  /api/admin/agency/requests
  *          -> { ids: [uuid], action, ... }
@@ -716,10 +732,9 @@ function lireListe(corps: unknown): Lecture {
 // Transitions, telles que `lib/agency-validation.ts` les definit
 // ----------------------------------------------------------------------------
 
-type Action = "chiffrer" | "accepter" | "mettre_en_cours" | "marquer_payee" | "livrer" | "annuler" | "refuser";
+type Action = "accepter" | "mettre_en_cours" | "marquer_payee" | "livrer" | "annuler" | "refuser";
 
 const LIBELLE_ACTION: Record<Action, string> = {
-  chiffrer: "Chiffrer",
   accepter: "Devis accepté",
   mettre_en_cours: "Mettre en cours",
   marquer_payee: "Marquer payée",
@@ -730,7 +745,6 @@ const LIBELLE_ACTION: Record<Action, string> = {
 
 /** Ce que l'agent va faire, ecrit avant qu'il ne le fasse. */
 const EXPLICATION_ACTION: Record<Action, string> = {
-  chiffrer: "Le montant saisi devient le devis de cette demande et remplace le précédent. La demande passe en attente de la réponse du client.",
   accepter: "Vous enregistrez que le client a accepté le devis. La demande passe en cours de traitement.",
   mettre_en_cours: "La demande passe en cours de traitement.",
   marquer_payee: "N’enregistrez un encaissement que lorsque l’argent est réellement entré. La livraison devient alors possible.",
@@ -741,7 +755,6 @@ const EXPLICATION_ACTION: Record<Action, string> = {
 
 /** Le libelle du bouton qui valide la confirmation, une action par une. */
 const LIBELLE_CONFIRMER: Record<Action, string> = {
-  chiffrer: "Émettre le devis",
   accepter: "Enregistrer l’acceptation",
   mettre_en_cours: "Mettre en cours",
   marquer_payee: "Enregistrer l’encaissement",
@@ -752,7 +765,6 @@ const LIBELLE_CONFIRMER: Record<Action, string> = {
 
 /** L'ecran annonce la fermeture avant de l'ecrire : ces deux-la ne reviennent pas. */
 const TON_ACTION: Record<Action, Ton> = {
-  chiffrer: "neutre",
   accepter: "neutre",
   mettre_en_cours: "neutre",
   marquer_payee: "neutre",
@@ -859,20 +871,6 @@ function ecrireConfirmation(
   const note = saisie.note.trim();
   const details: string[] = [];
 
-  if (action === "chiffrer") {
-    const saisi = Number(saisie.montant);
-    const cents = Number.isFinite(saisi) && saisi > 0 ? Math.round(saisi) * 100 : 0;
-    if (cents > 0) {
-      const actuel = demande.quoted_price_cents === null ? null : montant(demande.quoted_price_cents, demande.currency);
-      details.push(
-        `Devis nouveau : ${montant(cents, demande.currency)}${
-          actuel ? `, qui remplace le devis actuel de ${actuel}` : ", sur une demande qui n’en avait pas"
-        }${saisie.echeance ? `, avec une échéance le ${jourLisible(saisie.echeance)}` : ", sans échéance"}.`,
-      );
-    } else {
-      details.push("Aucun montant : cette demande sera livrable sans encaissement.");
-    }
-  }
   if (action === "refuser" || action === "annuler") {
     details.push(`Motif lu par le client : « ${note} ».`);
   }
@@ -919,16 +917,12 @@ function BlocConfirmation({
   onAnnuler: () => void;
 }) {
   const action = saisie.action;
-  const aujourdhui = new Date().toISOString().slice(0, 10);
   const note = saisie.note.trim();
   const motifTexte = NOTE_OBLIGATOIRE.has(action) ? "Motif du refus (obligatoire, lu par le client)" : "Note pour l’historique (facultative ou vide)";
-  const sansMontant = saisie.montant.trim() === "" || Number(saisie.montant) === 0;
-  const montantInvalide = action === "chiffrer" && !sansMontant && !(Number(saisie.montant) > 0);
-  const echeanceAnterieure = action === "chiffrer" && saisie.echeance !== "" && saisie.echeance <= aujourdhui;
   const motifManquant = NOTE_OBLIGATOIRE.has(action) && note.length < 3;
   const noteTropCourte = note.length > 0 && note.length < 3;
   const noteTropLongue = note.length > 280;
-  const bloque = motifManquant || noteTropCourte || noteTropLongue || montantInvalide || echeanceAnterieure;
+  const bloque = motifManquant || noteTropCourte || noteTropLongue;
 
   return (
     <form
@@ -939,39 +933,6 @@ function BlocConfirmation({
       }}
     >
       <p className="muted">{EXPLICATION_ACTION[action]}</p>
-
-      {action === "chiffrer" ? (
-        <>
-          <label htmlFor={`devis-${demande.id}`}>
-            Montant du devis en {demande.currency} — vide ou 0 pour une prestation offerte
-          </label>
-          <input
-            id={`devis-${demande.id}`}
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            value={saisie.montant}
-            aria-describedby={`aide-devis-${demande.id}`}
-            onChange={(evenement) => onChange({ montant: evenement.target.value })}
-          />
-          <label htmlFor={`echeance-${demande.id}`}>Échéance de paiement (vide pour ne pas la changer)</label>
-          <input
-            id={`echeance-${demande.id}`}
-            type="date"
-            min={aujourdhui}
-            value={saisie.echeance}
-            onChange={(evenement) => onChange({ echeance: evenement.target.value })}
-          />
-          <p className="muted" id={`aide-devis-${demande.id}`}>
-            {sansMontant
-              ? "Aucun montant : la demande sera livrable sans encaissement."
-              : `Devis de ${montant(Math.round(Number(saisie.montant)) * 100, demande.currency)}. La livraison restera bloquée tant que l’encaissement n’est pas enregistré.`}
-          </p>
-          {montantInvalide ? <p className="notice warning">Saisissez un montant supérieur à zéro, ou videz le champ pour une prestation offerte.</p> : null}
-          {echeanceAnterieure ? <p className="notice warning">L’échéance doit être postérieure à aujourd’hui.</p> : null}
-        </>
-      ) : null}
 
       <label htmlFor={`note-${demande.id}`}>{motifTexte}</label>
       <textarea
@@ -988,6 +949,196 @@ function BlocConfirmation({
           ? "Trois caractères minimum, ou videz le champ."
           : "Entre 3 et 280 caractères. Elle apparaît dans l’historique de la demande."}
       </p>
+
+      <div className="tenant-row">
+        <Bouton type="submit" disabled={bloque}>
+          Vérifier et continuer
+        </Bouton>
+        <Bouton variante="text" type="button" onClick={onAnnuler}>
+          Annuler
+        </Bouton>
+      </div>
+    </form>
+  );
+}
+
+/** La saisie du devis en lignes, rattachee a la demande qui la porte. */
+type SaisieDevis = {
+  demandeId: string;
+  lignes: LigneSaisie[];
+  joursValidite: string;
+  notes: string;
+  echeance: string;
+};
+
+/**
+ * Creation d'un devis en lignes, dans la fiche de la demande.
+ *
+ * Meme discipline que `BlocConfirmation` : le formulaire ne part jamais vers
+ * l'API ; son bouton valide la saisie et ouvre la boite `Confirmation`, qui
+ * annonce le total calcule depuis les lignes. Le total affiche suit la regle
+ * du serveur (quantite x prix unitaire par ligne) ; le total facture reste
+ * celui que la creation renvoie. Une ligne se retire sauf quand il n'en reste
+ * qu'une : un devis sans ligne n'existe pas cote serveur.
+ */
+function FormulaireDevis({
+  demande,
+  saisie,
+  onChange,
+  onValider,
+  onAnnuler,
+}: {
+  demande: Demande;
+  saisie: SaisieDevis;
+  onChange: (patch: Partial<Omit<SaisieDevis, "demandeId">>) => void;
+  onValider: () => void;
+  onAnnuler: () => void;
+}) {
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const analyse = analyserLignes(saisie.lignes);
+  const jours = Number(saisie.joursValidite);
+  const joursInvalides = !Number.isInteger(jours) || jours < 1 || jours > 365;
+  const echeanceAnterieure = saisie.echeance !== "" && saisie.echeance <= aujourdhui;
+  const bloque = analyse.erreur !== null || joursInvalides || echeanceAnterieure;
+
+  function changerLigne(index: number, patch: Partial<LigneSaisie>) {
+    onChange({
+      lignes: saisie.lignes.map((ligne, position) => (position === index ? { ...ligne, ...patch } : ligne)),
+    });
+  }
+
+  return (
+    <form
+      className={styles.devisFormulaire}
+      onSubmit={(evenement) => {
+        evenement.preventDefault();
+        if (!bloque) onValider();
+      }}
+    >
+      <p className="muted">
+        Décrivez chaque prestation, sa quantité et son prix unitaire en {demande.currency}. Le devis créé
+        recevra un numéro de la part du serveur ; la demande passera ensuite en attente de la réponse du client.
+      </p>
+
+      {saisie.lignes.map((ligne, index) => {
+        const montantLigne = montantLigneCents(ligne);
+        return (
+          <fieldset className={styles.devisLigne} key={index}>
+            <legend>Ligne {index + 1}</legend>
+            <div className={styles.devisChampDescription}>
+              <label htmlFor={`devis-label-${demande.id}-${index}`}>Description</label>
+              <input
+                id={`devis-label-${demande.id}-${index}`}
+                type="text"
+                required
+                maxLength={200}
+                value={ligne.label}
+                onChange={(evenement) => changerLigne(index, { label: evenement.target.value })}
+              />
+            </div>
+            <div className={styles.devisChamp}>
+              <label htmlFor={`devis-quantite-${demande.id}-${index}`}>Quantité</label>
+              <input
+                id={`devis-quantite-${demande.id}-${index}`}
+                type="number"
+                required
+                min={0}
+                step="any"
+                inputMode="decimal"
+                value={ligne.quantite}
+                onChange={(evenement) => changerLigne(index, { quantite: evenement.target.value })}
+              />
+            </div>
+            <div className={styles.devisChamp}>
+              <label htmlFor={`devis-prix-${demande.id}-${index}`}>Prix unitaire ({demande.currency})</label>
+              <input
+                id={`devis-prix-${demande.id}-${index}`}
+                type="number"
+                required
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={ligne.prixUnitaire}
+                onChange={(evenement) => changerLigne(index, { prixUnitaire: evenement.target.value })}
+              />
+            </div>
+            <p className={styles.devisMontantLigne}>
+              {montantLigne === null ? "—" : montant(montantLigne, demande.currency)}
+            </p>
+            <Bouton
+              variante="text"
+              type="button"
+              disabled={saisie.lignes.length <= 1}
+              title={saisie.lignes.length <= 1 ? "Un devis comporte au moins une ligne." : undefined}
+              aria-label={`Retirer la ligne ${index + 1}`}
+              onClick={() => onChange({ lignes: saisie.lignes.filter((_, position) => position !== index) })}
+            >
+              Retirer
+            </Bouton>
+          </fieldset>
+        );
+      })}
+
+      <div className="actions">
+        <Bouton
+          variante="text"
+          type="button"
+          disabled={saisie.lignes.length >= MAX_LIGNES_DEVIS}
+          title={saisie.lignes.length >= MAX_LIGNES_DEVIS ? `Un devis comporte au plus ${MAX_LIGNES_DEVIS} lignes.` : undefined}
+          onClick={() => onChange({ lignes: [...saisie.lignes, nouvelleLigneSaisie()] })}
+        >
+          Ajouter une ligne
+        </Bouton>
+      </div>
+
+      <p className={styles.devisTotal} aria-live="polite">
+        Total du devis :{" "}
+        <strong>{analyse.erreur ? "à compléter" : montant(analyse.total_cents, demande.currency)}</strong>
+      </p>
+      {analyse.erreur ? (
+        <p className="notice warning" role="alert">
+          {analyse.erreur}
+        </p>
+      ) : null}
+
+      <div className={styles.devisChamp}>
+        <label htmlFor={`devis-validite-${demande.id}`}>Validité du devis (jours)</label>
+        <input
+          id={`devis-validite-${demande.id}`}
+          type="number"
+          required
+          min={1}
+          max={365}
+          step={1}
+          inputMode="numeric"
+          value={saisie.joursValidite}
+          onChange={(evenement) => onChange({ joursValidite: evenement.target.value })}
+        />
+      </div>
+      {joursInvalides ? <p className="notice warning">La validité doit valoir entre 1 et 365 jours.</p> : null}
+
+      <div className={styles.devisChampLarge}>
+        <label htmlFor={`devis-notes-${demande.id}`}>Notes du devis (facultatives)</label>
+        <textarea
+          id={`devis-notes-${demande.id}`}
+          rows={2}
+          maxLength={2000}
+          value={saisie.notes}
+          onChange={(evenement) => onChange({ notes: evenement.target.value })}
+        />
+      </div>
+
+      <div className={styles.devisChamp}>
+        <label htmlFor={`devis-echeance-${demande.id}`}>Échéance de paiement (facultative)</label>
+        <input
+          id={`devis-echeance-${demande.id}`}
+          type="date"
+          min={aujourdhui}
+          value={saisie.echeance}
+          onChange={(evenement) => onChange({ echeance: evenement.target.value })}
+        />
+      </div>
+      {echeanceAnterieure ? <p className="notice warning">L’échéance doit être postérieure à aujourd’hui.</p> : null}
 
       <div className="tenant-row">
         <Bouton type="submit" disabled={bloque}>
@@ -1069,7 +1220,7 @@ function Historique({
 // ----------------------------------------------------------------------------
 
 /** La saisie d'une transition, rattachee a la demande qui la porte. */
-type Saisie = { demandeId: string; action: Action; note: string; montant: string; echeance: string };
+type Saisie = { demandeId: string; action: Action; note: string };
 type Suivis = Record<string, "chargement" | "indisponible">;
 type Motifs = Record<string, string>;
 
@@ -1086,11 +1237,18 @@ export function AdminAgencyRequests({
   peutGerer = true,
   peutGererSuivi = true,
   demandeRechercheId = null,
+  onDevisCree,
 }: {
   /** Faux = lecture seule : toute transition (et l'archivage) exige `agency.manage` (PATCH des routes demandes). */
   peutGerer?: boolean;
   /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
   peutGererSuivi?: boolean;
+  /**
+   * Devis nouvellement cree depuis cette file : le parent l'ouvre dans le
+   * panneau des devis, la ou son envoi, sa decision et son emission de
+   * facture vivent deja.
+   */
+  onDevisCree?: (devisId: string) => void;
   /**
    * Demande visee depuis la recherche globale : elle est relue par la route
    * de detail existante (`GET /api/admin/agency/requests/{id}`), epinglee
@@ -1125,6 +1283,7 @@ export function AdminAgencyRequests({
   const [onglet, setOnglet] = useState<"a_traiter" | "toutes">("a_traiter");
   const [enCours, setEnCours] = useState<string | null>(null);
   const [formulaire, setFormulaire] = useState<Saisie | null>(null);
+  const [formulaireDevis, setFormulaireDevis] = useState<SaisieDevis | null>(null);
   const [suivis, setSuivis] = useState<Suivis>({});
   const [motifs, setMotifs] = useState<Motifs>({});
   // Historiques lus separement, gardes par identifiant de demande. Ils
@@ -1353,13 +1512,19 @@ export function AdminAgencyRequests({
   const autresPages = pageAffichee ? Math.max(0, pagination.total - demandes.length) : 0;
 
   function ouvrirFormulaire(demande: Demande, action: Action) {
-    setFormulaire({
+    setFormulaireDevis(null);
+    setFormulaire({ demandeId: demande.id, action, note: "" });
+  }
+
+  function ouvrirFormulaireDevis(demande: Demande) {
+    setFormulaire(null);
+    setFormulaireDevis({
       demandeId: demande.id,
-      action,
-      note: "",
-      // Le devis existant est repris tel quel : corriger un montant ne doit pas
-      // partir d'une case vide que l'agent ne voit plus.
-      montant: demande.quoted_price_cents === null ? "" : String(demande.quoted_price_cents / 100),
+      // La prestation demandee ouvre la premiere ligne : l'agent la corrige
+      // plutot que de repartir d'une description vide.
+      lignes: [{ ...nouvelleLigneSaisie(), label: demande.service_title ?? "" }],
+      joursValidite: "14",
+      notes: "",
       echeance: demande.due_at ? demande.due_at.slice(0, 10) : "",
     });
   }
@@ -1429,22 +1594,13 @@ export function AdminAgencyRequests({
     // envoie qu'un, et la boite de confirmation a annonce ce compte.
     const ids = [demande.id];
     const corps: Record<string, unknown> = { ids, action };
-    if (action === "chiffrer") {
-      // Le franc CFA n'a pas de sous-unite : le montant est arrondi au franc
-      // avant d'etre converti en centimes, comme dans le reste du projet.
-      const saisieMontant = Number(saisie.montant);
-      corps.montant_cents = Number.isFinite(saisieMontant) && saisieMontant > 0 ? Math.round(saisieMontant) * 100 : 0;
-      // Fin de journee UTC : une echeance choisie pour demain reste posterieure
-      // a maintenant, ce que le serveur exige (`echeance` > Date.now()).
-      if (saisie.echeance) corps.echeance = `${saisie.echeance}T23:59:59.000Z`;
-    }
     if (action === "refuser") corps.motif = note;
     if (action === "annuler" && note) corps.motif = note;
 
     try {
       // Annulation silencieuse : le formulaire reste possible à reprendre plus tard.
       if (!(await envoyer(corps))) return;
-      // Les actions chiffrer, accepter, mettre_en_cours, marquer_payee et
+      // Les actions accepter, mettre_en_cours, marquer_payee et
       // livrer ne portent pas de texte libre. La note de l'agent part donc en
       // evenement separe, pour ne jamais etre saisie puis jetee en silence.
       let noteEchouee = "";
@@ -1468,6 +1624,94 @@ export function AdminAgencyRequests({
       if (ouverts[demande.id] && demande.evenements === null) await lireSuivi(demande.id);
     } catch (erreur) {
       ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  /**
+   * Creation du devis en lignes, puis transition `chiffrer` de la demande.
+   *
+   * Deux appels en un seul geste, dans cet ordre : d'abord la creation
+   * (`POST /api/admin/agency/devis`, relais de `POST /v1/admin/agency/devis`
+   * chez mgs, qui numerote le devis et calcule son total), ensuite la
+   * transition `chiffrer` avec le total renvoye par la creation. Le montant
+   * simple saisi a la main a disparu : le prix de la demande vient des lignes
+   * du devis, jamais d'une seconde saisie. Si la creation aboutit mais que la
+   * transition echoue, le devis existe deja en brouillon : le message le dit
+   * avec son numero, et l'erreur du serveur s'affiche telle quelle.
+   */
+  async function creerDevis(demande: Demande, saisie: SaisieDevis) {
+    const construit = construireCorpsCreationDevis({
+      requestId: demande.id,
+      saisies: saisie.lignes,
+      joursValidite: Number(saisie.joursValidite),
+      notes: saisie.notes,
+    });
+    if (construit.erreur) {
+      ajouter("rouge", construit.erreur);
+      return;
+    }
+    setEnCours(demande.id);
+    setFormulaireDevis(null);
+
+    let devisCree: { id: string; number: string } | null = null;
+    try {
+      const reponse = await fetchAvecReauthentification("/api/admin/agency/devis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(construit.corps),
+      });
+      // Échap : aucun code saisi, aucune écriture, aucun message.
+      if (estAnnulationStepUp(reponse)) return;
+      const resultat = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!reponse.ok) {
+        const messageServeur = typeof resultat?.error === "string" && resultat.error.trim() ? resultat.error : null;
+        throw new ErreurApi(
+          "serveur",
+          messageServeur ?? `La création du devis a été refusée (code ${reponse.status}).`,
+        );
+      }
+      const devisBrut =
+        resultat?.devis && typeof resultat.devis === "object" ? (resultat.devis as Record<string, unknown>) : null;
+      const id = typeof devisBrut?.id === "string" ? devisBrut.id : "";
+      const numero = typeof devisBrut?.number === "string" ? devisBrut.number : "";
+      if (!id) {
+        throw new ErreurApi("forme", "La création a réussi sans renvoyer le devis créé : actualisez la liste des devis avant toute nouvelle action.");
+      }
+      devisCree = { id, number: numero || "DEV-…" };
+
+      // La demande porte le montant du devis cree : meme total, jamais un
+      // second montant saisi. L'echeance eventuelle suit la regle historique
+      // (fin de journee UTC) pour rester posterieure a maintenant.
+      const chiffre = await envoyer({
+        ids: [demande.id],
+        action: "chiffrer",
+        montant_cents: construit.total_cents,
+        ...(saisie.echeance ? { echeance: `${saisie.echeance}T23:59:59.000Z` } : {}),
+      });
+      if (!chiffre) {
+        ajouter(
+          "orange",
+          `Devis ${devisCree.number} créé pour « ${demande.subject} », mais sa transition en attente du client a été annulée avant envoi. Le devis reste visible dans le panneau des devis.`,
+        );
+        onDevisCree?.(devisCree.id);
+        return;
+      }
+      setRelance((actuel) => actuel + 1);
+      ajouter(
+        "vert",
+        `Devis ${devisCree.number} créé pour « ${demande.subject} » (${montant(construit.total_cents, demande.currency)}). La demande est en attente de la réponse du client.`,
+      );
+      onDevisCree?.(devisCree.id);
+    } catch (erreur) {
+      ajouter(
+        "rouge",
+        devisCree
+          ? `Devis ${devisCree.number} créé, mais la demande n’a pas pu passer en attente du client : ${raisonDe(erreur)} Le devis reste visible dans le panneau des devis.`
+          : `Échec — ${raisonDe(erreur)}`,
+      );
+      if (devisCree) onDevisCree?.(devisCree.id);
     } finally {
       setEnCours(null);
     }
@@ -1838,6 +2082,7 @@ export function AdminAgencyRequests({
             const ouverte = estOuverte(demande.status);
             const payante = estPayante(demande);
             const saisie = formulaire?.demandeId === demande.id ? formulaire : null;
+            const saisieDevis = formulaireDevis?.demandeId === demande.id ? formulaireDevis : null;
             const ouvert = ouverts[demande.id] === true;
             const suivi = suivis[demande.id];
             const enAttente = enCours === demande.id;
@@ -1904,8 +2149,8 @@ export function AdminAgencyRequests({
                   <div className="actions">
                     {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
                     {(demande.status === "nouvelle" || demande.status === "en_attente_client") && !demande.formation_initiale_incluse ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "chiffrer")}>
-                        {demande.quoted_price_cents === null ? "Chiffrer" : "Modifier le devis"}
+                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaireDevis(demande)}>
+                        Créer un devis
                       </Bouton>
                     ) : null}
                     {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
@@ -1985,6 +2230,27 @@ export function AdminAgencyRequests({
                       });
                     }}
                     onAnnuler={() => setFormulaire(null)}
+                  />
+                ) : null}
+
+                {saisieDevis ? (
+                  <FormulaireDevis
+                    demande={demande}
+                    saisie={saisieDevis}
+                    onChange={(patch) => setFormulaireDevis((current) => (current ? { ...current, ...patch } : current))}
+                    onValider={() => {
+                      const analyse = analyserLignes(saisieDevis.lignes);
+                      demander({
+                        titre: `Créer un devis : ${demande.subject}`,
+                        description: `Le devis comportera ${analyse.lignes.length} ligne(s) pour un total de ${montant(analyse.total_cents, demande.currency)}. Il sera créé en brouillon, puis la demande passera en attente de la réponse du client avec ce même total.${
+                          saisieDevis.echeance ? ` Échéance de paiement le ${jourLisible(saisieDevis.echeance)}.` : ""
+                        }`,
+                        libelleConfirmer: "Créer le devis",
+                        ton: "neutre",
+                        action: () => creerDevis(demande, saisieDevis),
+                      });
+                    }}
+                    onAnnuler={() => setFormulaireDevis(null)}
                   />
                 ) : null}
 
