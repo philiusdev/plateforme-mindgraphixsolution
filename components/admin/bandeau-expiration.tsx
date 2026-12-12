@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { DUREE_INACTIVITE_MINUTES } from "@/lib/duree-inactivite";
+import { tempsRestantMinimalMs } from "@/lib/duree-inactivite";
+import { formaterUptime } from "./console-pro";
 import styles from "./bandeau-expiration.module.css";
 
-/** La fenetre visible du bandeau : les dix dernieres minutes avant expiration. */
-const FENETRE_ALERTE_MS = 10 * 60 * 1000;
+/** La fenetre visible du bandeau : les trente dernieres minutes avant l'echeance la plus proche. */
+const FENETRE_ALERTE_MS = 30 * 60 * 1000;
 /** Cadence du decompte affiche. */
 const CADENCE_MS = 30_000;
 
@@ -18,16 +19,27 @@ const CADENCE_MS = 30_000;
  * suit le temps ecoule depuis sa derniere lecture reussie, ce qui est une
  * approximation suffisante pour prevenir (on affiche « ~ » et le bouton
  * Rester connecte relit la plateforme, ce qui prolonge reellement la session).
+ * Le debut de session, lu cote serveur dans la preuve d'activite verifiee, est
+ * fourni en prop : l'estimation retient le minimum de l'inactivite restante et
+ * du plafond absolu restant, donc elle previent aussi quand seule l'echeance
+ * absolue approche malgre une activite recente.
  *
  * Pourquoi un bandeau et non un toast : un toast disparait, un message qui
  * definit ou vit la session doit rester visible jusqu'au geste.
  */
 export function BandeauExpiration({
   derniereActiviteMs,
+  debutSessionMs = null,
   onResterConnecte,
 }: {
   /** Horodatage (Date.now()) de la derniere lecture autorisee reussie. */
   derniereActiviteMs: number | null;
+  /**
+   * Horodatage du debut de session, lu cote serveur dans la preuve
+   * d'activite verifiee, ou `null` si inconnu : le plafond absolu est alors
+   * ignore et seule l'inactivite borne l'estimation.
+   */
+  debutSessionMs?: number | null;
   /** Relance une lecture autorisee, ce qui repousse l'echeance. */
   onResterConnecte: () => void;
 }) {
@@ -38,21 +50,19 @@ export function BandeauExpiration({
     return () => clearInterval(id);
   }, []);
 
-  if (derniereActiviteMs === null) return null;
+  const restantesMs = tempsRestantMinimalMs(maintenant, derniereActiviteMs, debutSessionMs);
 
-  const fenetreMs = DUREE_INACTIVITE_MINUTES * 60 * 1000;
-  const restantesMs = fenetreMs - (maintenant - derniereActiviteMs);
+  // Rien a estimer, plus de fenetre ou deja expiree (la garde renverra 401 et
+  // l'ecran d'expiration prend le relais) : rien a afficher.
+  if (restantesMs === null || restantesMs > FENETRE_ALERTE_MS || restantesMs <= 0) return null;
 
-  // Plus de fenetre ou deja expiree (la garde renverra 401 et l'ecran
-  // d'expiration prend le relais) : rien a afficher.
-  if (restantesMs > FENETRE_ALERTE_MS || restantesMs <= 0) return null;
-
-  const minutes = Math.max(1, Math.ceil(restantesMs / 60_000));
+  const libelle = formaterUptime(Math.ceil(restantesMs / 1000));
 
   return (
     <div className={styles.bandeau} role="status" aria-live="polite">
       <span className={styles.message}>
-        Session expire dans ~{minutes} min — elle se fermera seule sans appel de la plateforme.
+        Session expire dans ~{libelle} — elle se fermera seule sans appel de la plateforme, au
+        plus tard à l’échéance de la session.
       </span>
       <button type="button" className={styles.action} onClick={onResterConnecte}>
         Rester connecté

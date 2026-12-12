@@ -5,6 +5,7 @@ import { AdminDashboard } from "@/components/admin-dashboard";
 import {
   NOM_COOKIE_ACTIVITE,
   activiteRecente,
+  sessionDebutDepuisValeur,
 } from "@/lib/admin-session-idle";
 import {
   URL_ESPACE_CLIENT_VITRINE,
@@ -30,7 +31,7 @@ import { entetesDepuisCookies } from "@/lib/mgs-api/server";
  * (`URL_ESPACE_CLIENT_VITRINE`), seul lieu de l'espace client ; sinon,
  * redirection vers la connexion existante.
  */
-async function adminConnecte(): Promise<string | null> {
+async function adminConnecte(): Promise<{ email: string; debutSessionMs: number | null } | null> {
   const cookieStore = await cookies();
   if (!cookieStore.getAll().length) return null;
 
@@ -40,11 +41,13 @@ async function adminConnecte(): Promise<string | null> {
   if (!resultat.ok) return null;
 
   // Better Auth peut garder une session 30 jours ; la console conserve sa
-  // fenetre d'inactivite d'une heure. La preuve est signee et liee a l'adresse.
+  // fenetre d'inactivite de 12 heures et son plafond absolu de 12 heures.
+  // La preuve est signee et liee a l'adresse ; son debut de session, lu apres
+  // verification, sert au bandeau d'expiration a estimer le plafond absolu.
   const activite = cookieStore.get(NOM_COOKIE_ACTIVITE)?.value;
   if (!activiteRecente(activite, resultat.email)) return null;
 
-  return resultat.email;
+  return { email: resultat.email, debutSessionMs: sessionDebutDepuisValeur(activite) };
 }
 
 async function membreConnecte(): Promise<MeMgs | null> {
@@ -60,10 +63,10 @@ export default async function Page() {
   const me = await membreConnecte();
 
   if (me && aiguillageDepuisMe(me) === "plateforme") {
-    const email = await adminConnecte();
-    if (!email) redirect("/connexion");
+    const sessionAdmin = await adminConnecte();
+    if (!sessionAdmin) redirect("/connexion");
     // La console est un outil interne : elle n'a pas d'adresse publique.
-    return <AdminDashboard />;
+    return <AdminDashboard debutSessionMs={sessionAdmin.debutSessionMs} />;
   }
 
   if (me) {

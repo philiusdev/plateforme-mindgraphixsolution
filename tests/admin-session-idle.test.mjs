@@ -10,6 +10,12 @@ import {
   valeurActivite,
   valeurCookie,
 } from "../lib/admin-session-idle.ts";
+import { formaterUptime } from "../components/admin/console-pro.ts";
+import {
+  DUREE_INACTIVITE_MINUTES,
+  DUREE_SESSION_MAX_MINUTES,
+  tempsRestantMinimalMs,
+} from "../lib/duree-inactivite.ts";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
@@ -33,7 +39,9 @@ function avecCle(fn) {
 test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
   avecCle(() => {
     const maintenant = Date.now();
-    const sessionDebut = maintenant - (DUREE_SESSION_MAX_SECONDES / 2) * 1000;
+    // Debut et activite initiale confondus : les deux bornes convergent a
+    // 12 h, donc l'echeance d'inactivite et le plafond absolu tombent ensemble.
+    const sessionDebut = maintenant;
     const valeur = valeurActivite(" Admin@Example.com ", maintenant, sessionDebut);
     assert.ok(valeur);
     assert.match(valeur, /^\d+\.[A-Za-z0-9_-]+\.[0-9a-f]{64}$/);
@@ -43,7 +51,7 @@ test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
       activiteRecente(valeur, "admin@example.com", maintenant + DUREE_INACTIVITE_SECONDES * 1000 - 1),
       true,
     );
-    // Au-dela de l'heure inactive, la session est fermee.
+    // Au-dela des douze heures sans activite, la session est fermee.
     assert.equal(
       activiteRecente(valeur, "admin@example.com", maintenant + DUREE_INACTIVITE_SECONDES * 1000 + 1),
       false,
@@ -56,6 +64,80 @@ test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
     // Le cookie d'une autre adresse ne vaut rien.
     assert.equal(activiteRecente(valeur, "autre@example.com", maintenant), false);
   });
+});
+
+test("bornes 12 h : les deux durees convergent et l'absolu gagne malgre une activite recente", () => {
+  assert.equal(DUREE_INACTIVITE_MINUTES, 12 * 60);
+  assert.equal(DUREE_SESSION_MAX_MINUTES, 12 * 60);
+  assert.equal(DUREE_INACTIVITE_SECONDES, 12 * 60 * 60);
+  assert.equal(DUREE_SESSION_MAX_SECONDES, DUREE_INACTIVITE_SECONDES);
+
+  avecCle(() => {
+    const debut = 1_800_000_000_000;
+    const heure = 60 * 60 * 1000;
+    const sansActiviteDepuisDebut = valeurActivite("admin@example.com", debut, debut);
+    assert.ok(sansActiviteDepuisDebut);
+
+    // Activite a 11 h 59 : encore valide, dans les deux bornes.
+    assert.equal(
+      activiteRecente(sansActiviteDepuisDebut, "admin@example.com", debut + 11 * heure + 59 * 60 * 1000),
+      true,
+    );
+    // 12 h 01 sans activite : refusee.
+    assert.equal(
+      activiteRecente(sansActiviteDepuisDebut, "admin@example.com", debut + 12 * heure + 60 * 1000),
+      false,
+    );
+
+    // Activite il y a une minute, mais plafond absolu depasse d'une seconde :
+    // refusee, le rafraichissement ne repousse jamais le debut de session.
+    const activiteRecentePreuve = valeurActivite(
+      "admin@example.com",
+      debut + 12 * heure - 60 * 1000,
+      debut,
+    );
+    assert.ok(activiteRecentePreuve);
+    assert.equal(
+      activiteRecente(activiteRecentePreuve, "admin@example.com", debut + 12 * heure + 1000),
+      false,
+    );
+  });
+});
+
+test("bandeau : echeance estimee au minimum des deux bornes, fenetre de 30 minutes, heures lisibles", async () => {
+  const debut = 1_800_000_000_000;
+  const heure = 60 * 60 * 1000;
+  const minute = 60 * 1000;
+
+  // Activite recente mais session vieille : c'est le plafond absolu qui borne
+  // (5 min restantes), pas l'inactivite (pres de 12 h restantes).
+  assert.equal(
+    tempsRestantMinimalMs(debut + 11 * heure + 55 * minute, debut + 11 * heure + 50 * minute, debut),
+    5 * minute,
+  );
+  // Sans debut connu, seule l'inactivite borne l'estimation.
+  assert.equal(tempsRestantMinimalMs(debut + 11 * heure + 45 * minute, debut, null), 15 * minute);
+  // Sans aucune borne connue, rien a estimer.
+  assert.equal(tempsRestantMinimalMs(debut, null, null), null);
+  // Echeance passee : valeur nulle ou negative, le bandeau se cache.
+  assert.ok(tempsRestantMinimalMs(debut + 12 * heure + minute, debut, debut) <= 0);
+
+  // Le formatage existant sait dire les heures sans « ~720 min ».
+  assert.equal(formaterUptime(2 * 3600 + 15 * 60), "2 h 15 min");
+  assert.equal(formaterUptime(3600 + 60), "1 h 1 min");
+
+  const bandeau = await lire("../components/admin/bandeau-expiration.tsx");
+  assert.match(bandeau, /FENETRE_ALERTE_MS = 30 \* 60 \* 1000/);
+  assert.match(bandeau, /tempsRestantMinimalMs\(maintenant, derniereActiviteMs, debutSessionMs\)/);
+  assert.match(bandeau, /formaterUptime\(Math\.ceil\(restantesMs \/ 1000\)\)/);
+  assert.doesNotMatch(bandeau, /\{minutes\} min/);
+  // Le bouton garde exactement son mecanisme : une relecture autorisee.
+  assert.match(bandeau, /Rester connecté/);
+  assert.match(bandeau, /onClick=\{onResterConnecte\}/);
+
+  const tableauDeBord = await lire("../components/admin-dashboard.tsx");
+  assert.match(tableauDeBord, /debutSessionMs=\{debutSessionMs\}/);
+  assert.match(tableauDeBord, /onResterConnecte=\{\(\) => void lire\(\["metrics"\]\)\}/);
 });
 
 test("toute alteration ferme la session, y compris une prolongation", () => {
@@ -123,6 +205,8 @@ test("la garde et l'ecran interrogent la meme autorite", async () => {
   assert.match(page, /verifierSessionAdministrateur/);
   assert.match(page, /entetesDepuisCookies/);
   assert.match(page, /activiteRecente\(activite, resultat\.email\)/);
+  assert.match(page, /sessionDebutDepuisValeur\(activite\)/);
+  assert.match(page, /<AdminDashboard debutSessionMs=\{sessionAdmin\.debutSessionMs\} \/>/);
   assert.doesNotMatch(page, /@supabase\/|createClient|getAdminClient/);
 });
 

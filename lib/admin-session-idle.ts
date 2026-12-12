@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import { DUREE_INACTIVITE_MINUTES } from "./duree-inactivite.ts";
+import {
+  DUREE_INACTIVITE_MINUTES,
+  DUREE_SESSION_MAX_MINUTES,
+} from "./duree-inactivite.ts";
 
 /**
  * Expiration d'inactivite de la session d'administration.
@@ -26,20 +29,22 @@ import { DUREE_INACTIVITE_MINUTES } from "./duree-inactivite.ts";
  * CE N'EST PAS UNE SECONDE AUTHENTIFICATION
  * ---------------------------------------------------------------------------
  * Ce module ne dit jamais « cette personne est administrateur » : il repond
- * seulement « cette session a servi il y a moins d’une heure ». La garde
+ * seulement « cette session a servi il y a moins de douze heures ». La garde
  * verifie les deux, dans cet ordre : identite Supabase, puis registre, puis
  * fraicheur. Une panne de configuration (cle absente) refuse par ferme, mais
  * la garde ne s'appuie jamais sur ce module pour accorder un droit.
  *
- * La duree est volontairement mesuree : une heure d'inactivite sur une
+ * La duree est volontairement mesuree : douze heures d'inactivite sur une
  * console qui peut archiver un site ou renouveler ses identifiants. Elle est
  * glissante, pas absolue : une session utilisee en continu ne se ferme pas au
- * bout d'une heure, elle se ferme apres une heure sans appel.
+ * bout de douze heures d'activite, elle se ferme apres douze heures sans
+ * appel — toujours plafonnee a douze heures depuis son debut (les deux
+ * bornes convergent, voir `lib/duree-inactivite.ts`).
  */
 
 export const NOM_COOKIE_ACTIVITE = "mgs-admin-activite";
 export const DUREE_INACTIVITE_SECONDES = DUREE_INACTIVITE_MINUTES * 60;
-export const DUREE_SESSION_MAX_SECONDES = 12 * 60 * 60;
+export const DUREE_SESSION_MAX_SECONDES = DUREE_SESSION_MAX_MINUTES * 60;
 
 /** Tolerance d'horloge entre le serveur qui signe et celui qui verifie. */
 const TOLERANCE_HORLOGE_MS = 60 * 1000;
@@ -147,7 +152,7 @@ export function activiteRecente(
   // Une valeur trop ancienne a expire ; une valeur trop en avance trahit une
   // horloge deformee ou une tentative de prolongation. La session est refusee
   // si elle depasse la duree absolue autorisee de 12h ou si l'activite est
-  // en retard de plus d'une heure.
+  // en retard de plus de douze heures.
   const ageActivite = maintenant - instant;
   if (ageActivite > DUREE_INACTIVITE_SECONDES * 1000) return false;
   if (ageActivite < -TOLERANCE_HORLOGE_MS) return false;
