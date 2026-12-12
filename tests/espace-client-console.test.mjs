@@ -266,7 +266,7 @@ test("la racine lit /v1/me avant la classification admin et redirige un membre v
   assert.ok(page.includes("lireMeMgs("));
   assert.match(page, /from "@\/lib\/mgs-api\/me"/);
   assert.match(page, /aiguillageDepuisMe\(me\) === "plateforme"/);
-  assert.match(page, /<AdminDashboard debutSessionMs=\{sessionAdmin\.debutSessionMs\} \/>/);
+  assert.match(page, /<AdminDashboard debutSessionMs=\{admin\.debutSessionMs\} \/>/);
   assert.match(page, /redirect\(URL_ESPACE_CLIENT_VITRINE\)/);
   assert.match(page, /redirect\("\/connexion"\)/);
   assert.doesNotMatch(page, /MonEspaceClient/);

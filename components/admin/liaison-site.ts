@@ -266,11 +266,19 @@ export async function patchLiaisonSite(
   siteId: string,
   corps: Record<string, string>,
 ): Promise<ReponseLiaison> {
-  const reponse = await fetch(`/api/admin/sites/${encodeURIComponent(siteId)}`, {
+  // Import dynamique : ce module doit rester chargeable par les tests Node
+  // (helpers purs), qui ne savent pas resoudre les .tsx de React.
+  const { estAnnulationStepUp, fetchAvecReauthentification } = await import(
+    "./reauthentification.tsx"
+  );
+  const reponse = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(siteId)}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(corps),
   });
+  if (estAnnulationStepUp(reponse)) {
+    throw new Error("Action annulée — aucun changement enregistré.");
+  }
   const payload = (await reponse.json().catch(() => null)) as
     | { error?: unknown; id?: unknown; slug?: unknown; url_publique?: unknown; github_repository?: unknown; vercel_project_id?: unknown }
     | null;

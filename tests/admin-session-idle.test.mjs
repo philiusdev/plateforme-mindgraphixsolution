@@ -206,7 +206,7 @@ test("la garde et l'ecran interrogent la meme autorite", async () => {
   assert.match(page, /entetesDepuisCookies/);
   assert.match(page, /activiteRecente\(activite, resultat\.email\)/);
   assert.match(page, /sessionDebutDepuisValeur\(activite\)/);
-  assert.match(page, /<AdminDashboard debutSessionMs=\{sessionAdmin\.debutSessionMs\} \/>/);
+  assert.match(page, /<AdminDashboard debutSessionMs=\{admin\.debutSessionMs\} \/>/);
   assert.doesNotMatch(page, /@supabase\/|createClient|getAdminClient/);
 });
 
