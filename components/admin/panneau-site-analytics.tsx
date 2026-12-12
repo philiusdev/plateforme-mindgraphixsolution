@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { EtatVide, Squelette } from "@/components/ui";
 
 import { compter, displayDate, nombre } from "./affichage";
+import { contenuCsvAnalyticsSite, nomBaseFichierCsvAnalyticsSite } from "./export-analytics-site";
+import { televerserCsv } from "./export-csv";
 import styles from "./panneau-site-analytics.module.css";
 
 /**
@@ -15,6 +17,9 @@ import styles from "./panneau-site-analytics.module.css";
  * faisceau de barres CSS : aucune bibliotheque nouvelle, et l'absence
  * de donnees se dit au lieu de dessiner du vide. Un echec du service
  * degrade en message explicite avec reessai — jamais en zeros.
+ *
+ * L'export CSV telecharge les donnees deja affichees (periode affichee),
+ * sans nouvel appel : il est desactive tant qu'aucune donnee n'est chargee.
  */
 
 type SerieAnalytics = { date: string; requetes: number; erreurs: number };
@@ -70,6 +75,24 @@ export function PanneauSiteAnalytics({ siteId }: { siteId: string }) {
 
   const maximum = donnees?.series.reduce((max, jour) => Math.max(max, jour.requetes), 0) ?? 0;
 
+  // Exportable seulement quand les valeurs affichees sont celles chargees
+  // pour la fenetre courante : ni pendant un chargement (les anciennes
+  // valeurs ne sont plus celles de la fenetre choisie), ni en erreur
+  // (le panneau affiche alors le message, pas les series), ni sans ligne.
+  const peutExporter =
+    !chargement &&
+    !erreur &&
+    donnees !== null &&
+    (donnees.series.length > 0 || donnees.par_endpoint.length > 0);
+
+  function exporterCsv() {
+    if (!peutExporter || !donnees) return;
+    televerserCsv(
+      contenuCsvAnalyticsSite(donnees),
+      nomBaseFichierCsvAnalyticsSite(siteId),
+    );
+  }
+
   return (
     <section className={styles.panneau} aria-labelledby="fiche-analytics">
       <div className={styles.entete}>
@@ -77,19 +100,28 @@ export function PanneauSiteAnalytics({ siteId }: { siteId: string }) {
           <h4 id="fiche-analytics">Analytics d’appels</h4>
           <p className="muted">Requêtes reçues par la plateforme pour ce site, par jour.</p>
         </div>
-        <label className={styles.fenetre}>
-          <span>Fenêtre</span>
-          <select
-            value={jours}
-            onChange={(evenement) => setJours(Number(evenement.target.value) as (typeof FENETRES)[number])}
-            aria-label="Fenêtre d’analyse en jours">
-            {FENETRES.map((fenetre) => (
-              <option key={fenetre} value={fenetre}>
-                {fenetre} jours
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.enteteActions}>
+          <button
+            type="button"
+            className={styles.action}
+            disabled={!peutExporter}
+            onClick={exporterCsv}>
+            Exporter la période affichée en CSV
+          </button>
+          <label className={styles.fenetre}>
+            <span>Fenêtre</span>
+            <select
+              value={jours}
+              onChange={(evenement) => setJours(Number(evenement.target.value) as (typeof FENETRES)[number])}
+              aria-label="Fenêtre d’analyse en jours">
+              {FENETRES.map((fenetre) => (
+                <option key={fenetre} value={fenetre}>
+                  {fenetre} jours
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       {chargement && !donnees ? <Squelette lignes={3} /> : null}
