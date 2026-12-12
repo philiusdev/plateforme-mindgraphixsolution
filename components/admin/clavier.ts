@@ -288,8 +288,17 @@ export function useRaccourciRecherche(tab: Tab, rechercheGlobaleAutorisee = true
       const cle = raccourciGlobal
         ? CHAMP_RECHERCHE_GLOBALE
         : champOnglet ?? CHAMP_RECHERCHE_GLOBALE;
-      const conteneur = document.querySelector<HTMLElement>(`[data-champ-recherche="${cle}"]`);
-      const champ = conteneur?.querySelector<HTMLInputElement>("input[type='search']");
+      const chercherChamp = (cleVisee: string) =>
+        document
+          .querySelector<HTMLElement>(`[data-champ-recherche="${cleVisee}"]`)
+          ?.querySelector<HTMLInputElement>("input[type='search']") ?? null;
+      let champ = chercherChamp(cle);
+      // Repli : un champ d'onglet declare mais absent du panneau affiche (vue
+      // secondaire non rendue, panneau non monte) ne doit pas rendre la touche
+      // muette alors que la recherche globale est presente dans l'entete.
+      if (!champ && cle !== CHAMP_RECHERCHE_GLOBALE && rechercheGlobaleAutorisee) {
+        champ = chercherChamp(CHAMP_RECHERCHE_GLOBALE);
+      }
       if (!champ) return;
 
       if (evenement.key === "Escape") {

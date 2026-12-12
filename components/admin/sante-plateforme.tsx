@@ -12,6 +12,8 @@ import type { StatutSante, Verification } from "@/lib/health-severite";
 import { urlHttpExterne } from "@/lib/http-url";
 import { serialiserCsv } from "@/lib/admin-csv";
 
+import { lireCibleAlerte } from "./cible-alerte";
+
 type Sante = {
   status: StatutSante;
   resume: string;
@@ -21,7 +23,7 @@ type Sante = {
   // plutot que d'inventer un compteur sans source (sonde publique sans
   // session, mgs injoignable, ou mesure sans equivalent chez mgs comme
   // `tests_perimes`). Le bloc entier vaut `null` quand rien n'a pu etre lu.
-  sites: { total: number | null; injoignables: number | null; sans_adresse: number | null; non_verifies: number | null; tests_perimes: number | null } | null;
+  sites: { total: number | null; sondes?: number | null; injoignables: number | null; sans_adresse: number | null; non_verifies: number | null; tests_perimes: number | null } | null;
   activite: { fenetre_minutes: number; actives: number; inactives: number } | null;
 };
 
@@ -80,7 +82,17 @@ const COULEUR_SEVERITE: Record<Verification["severite"], string> = {
   information: "neutre",
 };
 
-export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () => void }) {
+export function SantePlateforme({
+  onExporterRapport,
+  onOuvrirFicheSite,
+}: {
+  onExporterRapport?: () => void;
+  /**
+   * Ouvre la fiche du site designe (epinglage par identifiant gere par le
+   * parent). Absente, la ligne diagnostic ne montre que le site public.
+   */
+  onOuvrirFicheSite?: (siteId: string, nom?: string) => void;
+}) {
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [diagnosticsSites, setDiagnosticsSites] = useState<DiagnosticsSites | null>(null);
@@ -357,6 +369,12 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
             <div><span>Tests de joignabilité à renouveler</span><strong>{afficherMesure(sante.sites?.tests_perimes ?? null)}</strong></div>
           </div>
 
+          {sante.sites?.total != null && sante.sites?.sondes != null && sante.sites.total > sante.sites.sondes ? (
+            <p className={styles.activite}>
+              Compteurs calculés sur {sante.sites.sondes} sites sondés, sur {sante.sites.total} sites au total.
+            </p>
+          ) : null}
+
           {sante.activite ? (
             <p className={styles.activite}>
               Activité : {compter(sante.activite.actives, "site actif", "sites actifs")} sur {compter(sante.activite.actives + sante.activite.inactives, "joignable", "joignables")} (fenêtre {sante.activite.fenetre_minutes} min).
@@ -468,6 +486,9 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
             <ul className={styles.controles} aria-label="État des sites clients">
               {diagnosticsFiltres.map((site) => {
                 const siteUrl = urlHttpExterne(site.url);
+                const cibleFiche = onOuvrirFicheSite
+                  ? lireCibleAlerte({ famille: "site", id: site.site_id })
+                  : undefined;
                 return (
                   <li key={site.site_id} className={styles.controle}>
                     <span
@@ -483,6 +504,14 @@ export function SantePlateforme({ onExporterRapport }: { onExporterRapport?: () 
                         <a className={styles.lienSite} href={siteUrl} target="_blank" rel="noopener noreferrer">
                           Ouvrir le site ↗
                         </a>
+                      )}
+                      {cibleFiche && onOuvrirFicheSite && (
+                        <Bouton
+                          type="button"
+                          className={styles.actionSite}
+                          onClick={() => onOuvrirFicheSite(cibleFiche.id, site.nom)}>
+                          Ouvrir la fiche
+                        </Bouton>
                       )}
                       <Bouton
                         type="button"

@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 import {
+  CHAMPS_RECHERCHE,
+  CHAMP_RECHERCHE_GLOBALE,
   estToucheActualiser,
   estToucheAide,
   estTouchePalette,
@@ -138,4 +140,47 @@ test("onglets : un role restreint ne declenche le raccourci Alt+chiffre que sur 
   // raccourci n'y fait rien, plutot que de sauter sur un onglet masque.
   const position = positionRaccourciOnglet("Digit4");
   assert.equal(visibles[position], undefined);
+});
+
+test("chaque champ declare dans CHAMPS_RECHERCHE existe dans le panneau vise", () => {
+  // Les predicats seuls ne prouvent rien sur le DOM : une cle declaree sans
+  // attribut pose dans le panneau rend « / » muet. Chaque valeur non nulle est
+  // donc assertiee contre la source du panneau qui doit la porter.
+  const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+  const listeEspaces = lire("../components/admin/liste-espaces.tsx");
+  assert.match(listeEspaces, /data-champ-recherche=\{`espaces-\$\{suffixe\}`\}/);
+  const attentes = {
+    sites: [["../components/admin/tableau-sites.tsx", 'data-champ-recherche="sites"']],
+    clients: [["../components/admin/panneau-clients.tsx", 'data-champ-recherche="clients"']],
+    demandes: [["../components/admin/panneau-demandes.tsx", 'data-champ-recherche="demandes"']],
+    "espaces-commerce": [["../components/admin/panneau-commerce.tsx", 'suffixe="commerce"']],
+    "espaces-facturation": [["../components/admin/panneau-facturation.tsx", 'suffixe="facturation"']],
+    "espaces-admins": [["../components/admin/registre-admins.tsx", 'suffixe="admins"']],
+  };
+  const clesDeclarees = new Set(Object.values(CHAMPS_RECHERCHE).filter((cle) => cle !== null));
+  for (const cle of clesDeclarees) {
+    const preuves = attentes[cle];
+    assert.ok(preuves, `aucune preuve associee a la cle declaree « ${cle} »`);
+    for (const [chemin, motif] of preuves) {
+      assert.ok(
+        lire(chemin).includes(motif),
+        `${chemin} ne porte pas ${motif} alors que CHAMPS_RECHERCHE declare « ${cle} »`,
+      );
+    }
+  }
+  // La recherche globale est le repli de « / » : son champ doit exister aussi.
+  assert.equal(CHAMP_RECHERCHE_GLOBALE, "recherche-globale");
+  assert.match(
+    lire("../components/admin-dashboard.tsx"),
+    /data-champ-recherche=\{CHAMP_RECHERCHE_GLOBALE\}/,
+  );
+});
+
+test("recherche : un champ d'onglet absent retombe sur la recherche globale autorisee", () => {
+  const sourceRecherche = sourceRaccourcis.slice(
+    sourceRaccourcis.indexOf("export function useRaccourciRecherche"),
+    sourceRaccourcis.indexOf("/**\n * La touche qui ouvre la palette"),
+  );
+  assert.match(sourceRecherche, /chercherChamp\(CHAMP_RECHERCHE_GLOBALE\)/);
+  assert.match(sourceRecherche, /rechercheGlobaleAutorisee\) \{\s*champ = chercherChamp/);
 });

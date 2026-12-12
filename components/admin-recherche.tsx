@@ -85,6 +85,8 @@ export type ResultatRecherche = {
   detail: string;
   /** Onglet ou ce resultat doit s'ouvrir. */
   onglet: Onglet;
+  /** Terme de la recherche qui a produit ce resultat (reponse `q` du serveur). */
+  terme?: string;
 };
 
 type Groupe = {
@@ -179,6 +181,7 @@ function lireReponse(corps: unknown): { ok: true; reponse: Reponse } | { ok: fal
           titre,
           detail: texte(resultat.detail) ?? "",
           onglet,
+          terme: texte(enveloppe.q) ?? "",
         });
       }
     }

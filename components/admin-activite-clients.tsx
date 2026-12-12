@@ -467,16 +467,30 @@ function exporterActivite(resultat: Resultat) {
   );
 }
 
-export function AdminActiviteClients() {
+export function AdminActiviteClients({
+  termeRecherche = "",
+}: {
+  /** Recherche globale : terme a appliquer a la recherche de cette vue. */
+  termeRecherche?: string;
+} = {}) {
   const [type, setType] = useState<"actions" | "achats" | "inscriptions">("achats");
   const [tenantId, setTenantId] = useState("");
   const [boutiqueChoisie, setBoutiqueChoisie] = useState<Pick<Boutique, "id" | "name" | "slug"> | null>(null);
   const [saisieBoutique, setSaisieBoutique] = useState("");
   const [rechercheBoutique, setRechercheBoutique] = useState("");
   const [pageBoutiques, setPageBoutiques] = useState(1);
-  const [saisie, setSaisie] = useState("");
-  const [recherche, setRecherche] = useState("");
+  const [saisie, setSaisie] = useState(termeRecherche);
+  const [recherche, setRecherche] = useState(termeRecherche.trim());
   const [page, setPage] = useState(1);
+  // Terme venu de la recherche globale : il pre-remplit la recherche de cette
+  // vue, comme une saisie locale, sans rappeler le parent a chaque frappe.
+  const [termeApplique, setTermeApplique] = useState(termeRecherche);
+  if (termeApplique !== termeRecherche) {
+    setTermeApplique(termeRecherche);
+    setSaisie(termeRecherche);
+    setRecherche(termeRecherche.trim());
+    setPage(1);
+  }
   const [taille, setTaille] = useState(TAILLE_DEFAUT);
   const [periodeJours, setPeriodeJours] = useState(PERIODE_PAR_DEFAUT);
   const [revision, setRevision] = useState(0);

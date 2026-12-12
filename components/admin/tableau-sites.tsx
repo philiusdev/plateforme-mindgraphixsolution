@@ -1435,7 +1435,7 @@ export function PanneauSites({
 
           {vueActive === "sites" && (
             <div className={styles.filtres}>
-              <div className={styles.rechercheWrapper}>
+              <div className={styles.rechercheWrapper} data-champ-recherche="sites">
                 <ChampRecherche
                   valeur={filtres.saisie}
                   onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}

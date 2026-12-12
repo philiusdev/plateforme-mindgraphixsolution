@@ -350,14 +350,14 @@ export function PanneauAssistantProprietaire() {
         <KpiConsole
           icone={"activite" as NomIcone}
           ton="vert"
-          libelle="En ligne 5 min"
+          libelle="Clients connectés (5 dernières min)"
           valeur={nombre(presence?.actifs_5min)}
           note="distincts, 5 dernières minutes"
         />
         <KpiConsole
           icone={"users" as NomIcone}
           ton="orange"
-          libelle="En ligne 60 min"
+          libelle="Clients connectés (60 dernières min)"
           valeur={nombre(presence?.actifs_60min)}
           note="distincts, dernière heure"
         />

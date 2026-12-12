@@ -1085,11 +1085,18 @@ const DEMANDES_VIDES: Demande[] = [];
 export function AdminAgencyRequests({
   peutGerer = true,
   peutGererSuivi = true,
+  demandeRechercheId = null,
 }: {
   /** Faux = lecture seule : toute transition (et l'archivage) exige `agency.manage` (PATCH des routes demandes). */
   peutGerer?: boolean;
   /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
   peutGererSuivi?: boolean;
+  /**
+   * Demande visee depuis la recherche globale : elle est relue par la route
+   * de detail existante (`GET /api/admin/agency/requests/{id}`), epinglee
+   * dans la file et ouverte, meme hors de la page affichee.
+   */
+  demandeRechercheId?: string | null;
 } = {}) {
   const idFiltres = useId();
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
@@ -1124,6 +1131,10 @@ export function AdminAgencyRequests({
   // survivent ainsi a une relecture de la liste, qui ne les porte pas toujours.
   const [historiques, setHistoriques] = useState<Record<string, Evenement[]>>({});
   const [ouverts, setOuverts] = useState<Record<string, boolean>>({});
+  // Demande epinglee depuis la recherche globale, relue par id : elle reste
+  // affichee meme si la page courante ne la contient pas.
+  const [demandeEpinglee, setDemandeEpinglee] = useState<Demande | null>(null);
+  const demandeEpingleeTraitee = useRef<string | null>(null);
 
   const { messages, ajouter, retirer } = useFileMessages();
   const { demande: confirmation, enCours: confirmationEnCours, demander, fermer, confirmer } = useConfirmation();
@@ -1227,6 +1238,53 @@ export function AdminAgencyRequests({
     }
   }, []);
 
+  // Ouverture exacte depuis la recherche globale : la route de detail
+  // existante relit la demande visee, qui est epinglee dans la file et ouverte
+  // sur son historique, meme si la page courante ne la contient pas.
+  useEffect(() => {
+    if (!demandeRechercheId || demandeEpingleeTraitee.current === demandeRechercheId) return;
+    demandeEpingleeTraitee.current = demandeRechercheId;
+    const idDemande = demandeRechercheId;
+    const arret = new AbortController();
+    setOnglet("toutes");
+    setFiltres((actuels) => ({
+      ...actuels,
+      archive: "tous",
+      q: "",
+      statut: "",
+      depuis: "",
+      jusqua: "",
+      page: 1,
+    }));
+    void (async () => {
+      try {
+        const reponseDetail = await fetch(`${URL_DEMANDES}/${encodeURIComponent(idDemande)}`, {
+          cache: "no-store",
+          signal: arret.signal,
+        });
+        const corps = await reponseDetail.json().catch(() => null);
+        if (!reponseDetail.ok) throw erreurDeReponse(reponseDetail, corps);
+        const enveloppe = corps && typeof corps === "object" ? (corps as Record<string, unknown>) : {};
+        const brute = enveloppe.demande && typeof enveloppe.demande === "object"
+          ? (enveloppe.demande as Record<string, unknown>)
+          : null;
+        const ligne = brute ? normaliser(brute) : null;
+        if (!ligne || ligne.id !== idDemande) {
+          throw new ErreurApi("forme", "Cette demande n’est plus disponible.");
+        }
+        const evenements = lireEvenementsDe(enveloppe.evenements ?? brute?.evenements) ?? ligne.evenements ?? [];
+        if (arret.signal.aborted) return;
+        setDemandeEpinglee(ligne);
+        setHistoriques((current) => ({ ...current, [idDemande]: evenements }));
+        setOuverts({ [idDemande]: true });
+      } catch (erreur) {
+        if (arret.signal.aborted || (erreur instanceof DOMException && erreur.name === "AbortError")) return;
+        ajouter("rouge", `La demande visée n’a pas pu être ouverte : ${raisonDe(erreur)}`);
+      }
+    })();
+    return () => arret.abort();
+  }, [demandeRechercheId, ajouter]);
+
   // Horloge figee au rendu : sans cela, l'anciennete changerait sous les yeux
   // de l'agent a chaque action.
   const maintenant = Date.now();
@@ -1265,7 +1323,12 @@ export function AdminAgencyRequests({
    */
   const chargement = lectureEnCours && !pageAffichee;
 
-  const triees = useMemo(() => [...demandes].sort(comparerFile), [demandes]);
+  const triees = useMemo(() => {
+    const lignes = demandeEpinglee && !demandes.some((demande) => demande.id === demandeEpinglee.id)
+      ? [...demandes, demandeEpinglee]
+      : demandes;
+    return [...lignes].sort(comparerFile);
+  }, [demandes, demandeEpinglee]);
   const aTraiter = useMemo(() => triees.filter((demande) => !estClose(demande.status)), [triees]);
   const visibles = filtres.archive === "archives" || onglet === "toutes" ? triees : aTraiter;
   const bloquees = useMemo(
@@ -1763,7 +1826,11 @@ export function AdminAgencyRequests({
             </Bouton>
           </EtatVide>
         ) : (
-          <SuiviDossiers type="agency_request" ids={demandes.map((demande) => demande.id)}>
+          <SuiviDossiers
+            type="agency_request"
+            ids={demandeEpinglee && !demandes.some((demande) => demande.id === demandeEpinglee.id)
+              ? [...demandes.map((demande) => demande.id), demandeEpinglee.id]
+              : demandes.map((demande) => demande.id)}>
           {visibles.map((demande) => {
             const motif = raisonBlocage(demande);
             const livrable = peutEtreLivree(demande);
@@ -1784,6 +1851,7 @@ export function AdminAgencyRequests({
                   <strong>{demande.subject}</strong>
                   <span className="badges">
                     <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
+                    {demandeRechercheId === demande.id ? <Badge>Résultat sélectionné</Badge> : null}
                     {demande.archived_at ? <Badge>Archivée le {jour(demande.archived_at)}</Badge> : null}
                     <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
                   </span>

@@ -235,6 +235,10 @@ export async function GET(request: Request) {
 
   let sites: {
     total: number | null;
+    // Nombre de sites reellement sondes dans l'echantillon (plafonne a
+    // `ECHANTILLON_MAX_SITES`) : les compteurs ci-dessous en decoulent, donc
+    // un total superieur doit etre annonce « sur N sites sondes ».
+    sondes: number | null;
     injoignables: number | null;
     sans_adresse: number | null;
     non_verifies: number | null;
@@ -325,6 +329,7 @@ export async function GET(request: Request) {
 
     sites = {
       total: lectureSites.total,
+      sondes: lignes.length,
       injoignables,
       sans_adresse: sansAdresse,
       non_verifies: nonVerifies,

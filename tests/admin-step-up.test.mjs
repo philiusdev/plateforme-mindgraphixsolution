@@ -240,15 +240,22 @@ test("la mise à jour du suivi des dossiers agit en un clic", async () => {
 
 test("les modifications de notifications agissent en un clic", async () => {
   // Rupture assumee (objectif 2026-11) : marquer lu et ajuster les
-  // preferences de la cloche sont des gestes courants.
+  // preferences de la cloche sont des gestes courants. Le service ne renvoie
+  // jamais de 428 sur ces routes : aucun code personnel n'est demande, la
+  // session panel et le second facteur suffisent, honnetement affiche.
   const route = await lire("../app/api/admin/notifications/route.ts");
   assert.doesNotMatch(route, /exigerCodePersonnel|exigerReauthentification/);
 
   const composant = await lire("../components/admin/centre-notifications.tsx");
   assert.equal(
     (composant.match(/fetchAvecReauthentification\("\/api\/admin\/notifications"/g) ?? []).length,
+    0,
+  );
+  assert.equal(
+    (composant.match(/fetch\("\/api\/admin\/notifications", \{\s*\n\s*method: "PATCH"/g) ?? []).length,
     2,
   );
+  assert.doesNotMatch(composant, /Voir la PR|notification\.url/);
 });
 
 test("les decisions d'argent passent toutes par la confirmation recente", async () => {

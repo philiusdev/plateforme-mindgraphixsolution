@@ -497,6 +497,7 @@ export function AdminAgencyPanel({
   peutGerer = true,
   peutFacturer = true,
   peutGererSuivi = true,
+  demandeRechercheId = null,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
@@ -518,6 +519,8 @@ export function AdminAgencyPanel({
   peutFacturer?: boolean;
   /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
   peutGererSuivi?: boolean;
+  /** Demande d'agence visee depuis la recherche globale : ouverture exacte par id. */
+  demandeRechercheId?: string | null;
 }) {
   return (
     <div className="console-page">
@@ -532,7 +535,11 @@ export function AdminAgencyPanel({
           traite pas. Les sections s'empilent ensuite dans l'ordre de lecture,
           chacune sur toute la largeur : une colonne etroite au milieu d'un
           onglet large se lit comme un bloc reste en travers. */}
-      <AdminAgencyRequests peutGerer={peutGerer} peutGererSuivi={peutGererSuivi} />
+      <AdminAgencyRequests
+        peutGerer={peutGerer}
+        peutGererSuivi={peutGererSuivi}
+        demandeRechercheId={demandeRechercheId}
+      />
 
       <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} />
 
