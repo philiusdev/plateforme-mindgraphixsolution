@@ -18,7 +18,7 @@ test("les gardes critiques délèguent la vérification du code à mgs-vps", asy
 });
 
 test("le navigateur reconnait le code, demande confirmation puis rejoue la requete", async () => {
-  const client = await lire("../components/admin/reauthentification.tsx");
+  const client = await lire("../components/admin/step-up.ts");
   assert.match(client, /reponse\.status !== 428/);
   assert.match(client, /fetch\(entree, \{ \.\.\.init, headers \}\)/);
   assert.match(client, /CODE_PHRASE_SECURITE_A_CONFIGURER/);

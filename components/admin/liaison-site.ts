@@ -30,6 +30,7 @@
 
 import type { Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./step-up.ts";
 
 /** Une adresse HTTPS reelle, normalisee en son origine — ou `null` si illisible. */
 export function normaliserAdressePublique(valeur: string): string | null {
@@ -266,11 +267,6 @@ export async function patchLiaisonSite(
   siteId: string,
   corps: Record<string, string>,
 ): Promise<ReponseLiaison> {
-  // Import dynamique : ce module doit rester chargeable par les tests Node
-  // (helpers purs), qui ne savent pas resoudre les .tsx de React.
-  const { estAnnulationStepUp, fetchAvecReauthentification } = await import(
-    "./reauthentification.tsx"
-  );
   const reponse = await fetchAvecReauthentification(`/api/admin/sites/${encodeURIComponent(siteId)}`, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
