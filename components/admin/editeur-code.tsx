@@ -16,6 +16,13 @@ import { createPortal } from "react-dom";
 
 
 import { ChargementConsole, Spinner } from "@/components/ui";
+import {
+  doitRedemanderCodeApresRefus,
+  ESSAIS_VERIFICATION_CODE_MAX,
+  estRefusVerificationCodeEcriture,
+  MESSAGE_CODE_CONFIRME_EDITEUR,
+  messageInitialApresRefus,
+} from "@/lib/editeur-code-verification";
 import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
 import styles from "./editeur-code.module.css";
@@ -387,6 +394,28 @@ function messageErreur(payload: unknown, defaut: string): string {
     : defaut;
 }
 
+/**
+ * Verifie immediatement un code saisi pour preparer l'ecriture.
+ *
+ * Le relais console dedie appelle la garde partagee, qui poste vers la
+ * verification existante de `mgs-vps` : le verdict (accepte ou refuse) vient
+ * du serveur, jamais d'une comparaison dans le navigateur, et le code ne
+ * transite qu'en en-tete encode comme pour les autres ecritures gardees.
+ * Retourne `null` quand le code est accepte, sinon le message du serveur
+ * tel quel, a afficher dans la boite puis, au plafond, en banniere.
+ */
+async function verifierCodePersonnelEditeur(phrase: string): Promise<string | null> {
+  const reponse = await fetch("/api/admin/security-phrase/verifier", {
+    method: "POST",
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: { "x-admin-security-phrase": encoderPhraseSecurite(phrase) },
+  });
+  if (reponse.ok) return null;
+  const corps = await lireJson<unknown>(reponse);
+  return messageErreur(corps, "La vérification du code personnel a refusé la demande.");
+}
+
 export function EditeurCode({
   site,
   canEdit,
@@ -488,6 +517,7 @@ export function EditeurCode({
   const [accesEcriturePret, setAccesEcriturePret] = useState(!canEdit && !canMerge);
   const [preparationAccesEcriture, setPreparationAccesEcriture] = useState(canEdit || canMerge);
   const [erreurAccesEcriture, setErreurAccesEcriture] = useState<string | null>(null);
+  const [erreurVerificationEcriture, setErreurVerificationEcriture] = useState<string | null>(null);
   const [themeSombre, setThemeSombre] = useState(() =>
     typeof document === "undefined" ? true : document.documentElement.dataset.theme !== "light",
   );
@@ -535,28 +565,56 @@ export function EditeurCode({
         throw new Error(messageErreur(statut, "Le statut du code de sécurité ne peut pas être vérifié."));
       }
 
-      let phrase: string | null;
       if (statut.personalConfigured) {
-        phrase = await demanderPhraseSecurite();
-      } else {
-        phrase = await demanderCreationCodeSecurite();
-        if (phrase) {
-          const configuration = await fetch("/api/admin/security-phrase", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phrase }),
-          });
-          if (!configuration.ok) {
-            const resultat = await lireJson<unknown>(configuration);
-            throw new Error(messageErreur(resultat, "Le code de sécurité de l’éditeur n’a pas pu être configuré."));
+        // Verification immediate : le code saisi est confronte au serveur
+        // avant tout acces pret. Un refus explicite rouvre la boite avec
+        // l'erreur dedans, jusqu'au plafond d'essais de la preparation ;
+        // au-dela, le message du serveur part en banniere d'erreur de
+        // l'editeur et l'acces reste verrouille.
+        let phraseConfirmee: string | null = null;
+        let messageInitial: string | undefined;
+        let dernierRefus: string | null = null;
+        for (let essai = 1; essai <= ESSAIS_VERIFICATION_CODE_MAX; essai += 1) {
+          const phraseSaisie = await demanderPhraseSecurite(messageInitial);
+          // Échap : l'utilisateur n'a pas confirme. On verrouille sans
+          // crier — le message neutre ci-dessous suffit, avec sa reprise.
+          if (!phraseSaisie) return;
+          const refus = await verifierCodePersonnelEditeur(phraseSaisie);
+          if (!refus) {
+            phraseConfirmee = phraseSaisie;
+            break;
           }
+          dernierRefus = refus;
+          messageInitial = messageInitialApresRefus(refus);
+          if (!doitRedemanderCodeApresRefus(essai)) break;
+        }
+        if (!phraseConfirmee) {
+          throw new Error(messageInitialApresRefus(dernierRefus));
+        }
+        phraseSecuriteRef.current = phraseConfirmee;
+        setSucces(MESSAGE_CODE_CONFIRME_EDITEUR);
+        setAccesEcriturePret(true);
+        return;
+      }
+
+      const phrase = await demanderCreationCodeSecurite();
+      if (phrase) {
+        const configuration = await fetch("/api/admin/security-phrase", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phrase }),
+        });
+        if (!configuration.ok) {
+          const resultat = await lireJson<unknown>(configuration);
+          throw new Error(messageErreur(resultat, "Le code de sécurité de l’éditeur n’a pas pu être configuré."));
         }
       }
       // Échap : l'utilisateur n'a pas confirmé. On verrouille sans crier —
       // le message neutre ci-dessous suffit, avec son bouton de reprise.
       if (!phrase) return;
       phraseSecuriteRef.current = phrase;
+      setSucces(MESSAGE_CODE_CONFIRME_EDITEUR);
       setAccesEcriturePret(true);
     } catch (cause) {
       setErreurAccesEcriture(cause instanceof Error ? cause.message : "L’accès en écriture à l’éditeur n’a pas pu être préparé.");
@@ -1369,6 +1427,7 @@ export function EditeurCode({
     )) return;
     setEnregistrement(true);
     setErreur(null);
+    setErreurVerificationEcriture(null);
     setSucces(null);
     setLienPr(null);
     try {
@@ -1386,7 +1445,20 @@ export function EditeurCode({
       // Échap : aucun code saisi, rien n'est enregistré.
       if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<ResultatEcritureCode>(response);
-      if (!response.ok) throw new Error(messageErreur(payload, "L’enregistrement n’a pas pu être créé."));
+      if (!response.ok) {
+        const texteErreur = messageErreur(payload, "L’enregistrement n’a pas pu être créé.");
+        const codeErreur = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
+          ? payload.code
+          : null;
+        // Refus du code a l'ecriture : meme texte serveur, mais banniere
+        // dediee bien visible dans le chrome de l'editeur plutot que la
+        // seule notice generique, facile a manquer apres la confirmation.
+        if (estRefusVerificationCodeEcriture(response.status, codeErreur)) {
+          setErreurVerificationEcriture(texteErreur);
+          return;
+        }
+        throw new Error(texteErreur);
+      }
       const resultatPr = payload as ResultatEcritureCode;
       if (
         !resultatPr ||
@@ -2134,6 +2206,12 @@ export function EditeurCode({
         </div>
         {succesChoixDepotGitHub && (
           <p className={styles.succesDepot} role="status">{succesChoixDepotGitHub}</p>
+        )}
+
+        {erreurVerificationEcriture && (
+          <div className={styles.messages}>
+            <p className={styles.erreurPhrase} role="alert">{erreurVerificationEcriture}</p>
+          </div>
         )}
 
         {(canEdit || canMerge) && !accesEcriturePret && (

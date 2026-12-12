@@ -380,7 +380,7 @@ test("la fusion exige le role production, une reauthentification et une PR propr
 
 test("l’éditeur ne redemande le code personnel qu’une fois par ouverture", () => {
   assert.match(editeur, /preparerAccesEcriture/);
-  assert.match(editeur, /demanderPhraseSecurite\(\)/);
+  assert.match(editeur, /demanderPhraseSecurite\(messageInitial\)/);
   assert.match(editeur, /phraseSecuriteRef\.current = phrase/);
   assert.match(editeur, /headers\.set\("x-admin-security-phrase", encoderPhraseSecurite\(phrase\)\)/);
   assert.match(editeur, /phraseSecuriteRef\.current = null/);

@@ -497,7 +497,11 @@ form.auth-security-form button.boutonAutoriser:disabled {
 .boite[data-mode="saisir"] [data-variante="matrix"]:focus-within [class*="_cases"] > span[data-etat="remplie"] {
   border-color: color-mix(in srgb, var(--primary) 62%, var(--line-fort));
   background: color-mix(in srgb, var(--primary) 10%, var(--surface));
-  color: var(--primary-texte);
+  /* Puce en encre pleine, pas en or texte : l'or clair sur fond clair
+     laissait le glyphe presque invisible en theme clair. --ink garde un
+     contraste fort dans les deux themes sur ce fond teinte de surface. */
+  color: var(--ink);
+  font-weight: 700;
   text-shadow: none;
 }
 

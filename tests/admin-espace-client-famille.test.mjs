@@ -21,7 +21,7 @@ test("le contrat Tenant porte les champs additifs optionnels du backend enrichi"
 });
 
 test("le responsable rattache est nomme avec son role et sa fiche s'ouvre", () => {
-  assert.match(liste, /Responsable : \{libelleResponsable\} · \{libelleRoleResponsable\(responsable\.role\)\}/);
+  assert.match(liste, /\{libellePrefixeResponsable\(responsable\.role\)\} : \{libelleResponsable\} · \{libelleRoleResponsable\(responsable\.role\)\}/);
   // Nom d'abord, adresse sinon : jamais un nom fabrique a partir de l'adresse.
   assert.match(liste, /function nomResponsable\(responsable: ResponsableEspace\): string \{[\s\S]*responsable\.nom[\s\S]*responsable\.email/);
   assert.match(liste, /role === "proprietaire" \|\| role === "owner"\) return "Propriétaire"/);
@@ -43,7 +43,7 @@ test("les sites lies affichent nom, adresse et infos, avec les badges de liaison
   assert.match(liste, /function ligneSiteLie\(site: SiteEspace\)/);
   assert.match(liste, /site\.slug && site\.slug !== nom \? <small>\{site\.slug\}<\/small>/);
   // Statut et type seulement quand ils se lisent.
-  assert.match(liste, /statut \? <Badge>\{statut\}<\/Badge> : null/);
+  assert.match(liste, /const statut = libelleStatutSiteLie\(site\.status\);/);
   assert.match(liste, /type \? <Badge ton="bleu">\{libelleTypeSite\(type\)\}<\/Badge> : null/);
   assert.match(liste, /badgeLiaison\("GitHub", site\.github_repository\)/);
   assert.match(liste, /badgeLiaison\("Vercel", site\.vercel_project_id\)/);
@@ -89,7 +89,7 @@ test("les actions d'espace, le suivi et le tri restent inchanges", () => {
   assert.match(liste, /confirmer\(suspendre\(espace, onStatut\)\)/);
   assert.match(liste, /confirmer\(securiserLiensPublics\(espace, onStatut\)\)/);
   assert.match(liste, /confirmer\(reactiver\(espace, onStatut\)\)/);
-  assert.match(liste, /<SelecteurSuivi id=\{espace\.id\} libelle=\{`l’espace \$\{espace\.name\}`\} lectureSeule=\{!peutGerer\} \/>/);
+  assert.match(liste, /<SelecteurSuivi id=\{espace\.id\} libelle=\{`l’espace \$\{espace\.name\}`\} lectureSeule=\{!peutGerer\} aide=\{TITRE_SUIVI_INTERNE_DOSSIER\} \/>/);
   assert.match(liste, /onTri: \(\) => onFiltres\(prochainTri\(filtres\.tri, filtres\.sens, "name", "name"\)\)/);
   assert.match(liste, /onTri: \(\) => onFiltres\(prochainTri\(filtres\.tri, filtres\.sens, "created_at", "name"\)\)/);
   // Ordre final : Espace, Membres, Sites lies, Cree le, Etat, actions.
