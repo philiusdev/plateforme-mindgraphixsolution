@@ -90,15 +90,17 @@ test("les ecritures exigent une confirmation recente", () => {
   assert.doesNotMatch(routeCode, /exigerCodePersonnel\(request, authorization\.email\)/);
 });
 
-test("les opérations de fichiers refusent explicitement ce que le nouveau contrat ne porte pas", () => {
+test("les opérations de fichiers absentes du contrat n'ont aucune entrée dans l'editeur", () => {
   // POST (anciennes actions) refuse en 501 ; renommage et suppression
-  // refusent dans l'editeur plutot que de simuler un commit.
+  // n'ont plus de bouton ni de handler dans l'editeur : le geste se fait
+  // sur GitHub, sans bouton mort qui ne saurait que refuser.
   assert.match(routeCode, /FONCTION_NON_PORTEE/);
   assert.doesNotMatch(routeCode, /rename_file|delete_file|getAdminClient/);
-  assert.match(editeur, /Le renommage de « \$\{fichierOuvert\.path\} » n’est pas porté/);
-  assert.match(editeur, /La suppression de « \$\{fichierOuvert\.path\} » n’est pas portée/);
-  assert.match(editeur, /Renommer \/ déplacer/);
-  assert.match(editeur, />\s*Supprimer\s*</);
+  assert.doesNotMatch(editeur, /Le renommage de « \$\{fichierOuvert\.path\} » n’est pas porté/);
+  assert.doesNotMatch(editeur, /La suppression de « \$\{fichierOuvert\.path\} » n’est pas portée/);
+  assert.doesNotMatch(editeur, /deplacerOuRenommerFichier|supprimerFichier/);
+  assert.doesNotMatch(editeur, /Renommer \/ déplacer/);
+  assert.doesNotMatch(editeur, />\s*Supprimer\s*<\/button>/);
 });
 
 test("la branche principale reste consultable, mais jamais modifiable", () => {
@@ -139,7 +141,9 @@ test("Ctrl+Maj+P ouvre une palette filtrable de commandes de l’editeur", () =>
   assert.match(editeur, /const commandesEditeur = \[/);
   assert.match(editeur, /"Enregistrer le fichier"/);
   assert.match(editeur, /"Rechercher \/ remplacer"/);
-  assert.match(editeur, /"Créer une pull request"/);
+  assert.doesNotMatch(editeur, /"Créer une pull request"/);
+  assert.doesNotMatch(editeur, /"Fusionner vers la production"/);
+  assert.doesNotMatch(editeur, /"Tout enregistrer"/);
   assert.match(editeur, /ouvrirResultatPalette\(resultatActif\)/);
   assert.match(editeur, /aria-label=\{typePalette === "commandes" \? "Palette de commandes"/);
 });
@@ -227,7 +231,7 @@ test("annuler les modifications restaure le brouillon depuis sa version d'origin
   assert.match(editeur, /Annuler toutes les modifications de \$\{nomCourt\(fichierOuvert\.path\)\}/);
   assert.match(editeur, /content: onglet\.originalContent/);
   assert.match(editeur, /Annuler les modifications/);
-  assert.match(editeur, /disabled=\{!fichierModifie \|\| enregistrement \|\| enregistrementTout\}/);
+  assert.match(editeur, /disabled=\{!fichierModifie \|\| enregistrement\}/);
 });
 
 test("l’assistant peut annuler le dernier lot sans écraser d’autres brouillons", () => {
@@ -364,7 +368,7 @@ test("l'editeur reste sur les routes MGS et ne touche jamais la production", () 
   assert.match(editeur, /\/code\/file`, \{/);
   assert.match(editeur, /pr_url/);
   assert.doesNotMatch(editeur, /action: "create_branch"|action: "create_pull_request"|action: "merge_pull_request"|action: "commit_files"/);
-  assert.match(editeur, /pull\.head_branch === branche/);
+  assert.doesNotMatch(editeur, /pullRequestBranche/);
   assert.match(editeur, /La branche principale n’est jamais modifiée ici/);
   assert.doesNotMatch(editeur, /force:\s*true/);
 });
@@ -433,18 +437,20 @@ test("un chargement de fichier annule ne peut pas contaminer la branche suivante
     editeur.indexOf("\n  /**", editeur.indexOf("function changerDeBranche(")),
   );
   // La creation de branche manuelle n'existe plus dans le nouveau contrat :
-  // elle refuse sans fermer les brouillons ouverts.
-  assert.match(editeur, /Aucune branche à créer ici/);
+  // ni bouton « Nouvelle branche », ni handler, ni action simulee.
+  assert.doesNotMatch(editeur, /Aucune branche à créer ici/);
+  assert.doesNotMatch(editeur, /Nouvelle branche|creerBranche/);
   assert.doesNotMatch(editeur, /action: "create_branch"/);
 });
 
-test("l’editeur conserve plusieurs brouillons mais refuse l’enregistrement groupé non porté", () => {
+test("l’editeur conserve plusieurs brouillons mais enregistre un fichier à la fois", () => {
   assert.match(editeur, /role="group" aria-label="Fichiers ouverts"/);
   assert.match(editeur, /aria-pressed={onglet\.path === ongletActif}/);
-  assert.match(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
-  assert.match(editeur, /L’enregistrement groupé n’est pas porté/);
+  assert.doesNotMatch(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
+  assert.doesNotMatch(editeur, /L’enregistrement groupé n’est pas porté/);
+  assert.doesNotMatch(editeur, /Tout enregistrer|enregistrerTous/);
   assert.doesNotMatch(editeur, /action: "commit_files"/);
-  assert.match(editeur, /FICHIERS_ENREGISTREMENT_MAX = 10/);
+  assert.doesNotMatch(editeur, /FICHIERS_ENREGISTREMENT_MAX/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);
   assert.match(routeCode, /status: 501/);
 });
@@ -452,6 +458,20 @@ test("l’editeur conserve plusieurs brouillons mais refuse l’enregistrement g
 test("un fichier contenant une valeur masquée ne peut pas être réécrit", () => {
   assert.match(editeur, /fichierOuvert\.secretsMasked > 0/);
   assert.match(editeur, /editable=\{peutModifier && fichierOuvert\.secretsMasked === 0\}/);
+});
+
+test("l'ouverture branche le nombre de secrets masques renvoye par le service", () => {
+  // Le compteur vient de la reponse reelle a l'ouverture (fichier et
+  // proposition IA relisant le depot) ; absent ou illisible, il vaut 0.
+  assert.match(editeur, /function secretsMaskesRenvoyes\(valeur: unknown\): number/);
+  assert.match(editeur, /secretsMasked: secretsMaskesRenvoyes\(fichier\.secrets_masked\)/);
+  assert.match(editeur, /secretsMasked: secretsMaskesRenvoyes\(payload\.secrets_masked\)/);
+});
+
+test("l'enregistrement envoie le sha lu et affiche les refus 409 du service", () => {
+  assert.match(editeur, /\.\.\.\(fichierOuvert\.sha \? \{ sha: fichierOuvert\.sha \} : \{\}\)/);
+  assert.match(editeur, /codeErreur === "CONFLIT_SHA"/);
+  assert.match(editeur, /codeErreur === "FICHIER_SENSIBLE"/);
 });
 
 test("un dossier absent renvoie 404 et l'editeur revient a la racine", () => {

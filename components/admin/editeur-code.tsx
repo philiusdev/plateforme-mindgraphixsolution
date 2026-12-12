@@ -67,7 +67,15 @@ type ArbreBackend = {
   tronque?: boolean;
   entrees?: EntreeArbreBackend[];
 };
-type FichierBackend = { path: string; content: string; size?: number; sha?: string | null };
+type FichierBackend = {
+  path: string;
+  content: string;
+  size?: number;
+  sha?: string | null;
+  // Champ additif du service : absent sur un ancien backend, le nombre de
+  // secrets masques vaut alors 0 (voir secretsMaskesRenvoyes).
+  secrets_masked?: number;
+};
 type ResultatEcritureCode = {
   pr_number?: number;
   pr_url?: string;
@@ -97,7 +105,9 @@ type ContenuDepot =
       branch: string;
       default_branch: string;
       content: string;
-      secrets_masked: number;
+      // Champ additif du service : absent sur un ancien backend, le nombre
+      // de secrets masques vaut alors 0 (voir secretsMaskesRenvoyes).
+      secrets_masked?: number;
       sha: string | null;
       read_only: boolean;
     };
@@ -207,7 +217,6 @@ type OngletPanneau = "assistant" | "github" | "vercel";
  */
 const RACINE_DEPLOYEE = "templates/next-generic";
 const ONGLET_MAX = 10;
-const FICHIERS_ENREGISTREMENT_MAX = 10;
 const RESULTATS_RECHERCHE_MAX = 60;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
@@ -388,6 +397,18 @@ async function lireJson<T>(response: Response): Promise<T | ReponseErreur> {
   return await response.json().catch(() => ({})) as T | ReponseErreur;
 }
 
+/**
+ * Nombre de secrets masques renvoye par le service a l'ouverture d'un
+ * fichier. Champ absent ou illisible (ancien backend) : 0, degradation
+ * honnete — les gardes de lecture seule et de refus d'ecriture ne
+ * s'appliquent alors pas, faute de signal du serveur.
+ */
+function secretsMaskesRenvoyes(valeur: unknown): number {
+  return typeof valeur === "number" && Number.isFinite(valeur) && valeur > 0
+    ? Math.trunc(valeur)
+    : 0;
+}
+
 function messageErreur(payload: unknown, defaut: string): string {
   return payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
     ? payload.error
@@ -494,10 +515,6 @@ export function EditeurCode({
   const [messageCommit, setMessageCommit] = useState("");
   const [chargement, setChargement] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
-  const [enregistrementTout, setEnregistrementTout] = useState(false);
-  const [creationBranche, setCreationBranche] = useState(false);
-  const [creationPr, setCreationPr] = useState(false);
-  const [fusionPr, setFusionPr] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [surveillanceApercu, setSurveillanceApercu] = useState(false);
@@ -1182,10 +1199,6 @@ export function EditeurCode({
   // une branche dediee depuis le contrat, meme depuis la branche principale.
   const peutModifier = canEdit && accesEcriturePret && Boolean(branche);
   const depotGitHub = integrations?.github.repository;
-  const pullRequestBranche = depotGitHub?.pull_requests.find(
-    (pull) => pull.head_branch === branche &&
-      pull.base_branch === depotGitHub.default_branch,
-  ) ?? null;
   const racineArbre = repliRacine ? "" : RACINE_DEPLOYEE;
   const arbreFichiers = useMemo(() => {
     const paths = [...new Set([
@@ -1245,7 +1258,7 @@ export function EditeurCode({
         originalContent: fichier.content,
         sha: typeof fichier.sha === "string" ? fichier.sha : null,
         nouveau: false,
-        secretsMasked: 0,
+        secretsMasked: secretsMaskesRenvoyes(fichier.secrets_masked),
       };
       setOnglets((actuels) => [...actuels, nouveauOnglet]);
       setOngletActif(path);
@@ -1334,25 +1347,6 @@ export function EditeurCode({
     setDialogueNouveauFichier(true);
   }
 
-  async function deplacerOuRenommerFichier() {
-    if (!peutModifier || !fichierOuvert) return;
-    // Le nouveau contrat n'a pas d'action de renommage : refus explicite,
-    // jamais un deplacement simule. Le geste reste possible sur GitHub.
-    setErreur(
-      `Le renommage de « ${fichierOuvert.path} » n’est pas porté par le service d’édition actuel : faites-le sur GitHub, puis rouvrez l’éditeur.`,
-    );
-    setSucces(null);
-  }
-
-  async function supprimerFichier() {
-    if (!peutModifier || !fichierOuvert) return;
-    // Le nouveau contrat n'a pas d'action de suppression : refus explicite.
-    setErreur(
-      `La suppression de « ${fichierOuvert.path} » n’est pas portée par le service d’édition actuel : faites-la sur GitHub, puis rouvrez l’éditeur.`,
-    );
-    setSucces(null);
-  }
-
   function creerFichier(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!peutModifier) return;
@@ -1397,16 +1391,6 @@ export function EditeurCode({
     setFichierSourceDuplique(null);
   }
 
-  async function creerBranche() {
-    if (!canEdit || !accesEcriturePret || creationBranche) return;
-    // Le nouveau contrat cree la branche dediee a l'enregistrement :
-    // la creation manuelle n'existe plus, et elle ne doit pas etre simulee.
-    setErreur(
-      "Aucune branche à créer ici : l’enregistrement d’un fichier crée une branche dédiée et ouvre une pull request. Modifiez un fichier puis enregistrez-le.",
-    );
-    setSucces(null);
-  }
-
   async function enregistrer() {
     if (!fichierOuvert || !branche || enregistrement) return;
     if (fichierOuvert.secretsMasked > 0) {
@@ -1440,6 +1424,10 @@ export function EditeurCode({
           path: fichierOuvert.path,
           content: contenuEnregistre,
           message,
+          // Empreinte lue a l'ouverture : le service refuse en 409
+          // CONFLIT_SHA si le fichier a change entre-temps. Sans sha
+          // (nouvel onglet jamais relu), le champ reste absent.
+          ...(fichierOuvert.sha ? { sha: fichierOuvert.sha } : {}),
         }),
       });
       // Échap : aucun code saisi, rien n'est enregistré.
@@ -1455,6 +1443,16 @@ export function EditeurCode({
         // seule notice generique, facile a manquer apres la confirmation.
         if (estRefusVerificationCodeEcriture(response.status, codeErreur)) {
           setErreurVerificationEcriture(texteErreur);
+          return;
+        }
+        // Conflit de version ou fichier contenant des secrets masques cote
+        // service : le message du serveur est affiche tel quel dans la
+        // banniere d'erreur de l'editeur, au-dessus des actions.
+        if (
+          response.status === 409 &&
+          (codeErreur === "CONFLIT_SHA" || codeErreur === "FICHIER_SENSIBLE")
+        ) {
+          setErreur(texteErreur);
           return;
         }
         throw new Error(texteErreur);
@@ -1491,16 +1489,6 @@ export function EditeurCode({
     } finally {
       setEnregistrement(false);
     }
-  }
-
-  async function enregistrerTous() {
-    if (!branche || enregistrementTout || ongletsModifies.length === 0) return;
-    // Le nouveau contrat enregistre un seul fichier par branche dediee et
-    // pull request : un commit groupe serait un faux succes. Refus explicite.
-    setErreur(
-      "L’enregistrement groupé n’est pas porté par le service d’édition actuel : chaque fichier enregistré crée sa branche dédiée et sa pull request. Enregistrez les fichiers un par un, avec leur message de commit.",
-    );
-    setSucces(null);
   }
 
   function fermerOnglet(path: string) {
@@ -1623,10 +1611,9 @@ export function EditeurCode({
       } else if (touche === "0") {
         event.preventDefault();
         ajusterTaillePolice(0);
-      } else if (touche === "s") {
+      } else if (touche === "s" && !event.shiftKey) {
         event.preventDefault();
-        if (event.shiftKey) void enregistrerTous();
-        else void enregistrer();
+        void enregistrer();
       } else if (touche === "p" && event.shiftKey) {
         event.preventDefault();
         ouvrirPalette("commandes");
@@ -1654,26 +1641,6 @@ export function EditeurCode({
     document.addEventListener("keydown", surRaccourci);
     return () => document.removeEventListener("keydown", surRaccourci);
   });
-
-  async function creerPullRequest() {
-    if (!peutModifier || !branche || creationPr || fusionPr) return;
-    // La pull request est creee par l'enregistrement lui-meme (nouveau
-    // contrat) : aucune creation separee n'est a simuler ici.
-    setErreur(
-      "Aucune pull request à créer ici : elle est ouverte automatiquement à l’enregistrement d’un fichier, sur une branche dédiée. Enregistrez le fichier ouvert.",
-    );
-    setSucces(null);
-  }
-
-  async function fusionnerPullRequest() {
-    if (!branche || fusionPr) return;
-    // La fusion n'est couverte par aucun relais de la console : elle se
-    // fait sur GitHub, apres controles, par une decision humaine.
-    setErreur(
-      "La fusion de pull request n’est pas portée par le centre de contrôle : fusionnez sur GitHub après vérification des contrôles, puis rouvrez l’éditeur.",
-    );
-    setSucces(null);
-  }
 
   async function actualiserIntegrations() {
     try {
@@ -1704,15 +1671,12 @@ export function EditeurCode({
     { nom: "Ouvrir un fichier", groupe: "Navigation", raccourci: "Ctrl+P", disponible: true, executer: () => ouvrirPalette("fichiers") },
     { nom: "Nouveau fichier", groupe: "Fichier", raccourci: "", disponible: peutModifier, executer: ouvrirDialogueNouveauFichier },
     { nom: "Enregistrer le fichier", groupe: "Fichier", raccourci: "Ctrl+S", disponible: peutModifier && fichierModifie, executer: () => void enregistrer() },
-    { nom: "Tout enregistrer", groupe: "Fichier", raccourci: "Ctrl+Maj+S", disponible: peutModifier && ongletsModifies.length > 0, executer: () => void enregistrerTous() },
     { nom: "Rechercher / remplacer", groupe: "Édition", raccourci: "Ctrl+F", disponible: Boolean(fichierOuvert), executer: () => { if (vueEditeurRef.current) openSearchPanel(vueEditeurRef.current); } },
     { nom: "Aller à une ligne", groupe: "Navigation", raccourci: "Ctrl+G", disponible: Boolean(fichierOuvert), executer: allerALigne },
     { nom: retourALaLigne ? "Désactiver le retour à la ligne" : "Activer le retour à la ligne", groupe: "Affichage", raccourci: "Alt+Z", disponible: true, executer: () => setRetourALaLigne((active) => !active) },
     { nom: "Augmenter la taille du texte", groupe: "Affichage", raccourci: "Ctrl++", disponible: taillePolice < 22, executer: () => ajusterTaillePolice(1) },
     { nom: "Réduire la taille du texte", groupe: "Affichage", raccourci: "Ctrl+-", disponible: taillePolice > 11, executer: () => ajusterTaillePolice(-1) },
     { nom: "Fermer l’onglet actif", groupe: "Fichier", raccourci: "Ctrl+W", disponible: Boolean(ongletActif), executer: () => { if (ongletActif) fermerOnglet(ongletActif); } },
-    { nom: "Créer une pull request", groupe: "GitHub", raccourci: "", disponible: peutModifier && !pullRequestBranche, executer: () => void creerPullRequest() },
-    { nom: "Fusionner vers la production", groupe: "GitHub", raccourci: "", disponible: canMerge && Boolean(pullRequestBranche) && !surBranchePrincipale, executer: () => void fusionnerPullRequest() },
   ];
   const resultatsCommandes = commandesEditeur
     .flatMap((commande) => {
@@ -1983,7 +1947,7 @@ export function EditeurCode({
           originalContent: payload.content,
           sha: typeof payload.sha === "string" ? payload.sha : null,
           nouveau: false,
-          secretsMasked: 0,
+          secretsMasked: secretsMaskesRenvoyes(payload.secrets_masked),
         };
       }
       return null;
@@ -2153,35 +2117,6 @@ export function EditeurCode({
               ))}
             </select>
           </label>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => void creerBranche()}
-              disabled={creationBranche || !accesEcriturePret}>
-              {creationBranche ? "Création…" : preparationAccesEcriture ? "Autorisation…" : "Nouvelle branche"}
-            </button>
-          )}
-          {peutModifier && !pullRequestBranche && (
-            <button type="button" onClick={() => void creerPullRequest()} disabled={creationPr || fusionPr}>
-              {creationPr ? "Ouverture…" : "Pull request"}
-            </button>
-          )}
-          {canMerge && pullRequestBranche && !surBranchePrincipale && (
-            <button
-              type="button"
-              onClick={() => void fusionnerPullRequest()}
-              disabled={
-                !accesEcriturePret || fusionPr || creationPr || modifie || pullRequestBranche.draft || !pullRequestBranche.head_sha
-              }
-              title={pullRequestBranche.draft
-                ? "Publiez cette pull request brouillon sur GitHub avant de la fusionner."
-                : "Fusionner cette pull request dans la branche principale après confirmation renforcée."}
-            >
-              {fusionPr ? "Vérification et fusion…" : pullRequestBranche.draft
-                ? "PR en brouillon"
-                : `Fusionner la PR #${pullRequestBranche.number}`}
-            </button>
-          )}
           <span className={styles.info}>
             {surBranchePrincipale
               ? "La branche principale n’est jamais modifiée ici : l’enregistrement crée une branche dédiée et une pull request."
@@ -2408,7 +2343,7 @@ export function EditeurCode({
                       type="button"
                       className={styles.boutonRecherche}
                       onClick={annulerModificationsFichier}
-                      disabled={!fichierModifie || enregistrement || enregistrementTout}
+                      disabled={!fichierModifie || enregistrement}
                       title="Restaurer le contenu d’origine sans l’enregistrer">
                       Annuler les modifications
                     </button>
@@ -2421,22 +2356,6 @@ export function EditeurCode({
                         ? "Un fichier contenant une valeur masquée ne peut pas être dupliqué."
                         : "Créer un brouillon à partir du contenu actuel de ce fichier"}>
                       Dupliquer
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.boutonRecherche}
-                      onClick={() => void deplacerOuRenommerFichier()}
-                      disabled={!peutModifier || enregistrement}
-                      title="Renommer ou déplacer : non porté par le service d’édition actuel (refus explicite)">
-                      Renommer / déplacer
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.boutonRecherche}
-                      onClick={() => void supprimerFichier()}
-                      disabled={!peutModifier || enregistrement}
-                      title="Supprimer : non porté par le service d’édition actuel (refus explicite)">
-                      Supprimer
                     </button>
                     <button
                       type="button"
@@ -2543,25 +2462,15 @@ export function EditeurCode({
                       value={messageCommit}
                       onChange={(event) => setMessageCommit(event.target.value)}
                       maxLength={120}
-                      disabled={!peutModifier || enregistrement || enregistrementTout}
+                      disabled={!peutModifier || enregistrement}
                     />
                   </label>
                   <button
                     type="button"
                     onClick={() => void enregistrer()}
-                    disabled={!peutModifier || !fichierModifie || fichierOuvert.secretsMasked > 0 || enregistrement || enregistrementTout}>
+                    disabled={!peutModifier || !fichierModifie || fichierOuvert.secretsMasked > 0 || enregistrement}>
                     {enregistrement && <Spinner taille={12} libelle="Enregistrement en cours" />}
                     {enregistrement ? "Enregistrement…" : "Enregistrer"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.boutonSecondaire}
-                    onClick={() => void enregistrerTous()}
-                    disabled={!peutModifier || ongletsModifies.length === 0 || ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX || enregistrement || enregistrementTout}>
-                    {enregistrementTout && <Spinner taille={12} libelle="Enregistrement en cours" />}
-                    {enregistrementTout
-                      ? "Enregistrement…"
-                      : `Tout enregistrer (${ongletsModifies.length})`}
                   </button>
                 </div>
               </>
@@ -2573,7 +2482,6 @@ export function EditeurCode({
                   : <ChargementConsole variante="mini" titre="Chargement de l’espace de travail" />}
                 <ul>
                   <li><kbd>Ctrl</kbd>+<kbd>S</kbd> : enregistrer le fichier ouvert</li>
-                  <li><kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd> : enregistrer tous les fichiers modifiés (10 maximum)</li>
                   <li><kbd>Ctrl</kbd>+<kbd>P</kbd> : ouvrir rapidement un fichier du dépôt</li>
                   <li><kbd>Ctrl</kbd>+<kbd>G</kbd> : aller à une ligne ou une colonne</li>
                   <li><kbd>Ctrl</kbd>+<kbd>Tab</kbd> : fichier suivant · avec <kbd>Maj</kbd> : précédent</li>
@@ -2885,15 +2793,6 @@ export function EditeurCode({
                               </div>
                               <div className={styles.actionsCarte}>
                                 <a href={pull.url} target="_blank" rel="noreferrer">Ouvrir sur GitHub</a>
-                                {canMerge && !surBranchePrincipale && pullRequestBranche?.number === pull.number && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void fusionnerPullRequest()}
-                                    disabled={!accesEcriturePret || fusionPr || creationPr || modifie || pull.draft || !pull.head_sha}
-                                    title="Fusionner cette pull request après confirmation renforcée">
-                                    {fusionPr ? "Fusion…" : "Fusionner"}
-                                  </button>
-                                )}
                               </div>
                             </li>
                           ))}
@@ -2901,13 +2800,6 @@ export function EditeurCode({
                       ) : (
                         <p className={styles.vide}>Aucune pull request ouverte sur ce dépôt.</p>
                       )}
-                      <div className={styles.actionsCarte}>
-                        {peutModifier && !pullRequestBranche && !surBranchePrincipale && (
-                          <button type="button" onClick={() => void creerPullRequest()} disabled={creationPr || fusionPr}>
-                            {creationPr ? "Ouverture…" : "Créer une pull request"}
-                          </button>
-                        )}
-                      </div>
                     </section>
                   )}
 
@@ -2969,9 +2861,6 @@ export function EditeurCode({
           )}
           <span className={styles.etatTravail}>
             {compter(onglets.length, "fichier ouvert", "fichiers ouverts")} · {compter(ongletsModifies.length, "modification non enregistrée", "modifications non enregistrées")}
-            {ongletsModifies.length > FICHIERS_ENREGISTREMENT_MAX
-              ? ` · enregistrez au maximum ${FICHIERS_ENREGISTREMENT_MAX} fichiers à la fois`
-              : ""}
           </span>
           <span>
             {integrations?.github.error ?? integrations?.vercel.error ?? ""}

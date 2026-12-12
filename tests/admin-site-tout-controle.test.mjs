@@ -81,16 +81,24 @@ test("l’enregistrement demande confirmation, crée branche dédiée et affiche
   assert.match(editeur, /branche dédiée et ouvrira une pull request/);
   assert.match(editeur, /Message de commit :/);
   assert.match(editeur, /method: "PUT"/);
+  assert.match(editeur, /\.\.\.\(fichierOuvert\.sha \? \{ sha: fichierOuvert\.sha \} : \{\}\)/);
+  assert.match(editeur, /"CONFLIT_SHA"/);
+  assert.match(editeur, /"FICHIER_SENSIBLE"/);
   assert.match(editeur, /setLienPr\(/);
   assert.match(editeur, /urlHttpExterne\(lienPr\.url\)/);
   assert.match(editeur, /Pull request/);
   assert.match(editeur, /fetchEditeurSecurise\(`\/api\/admin\/sites\/\$\{encodeURIComponent\(site\.id\)\}\/code\/file`/);
 });
 
-test("les gestes sans équivalent refusent explicitement sans appel simulé", () => {
-  assert.match(editeur, /La fusion de pull request n’est pas portée/);
-  assert.match(editeur, /Aucune pull request à créer ici/);
-  assert.match(editeur, /Aucune branche à créer ici/);
+test("les gestes sans équivalent n'ont aucune entrée d'interface", () => {
+  // Ni refus explicite au clic, ni appel simule : les boutons et les
+  // entrees de palette sans contrat derriere ont ete retires. Le cycle
+  // reel reste : Enregistrer (branche dediee + PR), fusion sur GitHub.
+  assert.doesNotMatch(editeur, /La fusion de pull request n’est pas portée/);
+  assert.doesNotMatch(editeur, /Aucune pull request à créer ici/);
+  assert.doesNotMatch(editeur, /Aucune branche à créer ici/);
+  assert.doesNotMatch(editeur, /Nouvelle branche|Fusionner la PR|Créer une pull request|Fusionner vers la production/);
+  assert.doesNotMatch(editeur, /creerBranche|creerPullRequest|fusionnerPullRequest/);
   assert.doesNotMatch(editeur, /action: "create_branch"|action: "create_pull_request"|action: "merge_pull_request"|action: "commit_files"|action: "rename_file"|action: "delete_file"/);
 });
 
