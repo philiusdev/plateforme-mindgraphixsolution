@@ -309,7 +309,8 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
     (preuves.match(/fetchAvecReauthentification\(`\/api\/admin\/agency\/facturation\/preuves\/\$\{p\.id\}`/g) ?? []).length,
     2,
   );
-  assert.equal((preuves.match(/estAnnulationStepUp\(reponse\)/g) ?? []).length, 2);
+  // Trois rejeux : valider, rejeter et enregistrer au comptoir.
+  assert.equal((preuves.match(/estAnnulationStepUp\(reponse\)/g) ?? []).length, 3);
 
   const routePreuves = await lire("../app/api/admin/agency/facturation/preuves/[id]/route.ts");
   assert.match(routePreuves, /exigerReauthentification\(request, authorization\.email\)/);

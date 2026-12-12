@@ -93,7 +93,7 @@ test("tableau de bord : les trois permissions sont calculees depuis admin_role e
 
   const panneauAgence = lire("../components/admin-agency.tsx");
   assert.match(panneauAgence, /<AdminAgencyRequests[\s\S]*?peutGerer=\{peutGerer\}[\s\S]*?peutGererSuivi=\{peutGererSuivi\}[\s\S]*?demandeRechercheId=\{demandeRechercheId\}/);
-  assert.match(panneauAgence, /<AdminAgencyDevis peutGerer=\{peutGerer\} peutFacturer=\{peutFacturer\} peutGererSuivi=\{peutGererSuivi\} \/>/);
+  assert.match(panneauAgence, /<AdminAgencyDevis peutGerer=\{peutGerer\} peutFacturer=\{peutFacturer\} peutGererSuivi=\{peutGererSuivi\} devisAOuvrir=\{devisCreeId\} \/>/);
   assert.match(panneauAgence, /<AdminAgencyConfig confirmer=\{confirmer\} peutGerer=\{peutGerer\} \/>/);
   assert.match(panneauAgence, /peutGerer=\{peutGerer\}\s*\n\s*peutGererSuivi=\{peutGererSuivi\}/);
 });
@@ -101,13 +101,20 @@ test("tableau de bord : les trois permissions sont calculees depuis admin_role e
 test("demandes : transitions et archivage desactives avec raison sans agency.manage, lectures conservees", () => {
   const demandes = lire("../components/admin-agency-requests.tsx");
   assert.match(demandes, /Lecture seule : les transitions des demandes et leur archivage exigent le droit de gestion de l’agence\./);
-  for (const action of ["chiffrer", "accepter", "mettre_en_cours", "marquer_payee", "refuser", "annuler"]) {
+  for (const action of ["accepter", "mettre_en_cours", "marquer_payee", "refuser", "annuler"]) {
     assert.match(
       demandes,
       new RegExp(`disabled=\\{autreActionEnCours \\|\\| !peutGerer\\} title=\\{titreLectureSeule\\} onClick=\\{\\(\\) => ouvrirFormulaire\\(demande, "${action}"\\)\\}`),
       `bouton ${action}`,
     );
   }
+  // Le chiffrage simple a disparu : la creation du devis en lignes prend sa
+  // place, avec la meme garde agency.manage.
+  assert.doesNotMatch(demandes, /ouvrirFormulaire\(demande, "chiffrer"\)/);
+  assert.match(
+    demandes,
+    /disabled=\{autreActionEnCours \|\| !peutGerer\} title=\{titreLectureSeule\} onClick=\{\(\) => ouvrirFormulaireDevis\(demande\)\}>\s*Créer un devis/,
+  );
   assert.match(demandes, /disabled=\{autreActionEnCours \|\| !peutGerer \|\| !livrable\}/);
   assert.match(demandes, /disabled=\{enTraitement \|\| !peutGerer\}\s*\n\s*title=\{titreLectureSeule\}/);
   assert.match(demandes, /<MessagesDemandeAdmin demandeId=\{demande\.id\} reference=\{demande\.reference\} peutGerer=\{peutGerer\} \/>/);

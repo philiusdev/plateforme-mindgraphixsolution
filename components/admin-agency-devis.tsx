@@ -134,9 +134,16 @@ export function AdminAgencyDevis({
   peutGerer = true,
   peutFacturer = true,
   peutGererSuivi = true,
+  devisAOuvrir = null,
 }: {
   /** Faux = lecture seule pour l'envoi et la decision du devis : ces ecritures exigent `agency.manage`. */
   peutGerer?: boolean;
+  /**
+   * Devis cree depuis la file des demandes : il est ouvert des son arrivee,
+   * et la liste repart de la premiere page, la ou le serveur range les devis
+   * les plus recents. Consomme une seule fois par identifiant.
+   */
+  devisAOuvrir?: string | null;
   /**
    * Faux = pas de facturation : l'emission de la facture d'un contrat et son
    * encaissement exigent `billing.manage`, pas `agency.manage` — un role
@@ -237,6 +244,22 @@ export function AdminAgencyDevis({
       annulation.current?.abort();
     };
   }, [charger]);
+
+  // Ouverture d'un devis cree depuis la file des demandes : le tiroir de
+  // detail existant prend le relais, sans que l'agent ait a retrouver le
+  // numero dans la liste. La garde par identifiant consomme l'ouverture une
+  // seule fois : un changement de page ensuite ne rouvre pas le tiroir ferme.
+  const devisOuvertConsomme = useRef<string | null>(null);
+  useEffect(() => {
+    if (!devisAOuvrir || devisOuvertConsomme.current === devisAOuvrir) return;
+    devisOuvertConsomme.current = devisAOuvrir;
+    setOuvert(devisAOuvrir);
+    if (page === 1) {
+      void charger();
+    } else {
+      setPage(1);
+    }
+  }, [devisAOuvrir, page, charger]);
 
   const reessayer = () => {
     void charger();

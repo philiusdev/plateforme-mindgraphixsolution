@@ -208,8 +208,89 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
+/*
+ * Formulaire comptoir : meme carte bordee que les lignes de preuves, grille
+ * des champs resserree sur deux colonnes quand la place le permet. Les
+ * controles partagent le cadre des champs de rejet : bordure fine, focus
+ * accent avec halo discret, chiffres tabulaires pour le montant.
+ */
+.comptoir {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  font-variant-numeric: tabular-nums;
+}
+
+.comptoir h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.comptoirGrille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.champComptoir {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.champComptoir label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.comptoir input,
+.comptoir select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.comptoir select {
+  cursor: pointer;
+}
+
+.comptoir input:hover:not(:disabled),
+.comptoir select:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+.comptoir input:focus-visible,
+.comptoir select:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.comptoir input:disabled,
+.comptoir select:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
 /* Les boutons desactives gardent un texte lisible en ton attenue. */
-.ligne :global(button:disabled) {
+.ligne :global(button:disabled),
+.comptoir :global(button:disabled) {
   border-color: var(--line);
   background: var(--surface-2);
   color: var(--muted);
