@@ -66,7 +66,16 @@ export function estAnnulationStepUp(reponse: Response): boolean {
   return reponse.headers.get(HEADER_ANNULATION_STEP_UP) === "1";
 }
 
-let demandeurPhraseActif: ((mode: ModePhrase) => Promise<ResultatPhrase>) | null = null;
+/**
+ * Demandeur monte par le dialogue.
+ *
+ * Le message initial optionnel n'existe que pour rouvrir la boite apres un
+ * refus deja connu de l'appelant (verification immediate de l'editeur) : les
+ * autres appelants continuent d'appeler sans second argument et voient la
+ * boite ordinaire, sans message.
+ */
+type DemandeurPhrase = (mode: ModePhrase, messageInitial?: string) => Promise<ResultatPhrase>;
+let demandeurPhraseActif: DemandeurPhrase | null = null;
 const suivreHydratation = () => () => {};
 const hydratationCoteClient = () => true;
 const hydratationCoteServeur = () => false;
@@ -144,8 +153,8 @@ export async function demanderCreationCodeSecurite(): Promise<string | null> {
   return typeof resultat === "string" ? resultat : null;
 }
 
-export async function demanderPhraseSecurite(): Promise<string | null> {
-  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("saisir") : null;
+export async function demanderPhraseSecurite(messageInitial?: string): Promise<string | null> {
+  const resultat = demandeurPhraseActif ? await demandeurPhraseActif("saisir", messageInitial) : null;
   return typeof resultat === "string" ? resultat : null;
 }
 
@@ -245,7 +254,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     resoudre?.(resultat);
   }, []);
 
-  const demander = useCallback((nouveauMode: ModePhrase) => {
+  const demander = useCallback((nouveauMode: ModePhrase, messageInitial?: string) => {
     resolveur.current?.(null);
     return new Promise<ResultatPhrase>((resoudre) => {
       capturerFocusDeclencheur();
@@ -254,7 +263,9 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
       setAnciennePhrase("");
       setConfirmation("");
       setCodeVisible(false);
-      setErreur(null);
+      // Message initial seulement quand l'appelant rouvre apres un refus :
+      // la boite repart vide, mais l'erreur reste affichee dedans.
+      setErreur(messageInitial ?? null);
       setMode(nouveauMode);
     });
   }, []);

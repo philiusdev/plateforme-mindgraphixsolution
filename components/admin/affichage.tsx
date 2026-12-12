@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 
 import { Badge, type Ton } from "@/components/ui";
 import { formaterDateAdmin, formaterDateSeuleAdmin } from "@/lib/admin-date-format";
+import { TITRE_STATUT_COMPTE_ESPACE } from "@/lib/espaces-libelles";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import type { Membre, Mesures, Site } from "./contrat";
@@ -176,11 +177,17 @@ export function etatSiteBadge(site: Site) {
   return <Badge ton="vert">En service</Badge>;
 }
 
-/** Etat d'un espace : deux valeurs, parce que la base n'en connait que deux. */
+/**
+ * Etat d'un espace : deux valeurs, parce que la base n'en connait que deux.
+ *
+ * Le titre nomme ce que le badge mesure — le compte espace — pour ne pas le
+ * confondre avec le statut d'un site lie affiche dans la meme ligne.
+ */
 export function etatEspaceBadge(statut: string) {
-  return statut === "active"
+  const badge = statut === "active"
     ? <Badge ton="vert">Actif</Badge>
     : <Badge ton="orange">Suspendu</Badge>;
+  return <span title={TITRE_STATUT_COMPTE_ESPACE}>{badge}</span>;
 }
 
 /**

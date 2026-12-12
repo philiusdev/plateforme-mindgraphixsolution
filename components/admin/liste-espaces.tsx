@@ -18,6 +18,14 @@
  */
 
 import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import {
+  libelleDateCreationEspace,
+  libellePrefixeResponsable,
+  libelleStatutSiteLie,
+  TITRE_DATE_CREATION_ESPACE,
+  TITRE_STATUT_SITE_LIE,
+  TITRE_SUIVI_INTERNE_DOSSIER,
+} from "@/lib/espaces-libelles";
 import { urlHttpExterne } from "@/lib/http-url";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
@@ -189,7 +197,7 @@ function ligneSiteLie(site: SiteEspace) {
   const nom = (typeof site.name === "string" && site.name.trim()) || (typeof site.slug === "string" && site.slug.trim()) || "Non renseigné";
   const lien = lienSiteExterne(site.url);
   const adresse = typeof site.url === "string" && site.url.trim() ? site.url.trim() : null;
-  const statut = typeof site.status === "string" && site.status.trim() ? site.status.trim() : null;
+  const statut = libelleStatutSiteLie(site.status);
   const type = typeof site.type === "string" && site.type.trim() ? site.type.trim() : null;
   return (
     <div key={site.id} style={{ marginBottom: "var(--ui-space-3)" }}>
@@ -203,7 +211,11 @@ function ligneSiteLie(site: SiteEspace) {
         ) : adresse ?? "Non renseigné"}
       </small>
       <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "var(--ui-space-2)" }}>
-        {statut ? <Badge>{statut}</Badge> : null}
+        {statut ? (
+          <span title={TITRE_STATUT_SITE_LIE}>
+            <Badge>{statut}</Badge>
+          </span>
+        ) : null}
         {type ? <Badge ton="bleu">{libelleTypeSite(type)}</Badge> : null}
         {badgeLiaison("GitHub", site.github_repository)}
         {badgeLiaison("Vercel", site.vercel_project_id)}
@@ -280,7 +292,7 @@ export function ListeEspaces({
             ) : (
               <>
                 <small>
-                  Responsable : {libelleResponsable} · {libelleRoleResponsable(responsable.role)}
+                  {libellePrefixeResponsable(responsable.role)} : {libelleResponsable} · {libelleRoleResponsable(responsable.role)}
                 </small>
                 {onVoirFicheResponsable && responsable.user_id ? (
                   <button
@@ -323,7 +335,11 @@ export function ListeEspaces({
     {
       cle: "cree",
       titre: "Créé le",
-      rendu: (espace) => displayDate(espace.created_at),
+      rendu: (espace) => (
+        <span title={TITRE_DATE_CREATION_ESPACE}>
+          {libelleDateCreationEspace(displayDate(espace.created_at))}
+        </span>
+      ),
       triable: true,
       triActif: filtres.tri === "created_at",
       sensTri: filtres.sens,
@@ -335,7 +351,7 @@ export function ListeEspaces({
       rendu: (espace) => (
         <>
           {etatEspaceBadge(espace.status)}
-          <SelecteurSuivi id={espace.id} libelle={`l’espace ${espace.name}`} lectureSeule={!peutGerer} />
+          <SelecteurSuivi id={espace.id} libelle={`l’espace ${espace.name}`} lectureSeule={!peutGerer} aide={TITRE_SUIVI_INTERNE_DOSSIER} />
         </>
       ),
     },

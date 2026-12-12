@@ -2,6 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import {
+  LIBELLE_SUIVI_INTERNE_DOSSIER,
+  TITRE_SUIVI_INTERNE_DOSSIER,
+} from "@/lib/espaces-libelles";
+
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./suivi-dossiers.module.css";
 
@@ -139,17 +144,20 @@ export function SelecteurSuivi({
   id,
   libelle,
   lectureSeule = false,
+  aide,
 }: {
   id: string;
   libelle: string;
   lectureSeule?: boolean;
+  /** Aide discrete affichee sous le selecteur, quand l'ecran veut l'expliciter. */
+  aide?: string;
 }) {
   const contexte = useContext(Contexte);
   if (!contexte) throw new Error("SelecteurSuivi doit être rendu dans SuiviDossiers.");
   const statut = contexte.etats[id] ?? "a_faire";
   return (
-    <label className={styles.selecteur}>
-      <span>Suivi du dossier</span>
+    <label className={styles.selecteur} title={TITRE_SUIVI_INTERNE_DOSSIER}>
+      <span>{LIBELLE_SUIVI_INTERNE_DOSSIER}</span>
       <select
         aria-label={`État de suivi de ${libelle}`}
         value={statut}
@@ -159,6 +167,7 @@ export function SelecteurSuivi({
           <option key={option.valeur} value={option.valeur}>{option.libelle}</option>
         ))}
       </select>
+      {aide ? <span className={styles.aide}>{aide}</span> : null}
     </label>
   );
 }

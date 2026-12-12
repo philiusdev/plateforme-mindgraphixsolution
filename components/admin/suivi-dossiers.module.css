@@ -39,6 +39,17 @@
   color: var(--ink);
 }
 
+/* Aide discrete sous le selecteur : elle dit ce que le statut mesure sans
+   reprendre la casse ni le poids du libelle au-dessus. */
+.aide {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.45;
+  text-transform: none;
+}
+
 .erreur {
   margin: var(--espace-2) 0;
 }
