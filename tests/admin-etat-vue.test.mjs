@@ -14,6 +14,8 @@ const vueValide = {
   saisie: "boutique",
   etat: "injoignable",
   archive: "actifs",
+  type: "boutique",
+  liaison: "lie",
   tri: "name",
   sens: "asc",
   taille: 20,
@@ -50,12 +52,34 @@ test("vues : un champ hors domaine invalide la vue entiere", () => {
   };
   invalide("etat", "horsligne");
   invalide("etat", "INJOIGNABLE");
+  invalide("type", "vitrine-pro");
+  invalide("type", 42);
+  invalide("liaison", "connecte");
+  invalide("liaison", null);
   invalide("archive", "archivees");
   invalide("tri", "reachable");
   invalide("sens", "up");
   invalide("taille", 7);
   invalide("taille", "vingt");
   invalide("saisie", 42);
+});
+
+test("vues : type et liaison sont persistes, et une vue anterieure sans ces cles garde les defauts", () => {
+  for (const type of ["", "boutique", "vitrine", "application", "custom"]) {
+    assert.deepEqual(
+      deserialiserEtatVueSites(serialiserEtatVueSites({ ...vueValide, type })),
+      { ...vueValide, type },
+    );
+  }
+  for (const liaison of ["", "lie", "non-lie"]) {
+    assert.deepEqual(
+      deserialiserEtatVueSites(serialiserEtatVueSites({ ...vueValide, liaison })),
+      { ...vueValide, liaison },
+    );
+  }
+  // Vue ecrite avant l'ajout de type/liaison : relue avec les valeurs par defaut.
+  const ancienne = { saisie: "x", etat: "", archive: "tous", tri: "name", sens: "desc", taille: 50 };
+  assert.deepEqual(deserialiserEtatVueSites(JSON.stringify(ancienne)), { ...ancienne, type: "", liaison: "" });
 });
 
 test("vues : les etats connus du filtre sites sont acceptes, dont la vue complete", () => {
@@ -109,7 +133,7 @@ test("vues : ecriture puis lecture sur un stockage simule restaurent la vue", ()
 });
 
 test("vues : aucun secret dans la cle ni dans la valeur", () => {
-  // La vue ne contient que les six cles affichables ; rien sur les jetons,
+  // La vue ne contient que les cles affichables ; rien sur les jetons,
   // la session ou les cles API.
   const brut = serialiserEtatVueSites(vueValide);
   for (const terme of ["token", "secret", "password", "service_role", "cookie", "edge"]) {

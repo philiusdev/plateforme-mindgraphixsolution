@@ -25,6 +25,8 @@ import {
   TAILLES_PAGE,
   TRI_SITES,
   type FiltreArchive,
+  type FiltreLiaisonSite,
+  type FiltreTypeSite,
   type FiltresSites,
   type SensTri,
   type TriSites,
@@ -35,11 +37,21 @@ export const CLE_VUE_SITES = `${PREFIXE_CLE_VUE}sites`;
 
 export type EtatVueSites = Pick<
   FiltresSites,
-  "saisie" | "etat" | "archive" | "tri" | "sens" | "taille"
+  "saisie" | "etat" | "archive" | "type" | "liaison" | "tri" | "sens" | "taille"
 >;
 
 const ARCHIVES_CONNUES: readonly FiltreArchive[] = ["actifs", "archives", "tous"];
 const SENS_CONNUS: readonly SensTri[] = ["asc", "desc"];
+/** Les types de site que la liste sait filtrer (voir tableau-sites). */
+export const TYPES_SITES_CONNUS: readonly FiltreTypeSite[] = [
+  "",
+  "boutique",
+  "vitrine",
+  "application",
+  "custom",
+];
+/** Les liaisons que la liste sait filtrer : `lie` = depot et projet presents. */
+export const LIAISONS_SITES_CONNUES: readonly FiltreLiaisonSite[] = ["", "lie", "non-lie"];
 /** Les etats que la liste des sites sait afficher (voir tableau-sites). */
 export const ETATS_SITES_CONNUS: readonly string[] = [
   "",
@@ -57,6 +69,8 @@ export function serialiserEtatVueSites(etat: EtatVueSites): string {
     saisie: etat.saisie,
     etat: etat.etat,
     archive: etat.archive,
+    type: etat.type,
+    liaison: etat.liaison,
     tri: etat.tri,
     sens: etat.sens,
     taille: etat.taille,
@@ -97,6 +111,14 @@ export function deserialiserEtatVueSites(brut: string | null | undefined): EtatV
   const archive = candidat.archive;
   if (typeof archive !== "string" || !ARCHIVES_CONNUES.includes(archive as FiltreArchive)) return null;
 
+  // Une vue ecrite avant l'ajout de ces deux cles reste relisable avec les
+  // valeurs par defaut ; une cle presente mais hors domaine invalide la vue.
+  const type = candidat.type === undefined ? "" : chaine(candidat.type, 40);
+  if (type === null || !(TYPES_SITES_CONNUS as readonly string[]).includes(type)) return null;
+
+  const liaison = candidat.liaison === undefined ? "" : chaine(candidat.liaison, 40);
+  if (liaison === null || !(LIAISONS_SITES_CONNUES as readonly string[]).includes(liaison)) return null;
+
   const tri = candidat.tri;
   if (typeof tri !== "string" || !(TRI_SITES as readonly string[]).includes(tri)) return null;
 
@@ -113,6 +135,8 @@ export function deserialiserEtatVueSites(brut: string | null | undefined): EtatV
     saisie,
     etat,
     archive: archive as FiltreArchive,
+    type: type as FiltreTypeSite,
+    liaison: liaison as FiltreLiaisonSite,
     tri: tri as TriSites,
     sens: sens as SensTri,
     taille,

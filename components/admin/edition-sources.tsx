@@ -65,6 +65,17 @@ function parent(chemin: string): string {
   return chemin.split("/").slice(0, -1).join("/");
 }
 
+/**
+ * Confirmation native conservee UNIQUEMENT pour l'abandon de modifications
+ * locales non enregistrees (ouvrir un autre fichier, fermer l'editeur) :
+ * tant que rien n'est enregistre, seule la copie en memoire est perdue et
+ * aucune ecriture serveur n'a lieu. L'enregistrement lui-meme n'est jamais
+ * confirme par ce chemin.
+ */
+function confirmerPerteBrouillonLocal(message: string): boolean {
+  return window.confirm(message);
+}
+
 export function EditeurSource({
   titre,
   sousTitre,
@@ -118,7 +129,7 @@ export function EditeurSource({
   }, [chargerDossier]);
 
   async function ouvrir(chemin: string) {
-    if (modifie && !window.confirm("Abandonner les modifications non enregistrées ?")) return;
+    if (modifie && !confirmerPerteBrouillonLocal("Abandonner les modifications non enregistrées ?")) return;
     setErreur(null);
     setInfo(null);
     try {
@@ -174,7 +185,7 @@ export function EditeurSource({
         <div className={styles.actions}>
           {actions}
           <button type="button" className="ui-bouton-fantome" onClick={() => {
-            if (!modifie || window.confirm("Fermer sans enregistrer ?")) onClose();
+            if (!modifie || confirmerPerteBrouillonLocal("Fermer sans enregistrer ?")) onClose();
           }}>
             Fermer
           </button>

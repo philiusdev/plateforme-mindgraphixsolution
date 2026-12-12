@@ -153,9 +153,9 @@ const RUBRIQUES: {
     gestes: [
       "Recherchez le site ou l’espace, puis vérifiez son statut et les informations affichées avant de le modifier.",
       "Les listes sont paginées; appliquez les filtres puis parcourez les pages pour ne pas manquer un résultat.",
-      "Les actions de gestion, de suspension ou de suppression sont protégées par les droits et les confirmations.",
+      "Les actions de gestion, d’archivage ou de suppression sont protégées par les droits et les confirmations.",
     ],
-    vigilance: "Suspendre un site le désactive dans la plateforme tout en conservant ses ressources; l’effet sur l’hébergement dépend de sa configuration. Vérifiez toujours le nom du site ou de l’espace ciblé.",
+    vigilance: "Archiver un site le désactive dans la plateforme tout en conservant ses ressources; l’effet sur l’hébergement dépend de sa configuration. Vérifiez toujours le nom du site ou de l’espace ciblé.",
   },
   { id: "clients", onglet: "clients", titre: "Clients", resume: "Retrouvez tous les comptes clients de la famille MGS, leurs espaces, leurs sites liés et leurs achats.", xp: 25,
     gestes: [

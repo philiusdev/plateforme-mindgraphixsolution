@@ -424,6 +424,10 @@ export function PanneauSites({
     setVueActive("espaces");
   }
   const [provisionnerOuvert, setProvisionnerOuvert] = useState(false);
+  // Changer de vue (actifs/archives/tous) efface le filtre Etat, cache dans
+  // la vue archives : la mention le dit au lieu d'effacer en silence, le
+  // compteur de filtres tombant seul ne suffisant pas a expliquer le geste.
+  const [mentionEtatEfface, setMentionEtatEfface] = useState<string | null>(null);
   const [menuOuvertId, setMenuOuvertId] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [identifiantsRenouveles, setIdentifiantsRenouveles] = useState<IdentifiantsRenouveles | null>(null);
@@ -1476,12 +1480,32 @@ export function PanneauSites({
                       type="button"
                       className={`${styles.pillEtat} ${filtres.archive === option.valeur ? styles.pillEtatActif : ""}`}
                       aria-pressed={filtres.archive === option.valeur}
-                      onClick={() => onFiltres({ archive: option.valeur, etat: "", page: 1 })}>
+                      onClick={() => {
+                        if (filtres.etat && option.valeur !== filtres.archive) {
+                          const libelleEtat = [...ETATS_SITE_DISPONIBILITE, ...ETATS_SITE_ACTIVITE]
+                            .find((etat) => etat.valeur === filtres.etat)?.libelle ?? filtres.etat;
+                          setMentionEtatEfface(
+                            `Filtre État effacé par le changement de vue : « ${libelleEtat} » n’est plus appliqué. Réappliquez-le depuis les filtres État si besoin.`,
+                          );
+                        } else if (option.valeur !== filtres.archive) {
+                          setMentionEtatEfface(null);
+                        }
+                        onFiltres({ archive: option.valeur, etat: "", page: 1 });
+                      }}>
                       {option.libelle}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {mentionEtatEfface ? (
+                <p className="notice warning" role="status">
+                  {mentionEtatEfface}{" "}
+                  <button type="button" className="text-button" onClick={() => setMentionEtatEfface(null)}>
+                    Fermer
+                  </button>
+                </p>
+              ) : null}
 
               {filtres.archive !== "archives" && (
                 <>
@@ -1492,7 +1516,7 @@ export function PanneauSites({
                         type="button"
                         className={`${styles.pillEtat} ${filtres.etat === "" ? styles.pillEtatActif : ""}`}
                         aria-pressed={filtres.etat === ""}
-                        onClick={() => onFiltres({ etat: "", page: 1 })}>
+                        onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: "", page: 1 }); }}>
                         Tous
                       </button>
                       {ETATS_SITE_DISPONIBILITE.map((option) => (
@@ -1501,7 +1525,7 @@ export function PanneauSites({
                           type="button"
                           className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
                           aria-pressed={filtres.etat === option.valeur}
-                          onClick={() => onFiltres({ etat: option.valeur, page: 1 })}>
+                          onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: option.valeur, page: 1 }); }}>
                           Disponibilité · {option.libelle}
                         </button>
                       ))}
@@ -1511,7 +1535,7 @@ export function PanneauSites({
                           type="button"
                           className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
                           aria-pressed={filtres.etat === option.valeur}
-                          onClick={() => onFiltres({ etat: option.valeur, page: 1 })}>
+                          onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: option.valeur, page: 1 }); }}>
                           Activité · {option.libelle}
                         </button>
                       ))}
@@ -2027,7 +2051,7 @@ export function PanneauSites({
                                       role="menuitem"
                                       onClick={() => {
                                         setMenuOuvertId(null);
-                                        setEdition({ site, champ: "adresse", valeur: site.url ?? "" });
+                                        setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
                                       }}>
                                       <Icone nom="lien" taille={14} />
                                       Modifier l’adresse

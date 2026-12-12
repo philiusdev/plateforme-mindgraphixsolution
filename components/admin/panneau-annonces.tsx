@@ -307,7 +307,10 @@ export function PanneauAnnonces({
    *
    * La demande porte l'annonce, pas son identifiant : c'est ce qui permet au
    * titre de l'annonce de nommer l'annonce dans la question — une confirmation
-   * « Supprimer ? » se repond « oui » sans etre lue.
+   * « Supprimer ? » se repond « oui » sans etre lue. La suppression definitive
+   * exige en plus la ressaisie, comme les autres suppressions de la console :
+   * le titre est un texte libre, parfois long, donc seuls les six derniers
+   * caracteres de l'identifiant sont a ressaisir (patron des tickets).
    */
   function demanderSuppression(annonce: Announcement) {
     confirmer({
@@ -317,6 +320,10 @@ export function PanneauAnnonces({
         : "Elle disparaît de tous les sites de la plateforme. Cette action ne peut pas être annulée.",
       libelleConfirmer: `Supprimer l’annonce « ${annonce.title} »`,
       ton: "rouge",
+      saisieRequise: {
+        libelle: `Saisissez les 6 derniers caractères de l’identifiant de l’annonce : ${annonce.id.slice(-6)}`,
+        valeur: annonce.id.slice(-6),
+      },
       action: async () => {
         setMutationEnCours(true);
         try {

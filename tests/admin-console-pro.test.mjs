@@ -164,7 +164,8 @@ test("taches et systeme vivent en developpement, systeme garde par security.view
   const dev = lire("../components/admin/panneau-developpement.tsx");
   assert.match(dev, /<VueTaches \/>/);
   assert.match(dev, /canViewSysteme \? \(/);
-  assert.match(dev, /<VueSysteme peutGererOpenRouter=\{canManageOpenRouter\} confirmer=\{confirmer\} \/>/);
+  // Lot coherence-parcours (G10) : VueSysteme recoit en plus l'ouverture des Comptes fournisseurs depuis une erreur fournisseur.
+  assert.match(dev, /<VueSysteme[\s\S]{0,400}peutGererOpenRouter=\{canManageOpenRouter\}[\s\S]{0,200}confirmer=\{confirmer\}/);
   const tableauBord = lire("../components/admin-dashboard.tsx");
   assert.match(tableauBord, /canViewSysteme=\{roleAutorisePermission\(role, "security\.view"\)\}/);
 });
@@ -313,7 +314,8 @@ test("fournisseurs : la section Connexions fournisseurs vit dans VueSysteme, san
   const vue = lire("../components/admin/vue-taches-systeme.tsx");
   const debut = vue.indexOf("export function VueSysteme(");
   const blocSysteme = vue.slice(debut);
-  assert.match(blocSysteme, /<ConnexionsFournisseurs fournisseurs=\{donnees\.fournisseurs\} \/>/);
+  // Lot coherence-parcours (G10) : la prop d'ouverture des comptes s'ajoute a la lecture des fournisseurs, sans nouveau polling.
+  assert.match(blocSysteme, /<ConnexionsFournisseurs[\s\S]{0,200}fournisseurs=\{donnees\.fournisseurs\}/);
   assert.match(blocSysteme, /fetch\("\/api\/admin\/systeme"/);
   assert.doesNotMatch(blocSysteme, /setInterval/);
   // L'erreur globale de chargement prime : comportement inchange en amont de la section.
@@ -530,7 +532,10 @@ test("openrouter : effacement visible seulement si source centre, confirme par l
   assert.match(bloc, /Effacer la clé du centre/);
   assert.match(bloc, /confirmer\(\{/);
   assert.match(bloc, /ton: "rouge"/);
-  assert.match(bloc, /window\.confirm\(/);
+  // Lot coherence-parcours (G8) : le repli sans `confirmer` passe par la boite locale, plus de window.confirm sur l'ecriture serveur.
+  assert.doesNotMatch(bloc, /window\.confirm\(/);
+  assert.match(bloc, /setConfirmationEffacementOuverte\(true\)/);
+  assert.match(bloc, /<Confirmation/);
 });
 
 test("openrouter : lecture au cycle de chargement de VueSysteme, sans nouveau polling", () => {

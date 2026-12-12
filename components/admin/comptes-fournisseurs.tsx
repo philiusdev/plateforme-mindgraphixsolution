@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 
-import { Badge, Bouton, ChargementConsole, Drawer } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, Confirmation, Drawer } from "@/components/ui";
 
 import { compter } from "./affichage";
 import { PanneauConsole } from "./console-ui";
@@ -145,6 +145,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
   const [vercel, setVercel] = useState(etat.mode.compte_vercel_id ?? "");
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [confirmationOuverte, setConfirmationOuverte] = useState(false);
   const comptes = (provider: Fournisseur) => etat.comptes.filter((compte) => compte.provider === provider);
   const nomCompte = (id: string | null, provider: Fournisseur) => {
     const compte = etat.comptes.find((ligne) => ligne.id === id);
@@ -153,12 +154,16 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       : provider === "github" ? "jeton GitHub de la plateforme" : "jeton Vercel de la plateforme";
   };
 
-  async function enregistrer(event: FormEvent) {
+  const avertissementMode = mode === "unique"
+    ? "Activer le compte unique fait de ce compte le compte de l’entreprise : il servira pour les nouvelles créations et pour les projets non rattachés à un compte personnel. Les autres administrateurs garderont l’usage de leurs comptes personnels pour leurs propres projets."
+    : "Revenir aux comptes individuels fait que chaque administrateur publie uniquement avec son propre compte (ou les jetons serveur de la plateforme).";
+
+  function demanderEnregistrement(event: FormEvent) {
     event.preventDefault();
-    const avertissement = mode === "unique"
-      ? "Activer le compte unique fait de ce compte le compte de l’entreprise : il servira pour les nouvelles créations et pour les projets non rattachés à un compte personnel. Les autres administrateurs garderont l’usage de leurs comptes personnels pour leurs propres projets. Continuer ?"
-      : "Revenir aux comptes individuels fait que chaque administrateur publie uniquement avec son propre compte (ou les jetons serveur de la plateforme). Continuer ?";
-    if (!window.confirm(avertissement)) return;
+    setConfirmationOuverte(true);
+  }
+
+  async function enregistrer() {
     setOccupe(true);
     setErreur(null);
     try {
@@ -173,6 +178,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       setErreur(cause instanceof Error ? cause.message : "Le mode de publication n’a pas pu être enregistré.");
     } finally {
       setOccupe(false);
+      setConfirmationOuverte(false);
     }
   }
 
@@ -185,7 +191,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
           : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
       </p>
       {etat.peut_gerer_mode && (
-        <form className={styles.formulaireMode} onSubmit={(event) => void enregistrer(event)}>
+        <form className={styles.formulaireMode} onSubmit={demanderEnregistrement}>
           <label className={styles.caseACocher}>
             <input type="radio" name="mode-publication" checked={mode === "individuel"} onChange={() => setMode("individuel")} />
             Comptes individuels de chaque administrateur
@@ -222,6 +228,15 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
           </button>
         </form>
       )}
+      <Confirmation
+        ouvert={confirmationOuverte}
+        titre={mode === "unique" ? "Activer le compte unique de l’entreprise ?" : "Revenir aux comptes individuels ?"}
+        description={avertissementMode}
+        libelleConfirmer={mode === "unique" ? "Activer le compte unique" : "Revenir aux comptes individuels"}
+        enCours={occupe}
+        onConfirmer={() => void enregistrer()}
+        onAnnuler={() => setConfirmationOuverte(false)}
+      />
     </div>
   );
 }
@@ -243,6 +258,7 @@ function CarteCompte({
   const [teamId, setTeamId] = useState("");
   const [partage, setPartage] = useState(true);
   const [formulaire, setFormulaire] = useState(false);
+  const [confirmationDeconnexionOuverte, setConfirmationDeconnexionOuverte] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
@@ -338,12 +354,12 @@ function CarteCompte({
     }
   }
 
+  const avertissementDeconnexion = compte?.sites_lies
+    ? ` ${compter(compte.sites_lies, "site est hébergé", "sites sont hébergés")} sur ce compte : le Centre ne pourra plus les lire ni les modifier tant qu’il n’est pas reconnecté.`
+    : "";
+
   async function deconnecter() {
     if (!compte) return;
-    const avertissementDeconnexion = compte.sites_lies
-      ? ` ${compter(compte.sites_lies, "site est hébergé", "sites sont hébergés")} sur ce compte : le Centre ne pourra plus les lire ni les modifier tant qu’il n’est pas reconnecté.`
-      : "";
-    if (!window.confirm(`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?${avertissementDeconnexion}`)) return;
     setOccupe(true);
     setErreur(null);
     try {
@@ -353,6 +369,7 @@ function CarteCompte({
       setErreur(cause instanceof Error ? cause.message : "La déconnexion a échoué.");
     } finally {
       setOccupe(false);
+      setConfirmationDeconnexionOuverte(false);
     }
   }
 
@@ -410,7 +427,7 @@ function CarteCompte({
               <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => void basculerPartage()}>
                 {compte.shared ? "Ne plus partager" : "Partager avec les administrateurs"}
               </button>
-              <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => void deconnecter()}>
+              <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={() => setConfirmationDeconnexionOuverte(true)}>
                 Déconnecter
               </button>
             </>
@@ -467,6 +484,16 @@ function CarteCompte({
           </button>
         </form>
       )}
+      <Confirmation
+        ouvert={confirmationDeconnexionOuverte}
+        titre={`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?`}
+        description={avertissementDeconnexion.trim() || "Le jeton enregistré sera supprimé côté serveur."}
+        libelleConfirmer={`Déconnecter le compte ${NOM_FOURNISSEUR[provider]}`}
+        ton="rouge"
+        enCours={occupe}
+        onConfirmer={() => void deconnecter()}
+        onAnnuler={() => setConfirmationDeconnexionOuverte(false)}
+      />
     </article>
   );
 }

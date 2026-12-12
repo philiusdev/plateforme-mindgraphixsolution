@@ -17,6 +17,7 @@ import {
 } from "./console-ui";
 import { BaseDeDonneesProduction } from "./base-de-donnees-production";
 import { VueSysteme, VueTaches } from "./vue-taches-systeme";
+import { CauseFournisseur } from "./cause-fournisseur";
 import { ComptesFournisseurs } from "./comptes-fournisseurs";
 const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
@@ -597,7 +598,22 @@ export function PanneauDeveloppement({
 
       <VueTaches />
       {canViewSysteme ? (
-        <VueSysteme peutGererOpenRouter={canManageOpenRouter} confirmer={confirmer} />
+        <VueSysteme
+          peutGererOpenRouter={canManageOpenRouter}
+          confirmer={confirmer}
+          onOuvrirComptesFournisseurs={(fournisseur) => {
+            if (fournisseur === "vercel") {
+              setVue("vercel");
+              setVueVercel("comptes");
+            } else {
+              setVue("github");
+              setVueGitHub("comptes");
+            }
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              document.getElementById("depots-administrateurs")?.scrollIntoView({ block: "start" });
+            }));
+          }}
+        />
       ) : null}
 
       {afficherRechercheSites && <GrilleKpi auto={vue !== "tout"}>
@@ -797,7 +813,9 @@ export function PanneauDeveloppement({
                                 </small>
                               </>
                             ) : row.error || github?.error ? (
-                              <Badge ton="rouge">Indisponible</Badge>
+                              <CauseFournisseur cause={{ code: null, message: row.error ?? github?.error ?? null }}>
+                                <Badge ton="rouge">Indisponible</Badge>
+                              </CauseFournisseur>
                             ) : (
                               <Badge>Non configuré</Badge>
                             )}
@@ -811,7 +829,9 @@ export function PanneauDeveloppement({
                                 </small>
                               </>
                             ) : row.site.deploiement?.vercel_project_id && (row.error || row.integration?.vercel.error) ? (
-                              <Badge ton="orange">Indisponible</Badge>
+                              <CauseFournisseur cause={{ code: null, message: row.error ?? row.integration?.vercel.error ?? null }}>
+                                <Badge ton="orange">Indisponible</Badge>
+                              </CauseFournisseur>
                             ) : (
                               <Badge>Non configuré</Badge>
                             )}
@@ -936,9 +956,13 @@ export function PanneauDeveloppement({
                               ) : "—"}
                             </td>
                             <td>
-                              <Badge ton={row.error || github?.error ? "rouge" : "vert"}>
-                                {row.error || github?.error ? "Indisponible" : "Connecté"}
-                              </Badge>
+                              {row.error || github?.error ? (
+                                <CauseFournisseur cause={{ code: null, message: row.error ?? github?.error ?? null }}>
+                                  <Badge ton="rouge">Indisponible</Badge>
+                                </CauseFournisseur>
+                              ) : (
+                                <Badge ton="vert">Connecté</Badge>
+                              )}
                             </td>
                             <td>
                               <div className={styles.actionsLigne}>
@@ -1368,6 +1392,12 @@ export function PanneauDeveloppement({
           canEdit={canEdit}
           canMerge={canMerge}
           onClose={() => setEditorSite(null)}
+          onOuvrirSysteme={() => {
+            setEditorSite(null);
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              document.getElementById("vue-systeme")?.scrollIntoView({ block: "start" });
+            }));
+          }}
         />
       )}
       {cibleLogs && (

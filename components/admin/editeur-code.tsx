@@ -15,7 +15,8 @@ import { EditorView } from "@codemirror/view";
 import { createPortal } from "react-dom";
 
 
-import { ChargementConsole, Spinner } from "@/components/ui";
+import { ChargementConsole, Confirmation, Spinner } from "@/components/ui";
+import { CauseFournisseur } from "./cause-fournisseur";
 import {
   doitRedemanderCodeApresRefus,
   ESSAIS_VERIFICATION_CODE_MAX,
@@ -428,6 +429,26 @@ function messageErreur(payload: unknown, defaut: string): string {
 }
 
 /**
+ * Confirmation native conservee UNIQUEMENT pour les pertes de brouillon
+ * local (fermer un onglet modifie, changer de branche, annuler des
+ * modifications non enregistrees) : rien n'est ecrit sur le serveur, seul
+ * l'etat de l'editeur est abandonne. Toute ecriture serveur (liaison de
+ * depot, enregistrement d'un fichier ou d'un lot) passe par la boite
+ * `Confirmation` ci-dessous (`ConfirmationServeurEditeur`).
+ */
+function confirmerPerteBrouillonLocal(message: string): boolean {
+  return window.confirm(message);
+}
+
+/** Une ecriture serveur de l'editeur, differee a la confirmation de la boite. */
+type ConfirmationServeurEditeur = {
+  titre: string;
+  description: string;
+  libelleConfirmer: string;
+  execution: () => void | Promise<void>;
+};
+
+/**
  * Verifie immediatement un code saisi pour preparer l'ecriture.
  *
  * Le relais console dedie appelle la garde partagee, qui poste vers la
@@ -454,11 +475,14 @@ export function EditeurCode({
   canEdit,
   canMerge,
   onClose,
+  onOuvrirSysteme,
 }: {
   site: { id: string; name: string };
   canEdit: boolean;
   canMerge: boolean;
   onClose: () => void;
+  /** Ferme l'editeur et ouvre la carte Systeme OpenRouter, ou la cle se regle. */
+  onOuvrirSysteme?: () => void;
 }) {
   const portailDisponible = useSyncExternalStore(
     suivreHydratation,
@@ -527,6 +551,7 @@ export function EditeurCode({
   const [messageCommit, setMessageCommit] = useState("");
   const [chargement, setChargement] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
+  const [confirmationServeur, setConfirmationServeur] = useState<ConfirmationServeurEditeur | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
   const [surveillanceApercu, setSurveillanceApercu] = useState(false);
@@ -745,7 +770,7 @@ export function EditeurCode({
           event.stopPropagation();
           return;
         }
-        if (modifieRef.current && !window.confirm("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
+        if (modifieRef.current && !confirmerPerteBrouillonLocal("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
         onClose();
       }
     }
@@ -878,17 +903,27 @@ export function EditeurCode({
     }
   }
 
-  async function lierDepotSelectionne() {
+  function lierDepotSelectionne() {
     const depot = depotsGitHub.find((item) => item.full_name === depotGitHubSelectionne);
     if (!depot || !compteGitHubSelectionne || !liaisonGitHub || !accesEcriturePret) return;
     const remplace = Boolean(liaisonGitHub.github_repository || liaisonGitHub.compte_github_id) && (
       liaisonGitHub.github_repository?.toLowerCase() !== depot.full_name.toLowerCase() ||
       liaisonGitHub.compte_github_id !== compteGitHubSelectionne
     );
-    if (
-      remplace &&
-      !window.confirm(`Remplacer le dépôt associé à « ${site.name} » par « ${depot.full_name} » ? Le projet Vercel ne sera pas modifié.`)
-    ) return;
+    if (remplace) {
+      setConfirmationServeur({
+        titre: `Remplacer le dépôt associé à « ${site.name} » ?`,
+        description: `Le dépôt associé deviendra « ${depot.full_name} ». Le projet Vercel ne sera pas modifié.`,
+        libelleConfirmer: "Lier ce dépôt",
+        execution: () => executerLiaisonDepot(depot, remplace),
+      });
+      return;
+    }
+    void executerLiaisonDepot(depot, remplace);
+  }
+
+  async function executerLiaisonDepot(depot: DepotGitHubChoix, remplace: boolean) {
+    if (!compteGitHubSelectionne || !liaisonGitHub) return;
     setLiaisonDepotGitHub(true);
     setErreurChoixDepotGitHub(null);
     try {
@@ -1293,7 +1328,7 @@ export function EditeurCode({
 
   function changerDeBranche(nouvelle: string) {
     if (nouvelle === branche) return;
-    if (modifie && !window.confirm("Les modifications non enregistrées seront perdues. Continuer ?")) return;
+    if (modifie && !confirmerPerteBrouillonLocal("Les modifications non enregistrées seront perdues. Continuer ?")) return;
     annulerOuverturesFichier();
     setOnglets([]);
     setOngletActif(null);
@@ -1403,7 +1438,7 @@ export function EditeurCode({
     setFichierSourceDuplique(null);
   }
 
-  async function enregistrer() {
+  function enregistrer() {
     if (!fichierOuvert || !branche || enregistrement) return;
     if (fichierOuvert.secretsMasked > 0) {
       setErreur("Ce fichier contient des secrets masqués. Modifiez-le directement dans GitHub pour ne pas effacer ces valeurs.");
@@ -1416,11 +1451,18 @@ export function EditeurCode({
     const message = messageCommit.trim();
     // Confirmation demandant le message : ni le contenu ni aucun secret
     // ne sont affiches ni journalises — seuls le chemin et le message le sont.
-    if (!window.confirm(
-      `Enregistrer « ${fichierOuvert.path} » ?\n\n` +
-      "Le service créera une branche dédiée et ouvrira une pull request vers la production. Rien n’est commité directement en production et rien n’est fusionné automatiquement.\n\n" +
-      `Message de commit : ${message}`,
-    )) return;
+    setConfirmationServeur({
+      titre: `Enregistrer « ${fichierOuvert.path} » ?`,
+      description:
+        "Le service créera une branche dédiée et ouvrira une pull request vers la production. Rien n’est commité directement en production et rien n’est fusionné automatiquement. " +
+        `Message de commit : ${message}`,
+      libelleConfirmer: "Créer la pull request",
+      execution: () => executerEnregistrement(message),
+    });
+  }
+
+  async function executerEnregistrement(message: string) {
+    if (!fichierOuvert) return;
     setEnregistrement(true);
     setErreur(null);
     setErreurVerificationEcriture(null);
@@ -1512,7 +1554,7 @@ export function EditeurCode({
    * serveur s'affiche tel quel dans la banniere, aucun brouillon n'est
    * marque comme enregistre.
    */
-  async function enregistrerTous() {
+  function enregistrerTous() {
     if (!branche || enregistrement) return;
     if (!peutModifier) return;
     const sensibles = cheminsOngletsSensiblesModifies(onglets);
@@ -1531,7 +1573,15 @@ export function EditeurCode({
     if (!corpsLot) return;
     // Confirmation listant les chemins : ni le contenu ni aucun secret
     // ne sont affiches ni journalises.
-    if (!window.confirm(libelleConfirmationLot(corpsLot.files.map((fichier) => fichier.path), message))) return;
+    setConfirmationServeur({
+      titre: "Enregistrer tous les fichiers modifiés ?",
+      description: libelleConfirmationLot(corpsLot.files.map((fichier) => fichier.path), message),
+      libelleConfirmer: "Créer la pull request",
+      execution: () => executerEnregistrementLot(corpsLot),
+    });
+  }
+
+  async function executerEnregistrementLot(corpsLot: NonNullable<ReturnType<typeof construireCorpsEnregistrementLot>>) {
     const contenusEnvoyes = new Map(corpsLot.files.map((fichier) => [fichier.path, fichier.content]));
     const cheminsEnvoyes = corpsLot.files.map((fichier) => fichier.path);
     setEnregistrement(true);
@@ -1606,7 +1656,7 @@ export function EditeurCode({
     const cible = onglets.find((onglet) => onglet.path === path);
     if (!cible) return;
     const cibleModifiee = cible.nouveau || cible.content !== cible.originalContent;
-    if (cibleModifiee && !window.confirm(`Fermer ${nomCourt(path)} et perdre ses modifications non enregistrées ?`)) return;
+    if (cibleModifiee && !confirmerPerteBrouillonLocal(`Fermer ${nomCourt(path)} et perdre ses modifications non enregistrées ?`)) return;
     const restants = onglets.filter((onglet) => onglet.path !== path);
     setOnglets(restants);
     if (ongletActif === path) {
@@ -1617,7 +1667,7 @@ export function EditeurCode({
 
   function fermerTousOnglets() {
     if (ongletsModifies.length > 0 &&
-        !window.confirm(`Fermer les ${onglets.length} fichiers ouverts et perdre les modifications non enregistrées ?`)) {
+        !confirmerPerteBrouillonLocal(`Fermer les ${onglets.length} fichiers ouverts et perdre les modifications non enregistrées ?`)) {
       return;
     }
     setOnglets([]);
@@ -1626,7 +1676,7 @@ export function EditeurCode({
 
   function annulerModificationsFichier() {
     if (!fichierOuvert || (!fichierOuvert.nouveau && fichierOuvert.content === fichierOuvert.originalContent)) return;
-    if (!window.confirm(`Annuler toutes les modifications de ${nomCourt(fichierOuvert.path)} ?`)) return;
+    if (!confirmerPerteBrouillonLocal(`Annuler toutes les modifications de ${nomCourt(fichierOuvert.path)} ?`)) return;
     setOnglets((actuels) => actuels.map((onglet) => onglet.path === fichierOuvert.path
       ? { ...onglet, content: onglet.originalContent }
       : onglet));
@@ -1635,7 +1685,7 @@ export function EditeurCode({
   }
 
   function fermerEditeur() {
-    if (modifieRef.current && !window.confirm("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
+    if (modifieRef.current && !confirmerPerteBrouillonLocal("Fermer l’éditeur et perdre les modifications non enregistrées ?")) return;
     onClose();
   }
 
@@ -2715,10 +2765,21 @@ export function EditeurCode({
                             </select>
                           </label>
                           {fournisseurActifIA && !fournisseurActifIA.configured ? (
-                            <p className={styles.assistantIndisponible} role="status">
-                              Configurez la clé de {fournisseurActifIA.label} dans les variables serveur
-                              (MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY), puis rechargez l’éditeur.
-                            </p>
+                            fournisseurActifIA.id === "openrouter" && onOuvrirSysteme ? (
+                              <p className={styles.assistantIndisponible} role="status">
+                                <CauseFournisseur
+                                  cause={{ code: null, message: `Clé ${fournisseurActifIA.label} non configurée` }}
+                                  afficherLien
+                                  onVoirConnexions={onOuvrirSysteme}
+                                  libelleLien="Voir la carte Système OpenRouter"
+                                />
+                              </p>
+                            ) : (
+                              <p className={styles.assistantIndisponible} role="status">
+                                Configurez la clé de {fournisseurActifIA.label} dans les variables serveur
+                                (MGS_ANTHROPIC_API_KEY ou MGS_GEMINI_API_KEY), puis rechargez l’éditeur.
+                              </p>
+                            )
                           ) : null}
                           <div className={styles.contexteIA}>
                             <span>{compter(onglets.length, "fichier ouvert en contexte", "fichiers ouverts en contexte")}</span>
@@ -3228,6 +3289,24 @@ export function EditeurCode({
           </section>
         </div>
       )}
+      <Confirmation
+        ouvert={confirmationServeur !== null}
+        titre={confirmationServeur?.titre ?? ""}
+        description={confirmationServeur?.description}
+        libelleConfirmer={confirmationServeur?.libelleConfirmer}
+        enCours={enregistrement || liaisonDepotGitHub}
+        onConfirmer={() => {
+          const execution = confirmationServeur?.execution;
+          void (async () => {
+            try {
+              await execution?.();
+            } finally {
+              setConfirmationServeur(null);
+            }
+          })();
+        }}
+        onAnnuler={() => setConfirmationServeur(null)}
+      />
     </div>,
     document.body,
   );

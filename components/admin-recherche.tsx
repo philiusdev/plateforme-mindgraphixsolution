@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { KeyboardEvent as EvenementClavier } from "react";
 
 import { Badge, ChampRecherche, EtatVide, FileMessages, Squelette, type MessageBandeau } from "@/components/ui";
+import { placeholderRechercheGlobale } from "@/lib/admin-search-access";
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import styles from "./admin-recherche.module.css";
 
@@ -233,6 +235,7 @@ function raisonDe(erreur: unknown) {
 
 export function AdminRecherche({
   onOuvrir,
+  role,
   /** `false` quand le parent installe lui-meme le raccourci `/`. */
   raccourci = true,
   /** Touche du raccourci global. `/` parce qu'elle ne parasite aucune saisie. */
@@ -241,6 +244,8 @@ export function AdminRecherche({
   libelle = "Rechercher dans toute la plateforme",
 }: {
   onOuvrir: (resultat: ResultatRecherche) => void;
+  /** Role courant, deja connu du parent : le placeholder n'en derive que les familles autorisees, sans nouvel appel. */
+  role?: NiveauAdministration;
   raccourci?: boolean;
   touche?: string;
   delaiMs?: number;
@@ -532,7 +537,7 @@ export function AdminRecherche({
         valeur={saisie}
         onChange={saisir}
         libelle={libelle}
-        placeholder="Rechercher un site, un client, un ticket ou une facture…"
+        placeholder={placeholderRechercheGlobale(role)}
         delaiMs={delaiMs}
         onClear={() => saisir("")}
       />
@@ -595,6 +600,9 @@ export function AdminRecherche({
                           onMouseEnter={() => setActif(rang)}>
                           <span className={styles.titre}>{resultat.titre}</span>
                           {resultat.detail ? <span className={styles.detail}>{resultat.detail}</span> : null}
+                          {resultat.famille === "factures" ? (
+                            <span className={styles.detail}>Ouvrir la facturation filtrée</span>
+                          ) : null}
                         </button>
                       </li>
                     );

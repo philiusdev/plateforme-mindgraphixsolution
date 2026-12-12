@@ -20,6 +20,7 @@ import { libelleTypeSite } from "./type-site";
 import { LIBELLES } from "../admin-billing";
 import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { estCauseJetonVercelInvalide, libelleCauseStatutSite } from "./causes-sites";
+import { CauseFournisseur } from "./cause-fournisseur";
 import { libelleCible } from "./integrations";
 import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSiteAnalytics } from "./panneau-site-analytics";
@@ -42,6 +43,7 @@ import {
   type SuggestionsSite,
 } from "./liaison-site";
 import { libelleCompteurOnglet, type CompteursFicheSite, type Site, type Tab } from "./contrat";
+import { estSectionFicheVisible, sectionsFicheVisibles } from "./sections-fiche-site";
 import {
   lireOptionsSuppressionSite,
   optionsConfirmationSuppressionSite,
@@ -593,6 +595,21 @@ export function FicheSite({
     });
   };
   const permissions = donnees?.permissions;
+  /* Les sections suivent les permissions de l'overview, comme les onglets de
+     la navigation principale suivent le role : une section cachee ne mene
+     plus a un refus apres coup, et son compteur disparait avec elle. Tant que
+     l'overview n'a pas repondu, tout reste visible (voir sections-fiche-site). */
+  const sectionsVisibles = sectionsFicheVisibles(SECTIONS, {
+    permissions,
+    role,
+    siteType: detail?.site_type,
+  });
+  // Repli pendant le rendu, comme `sectionDemandeeAppliquee` plus haut : une
+  // section demandee mais desormais invisible (permissions relues, type relu)
+  // retombe sur l'Apercu au lieu d'afficher un refus apres coup.
+  if (permissions && detail && !estSectionFicheVisible(section, { permissions, role, siteType: detail.site_type })) {
+    setSection("overview");
+  }
   /* Compteurs discrets des onglets Facturation et Tickets : `compteurs` de
      l'overview quand il est present, sinon la longueur de la liste tronquee
      lue « 20+ » a la limite serveur (voir `libelleCompteurOnglet`). */
@@ -701,7 +718,7 @@ export function FicheSite({
       onClose={onClose}>
       <div className={styles.contenu}>
         <nav className={styles.navigation} aria-label="Sections de la fiche du site">
-          {SECTIONS.filter((item) => item.id !== "boutique" || detail?.site_type === "boutique").map((item) => (
+          {sectionsVisibles.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -1093,17 +1110,25 @@ export function FicheSite({
         )}
 
         {!chargement && !erreur && detail && site && section === "paiements" && (
-          <section className={styles.panneau} aria-labelledby="fiche-paiements">
-            <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
-            <PanneauSitePaiements siteId={site.id} peutGerer={permissions?.sites_manage === true} />
-          </section>
+          !roleAutorisePermission(role, "sites.view") ? (
+            <p className="notice warning">Les moyens de paiement ne sont pas accessibles avec votre rôle.</p>
+          ) : (
+            <section className={styles.panneau} aria-labelledby="fiche-paiements">
+              <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
+              <PanneauSitePaiements siteId={site.id} peutGerer={permissions?.sites_manage === true} />
+            </section>
+          )
         )}
 
         {!chargement && !erreur && detail && site && section === "synthese" && (
-          <section className={styles.panneau} aria-labelledby="fiche-synthese">
-            <h3 id="fiche-synthese">Synthèse du client</h3>
-            <PanneauResumeExecutif tenantSlug={detail.tenant?.slug} />
-          </section>
+          !roleAutorisePermission(role, "dashboard.view") ? (
+            <p className="notice warning">La synthèse n’est pas accessible avec votre rôle.</p>
+          ) : (
+            <section className={styles.panneau} aria-labelledby="fiche-synthese">
+              <h3 id="fiche-synthese">Synthèse du client</h3>
+              <PanneauResumeExecutif tenantSlug={detail.tenant?.slug} />
+            </section>
+          )
         )}
 
         {!chargement && !erreur && detail && site && section === "boutique" && (
@@ -1204,7 +1229,7 @@ export function FicheSite({
                   {detail.development.vercel_project_id ? (
                     <div><dt>Connexion Vercel</dt><dd title={decisionVercelFiche.titre}>{libelleConnexionVercelFiche}</dd></div>
                   ) : null}
-                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}</dd></div>
+                  <div><dt>Dernier état reçu</dt><dd>{detail.development.deployment_status ? LIBELLE_ETAT_DEPLOIEMENT[detail.development.deployment_status] ?? detail.development.deployment_status : "Aucun état reçu"}{!detail.development.deployment_status && erreurVercelFiche ? <> — <CauseFournisseur cause={{ code: null, message: erreurVercelFiche }} onVoirConnexions={() => onNavigate("development")} /></> : null}</dd></div>
                   <div><dt>Dernière mise à jour</dt><dd>{displayDate(detail.development.deployment_updated_at)}</dd></div>
                 </dl>
               ) : (
@@ -1609,6 +1634,11 @@ export function FicheSite({
         canEdit={permissions?.development_edit === true}
         canMerge={permissions?.production_deploy === true}
         onClose={() => setEditeurOuvert(false)}
+        onOuvrirSysteme={() => {
+          setEditeurOuvert(false);
+          onNavigate("development");
+          onClose();
+        }}
       />
     )}
     </>
