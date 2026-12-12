@@ -329,43 +329,43 @@ main.auth-shell {
 .auth-cadre {
   position: relative;
   z-index: 1;
-  width: min(100%, 560px);
+  width: min(100%, 440px);
   display: grid;
-  gap: 22px;
+  gap: 18px;
 }
 
 .auth-marque {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
-  color: var(--corail);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 650;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 /* Le logo de la vitrine, tel quel : un PNG transparent, donc largeur seule pour
    garder le rapport 368x400. */
 .auth-marque img {
-  width: 38px;
+  width: 28px;
   height: auto;
 }
 
 .auth-card {
   position: relative;
   overflow: hidden;
-  padding: clamp(30px, 6vw, 44px);
+  padding: clamp(24px, 5vw, 32px);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
   box-shadow: var(--carte-ombre);
 }
 .auth-card h1 {
-  margin: 0 0 12px;
+  margin: 0 0 6px;
   color: var(--ink);
-  font: 600 24px / 1.25 var(--font-display);
+  font: 600 20px / 1.25 var(--font-display);
   letter-spacing: -0.02em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur

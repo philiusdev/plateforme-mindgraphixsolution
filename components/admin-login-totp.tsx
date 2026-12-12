@@ -214,7 +214,6 @@ export function AdminLoginTotp({
           <BoutonCopie texte={enrolement.uri} libelle="Copier le lien" />
         </div>
         <CodeSegmente
-          variante="matrix"
           longueur={6}
           numerique
           valeur={code}
@@ -222,12 +221,13 @@ export function AdminLoginTotp({
             setCode(valeur);
             if (erreur) setErreur(null);
           }}
-          legende="Code à 6 chiffres affiché par votre application"
           label="Saisissez le code à 6 chiffres de votre application d’authentification"
+          aideId="totp-enrolement-aide"
           autoComplete="one-time-code"
           autoFocus
           desactive={occupe}
         />
+        <p className="auth-login-help" id="totp-enrolement-aide">Code à 6 chiffres de votre application d’authentification</p>
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <button className="ui-bouton" type="submit" disabled={occupe || code.length !== 6}>
           {occupe ? "Vérification…" : "Vérifier et activer"}
@@ -246,7 +246,6 @@ export function AdminLoginTotp({
       </p>
       {!recuperation ? (
         <CodeSegmente
-          variante="matrix"
           longueur={6}
           numerique
           valeur={code}
@@ -254,8 +253,8 @@ export function AdminLoginTotp({
             setCode(valeur);
             if (erreur) setErreur(null);
           }}
-          legende="Code à 6 chiffres"
           label="Saisissez le code à 6 chiffres de votre application d’authentification"
+          aideId="totp-code-aide"
           autoComplete="one-time-code"
           autoFocus
           desactive={occupe}
@@ -278,6 +277,9 @@ export function AdminLoginTotp({
             }}
           />
         </label>
+      )}
+      {!recuperation && (
+        <p className="auth-login-help" id="totp-code-aide">Code à 6 chiffres de votre application d’authentification</p>
       )}
       {erreur && <p className="notice warning" role="alert">{erreur}</p>}
       <button className="ui-bouton" type="submit" disabled={occupe || (!recuperation && code.length !== 6) || (recuperation && codeRecuperation.trim().length < 8)}>

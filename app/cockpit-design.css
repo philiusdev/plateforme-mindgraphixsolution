@@ -78,17 +78,28 @@ main.auth-shell ::selection {
   color: var(--sur-accent);
 }
 
-/* Sur les parcours de connexion en etapes, la carte devient transparente :
-   le pas de formulaire occupe seul la colonne. */
+/* Sur les parcours de connexion en etapes, la meme carte sobre que le reste
+   de l'ecran de connexion : fond de carte, filet et rayon du theme. Le pas
+   de formulaire occupe la carte ; il ne s'y ajoute pas une seconde boite. */
 main.auth-shell.auth-shell--security .auth-card,
 main.auth-shell:has(.auth-login-step) .auth-card {
-  overflow: visible;
-  padding: clamp(12px, 3vw, 24px);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  overflow: hidden;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
   backdrop-filter: none;
+}
+
+main.auth-shell.auth-shell--security .auth-card > p.auth-login-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+main.auth-shell .auth-card .stack {
+  margin-top: 18px;
 }
 
 main.auth-shell.auth-shell--security .auth-card::before,
@@ -101,8 +112,8 @@ main.auth-shell:has(.auth-login-step) .auth-card::after {
 .auth-login-step {
   position: relative;
   display: grid;
-  width: min(100%, 520px);
-  gap: 22px;
+  width: 100%;
+  gap: 18px;
   margin-inline: auto;
 }
 
@@ -116,11 +127,21 @@ main.auth-shell .auth-login-step--email label {
 
 main.auth-shell .auth-login-step--email input[type="email"] {
   min-height: 44px;
-  border: 1px solid var(--line-fort);
+  border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
   font-size: 14px;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+main.auth-shell .auth-login-step--email input[type="email"]:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+main.auth-shell .auth-login-step--email input[type="email"]:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill,
@@ -132,10 +153,30 @@ main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill:foc
 
 .auth-login-step--email-link {
   gap: 14px;
-  padding: clamp(16px, 3.5vw, 22px);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.auth-login-step--envoye .auth-login-step-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.auth-login-step--envoye .auth-login-step-title::before {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--success);
+  content: "";
+}
+
+.auth-login-step--envoye .auth-login-email-icon {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 42%, var(--line-fort));
 }
 
 .auth-login-email-header,
@@ -227,6 +268,27 @@ main.auth-shell .auth-login-restart {
 
 main.auth-shell .auth-login-step button:not(.text-button) {
   min-height: 44px;
+}
+
+main.auth-shell .auth-login-step--email button[type="submit"],
+main.auth-shell .auth-login-step--security button[type="submit"] {
+  width: 100%;
+}
+
+main.auth-shell .auth-login-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+main.auth-shell .auth-login-step--security p {
+  margin: 0;
+}
+
+main.auth-shell .auth-login-step--security ol {
+  margin: 0;
+  padding-left: 22px;
 }
 
 main.auth-shell .auth-login-step--security .auth-login-note {
