@@ -80,6 +80,101 @@ export function libelleLiaison(existe: boolean, _aUneAdresseReelle: boolean): st
   return existe ? "lié" : "non lié";
 }
 
+/**
+ * Titre du repli honnete quand le payload charge ne prouve ni une connexion
+ * fournisseur recente, ni un echec explicite : le site est rattache en base,
+ * mais rien dans cette liste ne dit que le fournisseur a repondu.
+ */
+export const TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE =
+  "Connexion fournisseur non vérifiée depuis cette liste";
+
+/** L'etat d'une liaison fournisseur, du rattachement seul a la connexion prouvee. */
+export type EtatLiaisonFournisseur = "absent" | "lie" | "lie-connecte" | "lie-a-verifier";
+
+/** Le ton de la pastille associee a `etat` : vert seulement sur preuve, orange sur cause explicite. */
+export type TonLiaisonFournisseur = "neutre" | "vert" | "orange";
+
+export type DecisionLiaisonFournisseur = {
+  etat: EtatLiaisonFournisseur;
+  libelle: string;
+  ton: TonLiaisonFournisseur;
+  titre: string;
+  causeCourte: string | null;
+  /** Vrai seulement sur la cause explicite du jeton Vercel invalide deja relue. */
+  lienConnexionsFournisseurs: boolean;
+};
+
+/**
+ * Decide comment nommer un fournisseur rattache a un site, en distinguant
+ * toujours le rattachement en base de la connexion fournisseur prouvee.
+ *
+ * Priorite stricte, sans aucun statut invente :
+ *
+ *   1. identifiant absent → « non lié », quoi d'autre soit passe ;
+ *   2. cause explicite deja relue dans un payload (jeton invalide, refus
+ *      fournisseur, etat non synchronise apres sondage) → « lié · connexion
+ *      à vérifier », la cause courte au survol, le lien vers les Connexions
+ *      fournisseurs seulement pour le jeton Vercel invalide ;
+ *   3. preuve d'une reponse fournisseur recente avec succes, elle aussi deja
+ *      chargee par l'appelant (`preuveVerifiee`) → « lié · connecté » ;
+ *   4. sinon, rattachement seul → « lié » avec le titre de non-verification
+ *      fourni par l'appelant (`titreLieNonVerifie`).
+ *
+ * Une cause explicite prime toujours sur une preuve passee en meme temps :
+ * un fournisseur qui vient d'echouer ne se dit pas connecte. Cette fonction
+ * ne fait aucun appel reseau et ne connait que les faits que l'appelant a
+ * deja lus.
+ */
+export function decisionLiaisonFournisseur(entree: {
+  present: boolean;
+  preuveVerifiee?: boolean;
+  causeCourte?: string | null;
+  jetonVercelInvalide?: boolean;
+  titreAbsent: string;
+  titreLieNonVerifie: string;
+  titreConnecte?: string;
+}): DecisionLiaisonFournisseur {
+  if (!entree.present) {
+    return {
+      etat: "absent",
+      libelle: libelleLiaison(false, false),
+      ton: "neutre",
+      titre: entree.titreAbsent,
+      causeCourte: null,
+      lienConnexionsFournisseurs: false,
+    };
+  }
+  const causeCourte = entree.causeCourte?.trim() ? entree.causeCourte.trim() : null;
+  if (causeCourte) {
+    return {
+      etat: "lie-a-verifier",
+      libelle: "lié · connexion à vérifier",
+      ton: "orange",
+      titre: causeCourte,
+      causeCourte,
+      lienConnexionsFournisseurs: entree.jetonVercelInvalide === true,
+    };
+  }
+  if (entree.preuveVerifiee === true) {
+    return {
+      etat: "lie-connecte",
+      libelle: "lié · connecté",
+      ton: "vert",
+      titre: entree.titreConnecte ?? "Connexion fournisseur vérifiée avec succès",
+      causeCourte: null,
+      lienConnexionsFournisseurs: false,
+    };
+  }
+  return {
+    etat: "lie",
+    libelle: libelleLiaison(true, false),
+    ton: "neutre",
+    titre: entree.titreLieNonVerifie,
+    causeCourte: null,
+    lienConnexionsFournisseurs: false,
+  };
+}
+
 export type PropositionKind = "adresse" | "vercel" | "vercel-lier" | "depot" | "redeployer";
 
 export type PropositionSite = { kind: PropositionKind; libelle: string };
