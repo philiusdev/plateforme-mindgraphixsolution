@@ -366,9 +366,10 @@ test("les ecrans qui declenchent ces mutations utilisent le rejeu", async () => 
   assert.equal((registre.match(/fetchAvecReauthentification\(URL_REGISTRE/g) ?? []).length, 3);
 
   const editeur = await lire("../components/admin/editeur-code.tsx");
-  // Deux appels securises subsistent : liaison de depot et enregistrement
-  // de fichier (`code/file`) ; les anciennes actions POST refusent sans appel.
-  assert.equal((editeur.match(/fetchEditeurSecurise\(/g) ?? []).length, 2);
+  // Trois appels securises subsistent : liaison de depot, enregistrement
+  // de fichier et enregistrement du lot (`code/file`) ; les anciennes
+  // actions POST refusent sans appel.
+  assert.equal((editeur.match(/fetchEditeurSecurise\(/g) ?? []).length, 3);
   assert.equal((editeur.match(/fetchAvecReauthentification\(/g) ?? []).length, 1);
 
   const tableauDeBord = await lire("../components/admin-dashboard.tsx");

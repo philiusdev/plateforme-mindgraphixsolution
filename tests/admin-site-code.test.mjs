@@ -45,7 +45,7 @@ test("l’assistant IA est intégré à l’éditeur sans appliquer ni enregistr
   assert.match(editeur, /Assistant IA/);
   assert.match(editeur, /aria-controls="assistant-code-panel"/);
   assert.match(editeur, /useState<"selection" \| "repository">\("repository"\)/);
-  assert.match(editeur, /Analyser tout le dépôt/);
+  assert.match(editeur, /Lire aussi le dépôt lié/);
   // La route assistant relaie vers mgs-vps apres ses gardes : elle ne lit
   // ni la base ni les cles fournisseur dans la console.
   assert.match(routeAssistant, /proxyAdmin\(request,\s*\{\s*chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/assistant`,\s*\}\)/);
@@ -443,12 +443,16 @@ test("un chargement de fichier annule ne peut pas contaminer la branche suivante
   assert.doesNotMatch(editeur, /action: "create_branch"/);
 });
 
-test("l’editeur conserve plusieurs brouillons mais enregistre un fichier à la fois", () => {
+test("l’editeur conserve plusieurs brouillons : unitaire inchangé, lot en une PR", () => {
   assert.match(editeur, /role="group" aria-label="Fichiers ouverts"/);
   assert.match(editeur, /aria-pressed={onglet\.path === ongletActif}/);
   assert.doesNotMatch(editeur, /Ctrl<\/kbd>\+<kbd>Maj<\/kbd>\+<kbd>S/);
   assert.doesNotMatch(editeur, /L’enregistrement groupé n’est pas porté/);
-  assert.doesNotMatch(editeur, /Tout enregistrer|enregistrerTous/);
+  // Le lot est reel : corps files[], une branche, une pull request.
+  assert.match(editeur, /Tout enregistrer \(\{/);
+  assert.match(editeur, /enregistrerTous/);
+  assert.match(editeur, /construireCorpsEnregistrementLot/);
+  assert.match(editeur, /body: JSON\.stringify\(corpsLot\)/);
   assert.doesNotMatch(editeur, /action: "commit_files"/);
   assert.doesNotMatch(editeur, /FICHIERS_ENREGISTREMENT_MAX/);
   assert.match(editeur, /setOnglets\(\(actuels\) => actuels\.map/);

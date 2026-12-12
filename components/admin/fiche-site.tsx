@@ -22,6 +22,7 @@ import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { libelleCible } from "./integrations";
 import { OperationsSite, type PremierDeploiement } from "./operations-site";
 import { PanneauSiteAnalytics } from "./panneau-site-analytics";
+import { PanneauSiteMonitoring } from "./panneau-site-monitoring";
 import { PanneauSiteBoutique } from "./panneau-site-boutique";
 import { PanneauSitePaiements } from "./panneau-site-paiements";
 import { PanneauResumeExecutif } from "./panneau-resume-executif";
@@ -929,6 +930,12 @@ export function FicheSite({
             </dl>
             <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
             {site && <PanneauSiteAnalytics siteId={site.id} />}
+            {site && roleAutorisePermission(role, "sites.view") && (
+              <PanneauSiteMonitoring
+                siteId={site.id}
+                peutAcquitter={permissions?.sites_manage === true}
+              />
+            )}
           </section>
         )}
 

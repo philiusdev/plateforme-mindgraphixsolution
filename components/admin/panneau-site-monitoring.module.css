@@ -1,0 +1,204 @@
+/* Panneau monitoring : cartes de metriques sobres, tableau dense et
+   alertes avec pastille d'etat. Meme habillage que le panneau analytics. */
+
+.panneau {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--line);
+}
+
+.panneau h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.panneau h5 {
+  margin: 0 0 var(--espace-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panneau p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Cartes de metriques : libelle discret en haut, grand chiffre tabulaire en bas. */
+.totaux {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--espace-2);
+  margin: 0;
+}
+
+.totaux > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.totaux dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.totaux dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-section-heading);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Tableau par point d'acces : en-tete en capitales sobres, chiffres a droite. */
+.tableau {
+  width: 100%;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--carte);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableau th,
+.tableau td {
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tableau tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableau th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.tableau th:nth-child(2),
+.tableau th:nth-child(3),
+.tableau td:nth-child(2),
+.tableau td:nth-child(3) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableau td code {
+  color: var(--ink-doux);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* Alertes : type et message a gauche, pastille et acquittement a droite. */
+.alertes {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+
+.alerteTexte {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.alerteTexte code {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.alerteTexte small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.alerteActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+@media (max-width: 620px) {
+  .action {
+    min-height: var(--cible-tactile);
+  }
+}

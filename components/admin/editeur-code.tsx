@@ -23,6 +23,14 @@ import {
   MESSAGE_CODE_CONFIRME_EDITEUR,
   messageInitialApresRefus,
 } from "@/lib/editeur-code-verification";
+import {
+  analyserResultatLot,
+  cheminsOngletsSensiblesModifies,
+  construireCorpsEnregistrementLot,
+  EDITS_IA_MAX,
+  INSTRUCTION_IA_MAX,
+  libelleConfirmationLot,
+} from "@/lib/editeur-code-lot";
 import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
 import styles from "./editeur-code.module.css";
@@ -43,15 +51,17 @@ import {
  * Le depot d'un site client est prive et vit sur GitHub. Cet ecran en donne une
  * vue de travail adossee au contrat porte par le service d'administration :
  * arborescence (`code/tree`), lecture d'un fichier (`code/file` en GET) et
- * enregistrement d'un fichier (`code/file` en PUT). Il ne remplace pas un
+ * enregistrement d'un fichier ou d'un lot (`code/file` en PUT, corps
+ * `files[]` pour le lot). Il ne remplace pas un
  * environnement local — il n'y a ni terminal, ni execution de code, ni
  * fusion automatique. C'est volontaire : la console ne doit pas pouvoir
  * casser la production d'un client en un clic.
  *
  * Aucune branche n'est modifiable directement ici : l'enregistrement cree
- * une branche dediee et ouvre une pull request vers la production. La
- * fusion reste une decision humaine, sur GitHub. Les gestes sans
- * equivalent dans ce contrat (creation de branche manuelle, commit groupe,
+ * une branche dediee et ouvre une pull request vers la production — en un
+ * lot, tous les onglets modifies partagent la meme branche et la meme pull
+ * request. La fusion reste une decision humaine, sur GitHub. Les gestes
+ * sans equivalent dans ce contrat (creation de branche manuelle,
  * renommage, suppression, fusion) refusent explicitement.
  *
  * Les fichiers sensibles (`.env`, cles, credentials) ne remontent jamais du
@@ -81,6 +91,8 @@ type ResultatEcritureCode = {
   pr_url?: string;
   branche?: string;
   path?: string;
+  // Reponse additive du lot : les fichiers confirmes dans la meme PR.
+  fichiers?: unknown;
 };
 type ListeFichiers = { kind: "files"; files: string[]; truncated: boolean };
 type NoeudArbre = {
@@ -1491,6 +1503,105 @@ export function EditeurCode({
     }
   }
 
+  /**
+   * Enregistre tous les onglets modifies en un seul lot : un corps
+   * `files[]` (sha par fichier quand il est connu), une branche dediee,
+   * une seule pull request. L'enregistrement unitaire ci-dessus reste le
+   * parcours d'un seul fichier ; il n'est pas remplace par celui-ci.
+   * Echec partiel (409 conflit ou fichier sensible) : le message du
+   * serveur s'affiche tel quel dans la banniere, aucun brouillon n'est
+   * marque comme enregistre.
+   */
+  async function enregistrerTous() {
+    if (!branche || enregistrement) return;
+    if (!peutModifier) return;
+    const sensibles = cheminsOngletsSensiblesModifies(onglets);
+    if (sensibles.length > 0) {
+      setErreur(
+        `Ces fichiers contiennent des secrets masqués et ne peuvent pas partir dans le lot : ${sensibles.join(", ")}. Modifiez-les directement dans GitHub pour ne pas effacer ces valeurs.`,
+      );
+      return;
+    }
+    if (!messageCommit.trim()) {
+      setErreur("Le message de commit est obligatoire.");
+      return;
+    }
+    const message = messageCommit.trim();
+    const corpsLot = construireCorpsEnregistrementLot(onglets, message);
+    if (!corpsLot) return;
+    // Confirmation listant les chemins : ni le contenu ni aucun secret
+    // ne sont affiches ni journalises.
+    if (!window.confirm(libelleConfirmationLot(corpsLot.files.map((fichier) => fichier.path), message))) return;
+    const contenusEnvoyes = new Map(corpsLot.files.map((fichier) => [fichier.path, fichier.content]));
+    const cheminsEnvoyes = corpsLot.files.map((fichier) => fichier.path);
+    setEnregistrement(true);
+    setErreur(null);
+    setErreurVerificationEcriture(null);
+    setSucces(null);
+    setLienPr(null);
+    try {
+      const response = await fetchEditeurSecurise(`/api/admin/sites/${encodeURIComponent(site.id)}/code/file`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpsLot),
+      });
+      // Échap : aucun code saisi, rien n'est enregistré.
+      if (estAnnulationStepUp(response)) return;
+      const payload = await lireJson<ResultatEcritureCode>(response);
+      if (!response.ok) {
+        const texteErreur = messageErreur(payload, "L’enregistrement du lot n’a pas pu être créé.");
+        const codeErreur = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
+          ? payload.code
+          : null;
+        // Refus du code a l'ecriture : meme texte serveur, mais banniere
+        // dediee bien visible dans le chrome de l'editeur.
+        if (estRefusVerificationCodeEcriture(response.status, codeErreur)) {
+          setErreurVerificationEcriture(texteErreur);
+          return;
+        }
+        // Conflit de version ou fichier sensible cote service : le
+        // message du serveur est affiche tel quel dans la banniere.
+        if (
+          response.status === 409 &&
+          (codeErreur === "CONFLIT_SHA" || codeErreur === "FICHIER_SENSIBLE")
+        ) {
+          setErreur(texteErreur);
+          return;
+        }
+        throw new Error(texteErreur);
+      }
+      const resultat = analyserResultatLot(payload, cheminsEnvoyes);
+      if (!resultat) {
+        throw new Error("L’enregistrement a été créé, mais le service n’a pas confirmé la pull request du lot. Vérifiez le dépôt avant de continuer.");
+      }
+      setLienPr({
+        url: resultat.pr_url,
+        numero: resultat.pr_number,
+        branche: resultat.branche,
+      });
+      setSucces(
+        `Modifications enregistrées${resultat.branche ? ` sur la branche dédiée ${resultat.branche}` : ""} — pull request ouverte, fusion manuelle sur GitHub.`,
+      );
+      setOnglets((actuels) => actuels.map((onglet) => {
+        const contenuEnvoye = contenusEnvoyes.get(onglet.path);
+        return contenuEnvoye !== undefined
+          ? { ...onglet, originalContent: contenuEnvoye, sha: null, nouveau: false }
+          : onglet;
+      }));
+      try {
+        setIntegrations(await chargerIntegrations());
+      } catch {
+        // La pull request est creee : un echec de relecture des
+        // integrations ne doit pas masquer ce succes.
+      }
+    } catch (cause) {
+      setErreur(cause instanceof Error ? cause.message : "L’enregistrement du lot n’a pas pu être créé.");
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
   function fermerOnglet(path: string) {
     const cible = onglets.find((onglet) => onglet.path === path);
     if (!cible) return;
@@ -1823,7 +1934,7 @@ export function EditeurCode({
       generationIA
     ) return;
     if (porteeIA === "selection" && fichiersContexte.length === 0) {
-      setErreur("Ouvrez au moins un fichier ou activez « Lire tout le dépôt ».");
+      setErreur("Ouvrez au moins un fichier ou activez « Lire aussi le dépôt lié ».");
       return;
     }
     const instruction = instructionIA.trim();
@@ -2185,7 +2296,7 @@ export function EditeurCode({
         )}
 
         <p className={styles.guideDeveloppement}>
-          <strong>Flux de travail :</strong> parcourez le dépôt, modifiez un fichier, puis enregistrez-le avec son message de commit : le service crée une branche dédiée et ouvre une pull request vers la production — jamais de commit direct, jamais de fusion automatique. La fusion reste une décision humaine, sur GitHub.
+          <strong>Flux de travail :</strong> parcourez le dépôt, modifiez un fichier, puis enregistrez-le avec son message de commit : le service crée une branche dédiée et ouvre une pull request vers la production — jamais de commit direct, jamais de fusion automatique. Plusieurs onglets modifiés s’enregistrent ensemble avec « Tout enregistrer » : une seule branche dédiée et une seule pull request pour le lot. La fusion reste une décision humaine, sur GitHub.
         </p>
 
         {(erreur || succes || lienPr) && (
@@ -2472,6 +2583,17 @@ export function EditeurCode({
                     {enregistrement && <Spinner taille={12} libelle="Enregistrement en cours" />}
                     {enregistrement ? "Enregistrement…" : "Enregistrer"}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => void enregistrerTous()}
+                    disabled={!peutModifier || ongletsModifies.length === 0 || enregistrement}
+                    title={
+                      cheminsOngletsSensiblesModifies(onglets).length > 0
+                        ? "Un ou plusieurs fichiers modifiés contiennent des secrets masqués : le lot sera refusé tant qu’ils ne sont pas retirés du lot."
+                        : undefined
+                    }>
+                    Tout enregistrer ({ongletsModifies.length})
+                  </button>
                 </div>
               </>
             ) : (
@@ -2553,8 +2675,8 @@ export function EditeurCode({
                         <div>
                           <strong>Assistant IA</strong>
                           <p>
-                            Par défaut, l’assistant peut explorer tout le dépôt et proposer des changements sur plusieurs fichiers.
-                            Chaque lot est limité à 10 fichiers; vérifiez l’aperçu avant de l’appliquer au brouillon.
+                            Par défaut, l’assistant peut lire le dépôt lié et proposer des changements sur plusieurs fichiers.
+                            Chaque lot est limité à {EDITS_IA_MAX} fichiers ; vérifiez l’aperçu avant de l’appliquer au brouillon.
                           </p>
                         </div>
                       </div>
@@ -2606,9 +2728,14 @@ export function EditeurCode({
                                 checked={porteeIA === "repository"}
                                 onChange={(event) => setPorteeIA(event.target.checked ? "repository" : "selection")}
                               />
-                              Analyser tout le dépôt
+                              Lire aussi le dépôt lié
                             </label>
                           </div>
+                          {porteeIA === "repository" && (
+                            <p className="muted">
+                              Fichiers ouverts prioritaires, puis dépôt lié borné ; les fichiers contenant des secrets sont exclus.
+                            </p>
+                          )}
                           {onglets.length > 0 && (
                             <ul className={styles.pucesContexte} aria-label="Fichiers joints à la demande">
                               {onglets.slice(0, 8).map((onglet) => (
@@ -2623,7 +2750,7 @@ export function EditeurCode({
                             {messagesIA.length === 0 && (
                               <p className={styles.vide}>
                                 Demandez une explication, une correction ou une fonctionnalité. L’assistant lit le code
-                                réel du dépôt avant de proposer des modifications.
+                                réel des fichiers ouverts{porteeIA === "repository" ? ", puis celui du dépôt lié dans ses bornes," : ""} avant de proposer des modifications.
                               </p>
                             )}
                             {messagesIA.map((message, index) => (
@@ -2715,7 +2842,7 @@ export function EditeurCode({
                             <textarea
                               value={instructionIA}
                               onChange={(event) => setInstructionIA(event.target.value)}
-                              maxLength={8_000}
+                              maxLength={INSTRUCTION_IA_MAX}
                               rows={4}
                               onKeyDown={(event) => {
                                 if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -2725,6 +2852,7 @@ export function EditeurCode({
                               }}
                               placeholder="Ex. : corrige le formulaire de contact et ajoute un message d’erreur accessible."
                             />
+                            <span>{instructionIA.length} / {INSTRUCTION_IA_MAX} caractères maximum</span>
                           </label>
                           <div className={styles.assistantActions}>
                             <span>
