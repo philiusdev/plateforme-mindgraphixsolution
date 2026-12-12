@@ -61,7 +61,9 @@ test("la recherche des membres est globale, paginée côté serveur et sans chan
   assert.doesNotMatch(apiMembres, /supabase\.rpc|lirePage|\.from\("tenants"\)/);
   assert.match(migrationMembres, /strpos\([\s\S]*v_recherche[\s\S]*\) > 0/);
   assert.match(migrationMembres, /tenant_memberships_tenant_role_created_user_idx/);
-  assert.match(panneau, /membre\.role === "owner"\) return "Propriétaire de l’espace"/);
+  // Droit via la seule map de role partagee, suffixe d'espace conserve.
+  assert.match(panneau, /libelleRoleEspace\(membre\.role\)/);
+  assert.match(panneau, /Droit non lu/);
   assert.match(migrationMembres, /revoke all on function public\.rechercher_membres_tenant_admin[\s\S]*from public, anon, authenticated/);
   assert.match(migrationMembres, /grant execute on function public\.rechercher_membres_tenant_admin[\s\S]*to service_role/);
   assert.match(panneau, /aria-live="polite"/);

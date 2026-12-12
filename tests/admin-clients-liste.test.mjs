@@ -78,10 +78,10 @@ test("le panneau affiche nom, e-mail, espaces et roles, sites lies, achats, TOTP
   // Nom affiche : prenom + nom, repli sur l'e-mail.
   assert.match(panneau, /\[client\.prenom, client\.nom\]/);
   assert.match(panneau, /assemble \|\| client\.email\?\.trim\(\) \|\| NON_RENSEIGNE/);
-  // Roles d'espace lisibles, anciens codes compris.
-  assert.match(panneau, /role === "proprietaire" \|\| role === "owner"\) return \{ libelle: "Propriétaire"/);
-  assert.match(panneau, /role === "admin"\) return \{ libelle: "Administrateur"/);
-  assert.match(panneau, /role === "membre" \|\| role === "customer"\) return \{ libelle: "Membre"/);
+  // Roles d'espace via la seule map partagee (`espaces-libelles`) : memes
+  // libelles qu'en liste espaces et fiche client, « Membre » pour le role.
+  assert.match(panneau, /libelleRoleEspace\(role\)/);
+  assert.match(panneau, /partage === "Propriétaire" \? "vert" : partage === "Administrateur" \? "bleu" : "neutre"/);
   // Sites lies : somme des sites des espaces renvoyes, jamais la page seule.
   assert.match(panneau, /lignesOuVides\(client\.espaces\)\.reduce/);
   assert.match(panneau, /lignesOuVides\(espace\.sites\)\.length/);

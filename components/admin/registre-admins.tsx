@@ -32,11 +32,12 @@ import type { DemandeConfirmation } from "./etats";
 import { FicheClient } from "./fiche-client";
 import { BarreEspaces } from "./liste-espaces";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
+import { libelleRoleEspace } from "@/lib/espaces-libelles";
 
 /** Les droits que la nomination peut donner, et rien d'autre. */
 const DROITS = [
   { valeur: "admin", libelle: "Administrateur de l’espace" },
-  { valeur: "customer", libelle: "Client" },
+  { valeur: "customer", libelle: "Membre" },
 ] as const;
 
 type Droit = (typeof DROITS)[number]["valeur"];
@@ -48,14 +49,11 @@ type Droit = (typeof DROITS)[number]["valeur"];
  * devient pas « Client » sous peine de retirer a quelqu'un un acces qu'il avait.
  */
 function droitMembre(membre: Membre): string {
-  // Roles reels de mgs-vps (`role_membership`) : proprietaire/admin/membre.
-  // Les anciens codes owner/customer restent lus par compatibilite.
-  if (membre.role === "proprietaire") return "Propriétaire de l’espace";
-  if (membre.role === "owner") return "Propriétaire de l’espace";
-  if (membre.role === "admin") return "Administrateur de l’espace";
-  if (membre.role === "membre") return "Client";
-  if (membre.role === "customer") return "Client";
-  return "Droit non lu";
+  // Une seule map de role (`espaces-libelles`) : `membre` rend « Membre »,
+  // jamais « Client », qui designe la personne. Role inconnu ou absent :
+  // « Droit non lu », jamais un droit devine.
+  const partage = libelleRoleEspace(membre.role);
+  return partage ? `${partage} de l’espace` : "Droit non lu";
 }
 
 export function PanneauAdmins({
@@ -270,7 +268,7 @@ export function PanneauAdmins({
           <>
             Vous ({adminEmail}) restez administrateur de tous les espaces, quoi que vous
             retiriez d’ici. Les personnes nommées ici n’accèdent qu’à l’espace indiqué :
-            « Administrateur » donne accès à son administration, « Client » donne un accès client.
+            « Administrateur » donne accès à son administration, « Membre » donne un accès membre.
           </>
         }
       />

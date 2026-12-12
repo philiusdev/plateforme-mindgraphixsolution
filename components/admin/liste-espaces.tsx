@@ -21,6 +21,7 @@ import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, ty
 import {
   libelleDateCreationEspace,
   libellePrefixeResponsable,
+  libelleRoleEspace,
   libelleStatutSiteLie,
   TITRE_DATE_CREATION_ESPACE,
   TITRE_STATUT_SITE_LIE,
@@ -29,6 +30,7 @@ import {
 import { urlHttpExterne } from "@/lib/http-url";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
+import { nonRenseigneAccorde } from "./console-pro";
 import { compter, displayDate, etatEspaceBadge } from "./affichage";
 import {
   bornerRecherche,
@@ -135,7 +137,7 @@ function securiserLiensPublics(
   onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>,
 ): DemandeConfirmation {
   return {
-    titre: `Vérifier les liens publics de « ${espace.name} » ?`,
+    titre: `Sécuriser les liens publics de « ${espace.name} » ?`,
     description:
       "L’espace restera suspendu. Tous ses sites publics seront protégés par Vercel, en conservant leur politique d’origine pour une future réactivation. L’opération échouera si un site public n’a pas de projet ou d’identifiants Vercel gérables.",
     libelleConfirmer: "Sécuriser les liens publics",
@@ -152,9 +154,10 @@ function securiserLiensPublics(
  * role inconnu se montre tel quel plutot que masque.
  */
 function libelleRoleResponsable(role: string | null | undefined): string {
-  if (role === "proprietaire" || role === "owner") return "Propriétaire";
-  if (role === "admin") return "Administrateur";
-  if (role === "membre" || role === "customer") return "Client";
+  // Une seule map de role (`espaces-libelles`) : `membre` rend « Membre »,
+  // jamais « Client », qui designe la personne responsable elle-meme.
+  const partage = libelleRoleEspace(role);
+  if (partage) return partage;
   const texte = typeof role === "string" ? role.trim() : "";
   return texte || "Non renseigné";
 }
@@ -321,13 +324,13 @@ export function ListeEspaces({
       rendu: (espace) =>
         typeof espace.membres_total === "number" && Number.isFinite(espace.membres_total)
           ? compter(espace.membres_total, "membre", "membres")
-          : "Non renseigné",
+          : nonRenseigneAccorde("Membres"),
     },
     {
       cle: "sites",
       titre: "Sites liés",
       rendu: (espace) => {
-        if (espace.sites === undefined) return "Non renseigné";
+        if (espace.sites === undefined) return nonRenseigneAccorde("Sites");
         if (!espace.sites.length) return "Aucun site";
         return <>{espace.sites.map((site) => ligneSiteLie(site))}</>;
       },

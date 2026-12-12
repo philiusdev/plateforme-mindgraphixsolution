@@ -6,6 +6,17 @@
  * meme mot laissait croire qu'ils mesuraient la meme chose. Ce module donne
  * a chacun son libelle affiche et son titre explicite, sans toucher aux
  * valeurs ni aux gestes qui les portent.
+ *
+ * Charte courte de nommage, valable dans toute la console :
+ * - « Espace client » designe un tenant (le compte qui porte des sites) ;
+ * - « Site » designe un site rattache a cet espace ;
+ * - « Client » designe une personne ou un compte utilisateur, jamais un
+ *   tenant absent ni un role ;
+ * - « Boutique » designe uniquement un site dont le type est « boutique »,
+ *   jamais un espace quelconque.
+ * Un tenant absent se nomme donc « Espace client inconnu », pas « Client ».
+ * Le role se nomme par la map ci-dessous : « Membre » pour `membre`, jamais
+ * « Client », qui reste reserve a la personne.
  */
 
 /** Libelle visible du selecteur de suivi interne dans les listes. */
@@ -25,6 +36,31 @@ export const TITRE_STATUT_SITE_LIE = "Statut du site";
 export const TITRE_DATE_CREATION_ESPACE = "Date de création de l’espace";
 
 /**
+ * Role d'un membre dans un espace, en une seule map.
+ *
+ * Les roles reels de mgs-vps sont `proprietaire` / `admin` / `membre` ; les
+ * anciens codes `owner` / `customer` restent lus par compatibilite. Le role
+ * `membre` se nomme « Membre » partout : « Client » designe la personne, pas
+ * le droit qu'elle tient dans l'espace.
+ */
+export const LIBELLES_ROLE_ESPACE: Record<string, string> = {
+  proprietaire: "Propriétaire",
+  owner: "Propriétaire",
+  admin: "Administrateur",
+  membre: "Membre",
+  customer: "Membre",
+};
+
+/**
+ * Libelle affiche d'un role d'espace, ou `null` si le code est inconnu.
+ * L'appelant garde son repli propre (texte recu, « Droit non lu »…).
+ */
+export function libelleRoleEspace(role: string | null | undefined): string | null {
+  if (typeof role !== "string") return null;
+  return LIBELLES_ROLE_ESPACE[role.trim()] ?? null;
+}
+
+/**
  * Prefixe du responsable selon son role reel.
  *
  * Un simple membre n'est pas un responsable au sens de la fiche : le libelle
@@ -33,7 +69,7 @@ export const TITRE_DATE_CREATION_ESPACE = "Date de création de l’espace";
  * le libelle historique « Responsable » reste en place, sans rien inventer.
  */
 export function libellePrefixeResponsable(role: string | null | undefined): string {
-  if (role === "membre" || role === "customer") return "Premier membre rattaché";
+  if (libelleRoleEspace(role) === "Membre") return "Premier membre rattaché";
   return "Responsable";
 }
 

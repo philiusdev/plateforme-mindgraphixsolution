@@ -140,18 +140,41 @@ export function libelleTypeVariable(value: string | null | undefined): string {
   return LIBELLE_TYPE_VARIABLE[value] ?? value;
 }
 
+/**
+ * Vocabulaire affiche d'un statut de deploiement : un seul traducteur.
+ *
+ * Les valeurs canoniques sont celles de la base (`deployment_status`) :
+ * `queued`, `building`, `ready`, `error`, `canceled`. Les alias de l'API
+ * Vercel (`INITIALIZING`, `DEPLOYING`, `FAILED`…) se replient sur le meme
+ * libelle que leur valeur canonique, jamais sur le code brut recu. Toute
+ * valeur inconnue — y compris une valeur ajoutee demain cote serveur —
+ * rend « État à vérifier » : la console ne montre jamais un code technique
+ * a la place d'un etat.
+ */
+const LIBELLE_STATUT_DEPLOIEMENT: Record<string, string> = {
+  queued: "En file d’attente",
+  building: "En construction",
+  initializing: "Initialisation",
+  deploying: "En construction",
+  ready: "Prêt",
+  error: "Échec du déploiement",
+  failed: "Échec du déploiement",
+  build_error: "Échec du déploiement",
+  deployment_error: "Échec du déploiement",
+  canceled: "Annulé",
+  cancelled: "Annulé",
+  blocked: "Bloqué",
+  deleted: "Supprimé",
+};
+
+export function libelleStatutDeploiement(statut: string | null | undefined): string {
+  const cle = typeof statut === "string" ? statut.trim().toLowerCase() : "";
+  return LIBELLE_STATUT_DEPLOIEMENT[cle] ?? "État à vérifier";
+}
+
+/** Nom historique du meme traducteur, garde pour les appelants existants. */
 export function statutLisible(status: string): string {
-  const statuts: Record<string, string> = {
-    BUILDING: "En cours",
-    QUEUED: "En attente",
-    INITIALIZING: "Initialisation",
-    BLOCKED: "Bloqué",
-    READY: "Prêt",
-    ERROR: "Échec",
-    CANCELED: "Annulé",
-    DELETED: "Supprimé",
-  };
-  return statuts[status.toUpperCase()] ?? status;
+  return libelleStatutDeploiement(status);
 }
 
 export function lirePageDeploiementsVercel(payload: unknown): Integrations["vercel"] {
@@ -181,15 +204,20 @@ export function lirePageDeploiementsVercel(payload: unknown): Integrations["verc
 }
 
 export function tonDeploiement(status: string): Ton {
-  switch (status.toUpperCase()) {
+  switch (status.trim().toUpperCase()) {
     case "READY":
       return "vert";
     case "ERROR":
+    case "FAILED":
+    case "BUILD_ERROR":
+    case "DEPLOYMENT_ERROR":
     case "CANCELED":
+    case "CANCELLED":
       return "rouge";
     case "BUILDING":
     case "QUEUED":
     case "INITIALIZING":
+    case "DEPLOYING":
       return "orange";
     default:
       return "neutre";

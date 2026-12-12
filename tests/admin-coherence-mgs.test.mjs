@@ -43,12 +43,18 @@ test("formules de facturation : le contrat reel mgs (amount_cents/interval) est 
 });
 
 test("roles de membre : les codes mgs proprietaire/membre sont libelles, pas Droit non lu", () => {
+  // Une seule map de role (`espaces-libelles`) : `membre` rend « Membre »
+  // partout — liste espaces, registre et fiche client — jamais « Client »,
+  // qui designe la personne (charte : Espace client / Site / Client / Boutique).
   const registre = lire("../components/admin/registre-admins.tsx");
-  assert.match(registre, /membre\.role === "proprietaire"\) return "Propriétaire de l’espace"/);
-  assert.match(registre, /membre\.role === "membre"\) return "Client"/);
+  assert.match(registre, /libelleRoleEspace\(membre\.role\)/);
+  assert.match(registre, /Droit non lu/);
   const fiche = lire("../components/admin/fiche-client.tsx");
-  assert.match(fiche, /role === "proprietaire" \|\| role === "owner"/);
-  assert.match(fiche, /role === "membre" \|\| role === "customer"/);
+  assert.match(fiche, /libelleRoleEspacePartage\(role\)/);
+  const map = lire("../lib/espaces-libelles.ts");
+  assert.match(map, /membre: "Membre"/);
+  assert.match(map, /customer: "Membre"/);
+  assert.match(map, /proprietaire: "Propriétaire"/);
 });
 
 test("fiche client : le montant en FCFA (XOF/XAF) est affiche tel quel, sans division par 100", () => {

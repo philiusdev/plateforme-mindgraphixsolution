@@ -237,6 +237,38 @@ export function valeurTexte(valeur: string | null | undefined): string {
   return typeof valeur === "string" && valeur.trim() ? valeur : "Non renseigné";
 }
 
+/**
+ * « Non renseigne » accorde sur le nom affiche.
+ *
+ * Le nom porte le genre et le nombre de l'absence : « Organisation : Non
+ * renseignee », « Equipe configuree : Non renseignee », « Echeance du domaine
+ * : Non renseignee », « Fournisseurs : Non renseignes ». Un nom en `s` ou
+ * `x` est pluriel ; les feminins connus de la console sont dans la liste
+ * ci-dessous ; tout le reste garde la forme masculine singuliere, celle du
+ * nom generique. Un seul helper pour tous les ecrans, pour ne pas recopier
+ * l'accord a la main et le laisser diverger.
+ */
+const NOMS_FEMININS_CONNUS = new Set([
+  "organisation",
+  "equipe",
+  "echeance",
+  "adresse",
+  "version",
+  "date",
+]);
+
+export function nonRenseigneAccorde(nomAffiche: string): string {
+  const normalise = nomAffiche
+    .trim()
+    .toLocaleLowerCase("fr-FR")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const tete = normalise.split(/[^a-z]+/).filter(Boolean)[0] ?? "";
+  if (tete.endsWith("s") || tete.endsWith("x")) return "Non renseignés";
+  if (NOMS_FEMININS_CONNUS.has(tete)) return "Non renseignée";
+  return "Non renseigné";
+}
+
 /** Tronque proprement un texte long ; le texte complet reste en `title`. */
 export function tronquerTexte(
   valeur: string | null | undefined,
@@ -369,7 +401,7 @@ export function detailEquipeVercel(
       ? fournisseur.equipe_configuree
       : null,
   );
-  if (!equipe) return "Équipe configurée : Non renseigné";
+  if (!equipe) return `Équipe configurée : ${nonRenseigneAccorde("Équipe configurée")}`;
   const base = `Équipe configurée : ${equipe}`;
   if (fournisseur?.equipe_accessible === true) return `${base} · accessible`;
   if (fournisseur?.equipe_accessible === false) return `${base} · non accessible`;
@@ -389,7 +421,7 @@ export function detailOrganisationGithub(
       ? fournisseur.organisation_configuree
       : null,
   );
-  if (!organisation) return "Organisation : Non renseigné";
+  if (!organisation) return `Organisation : ${nonRenseigneAccorde("Organisation")}`;
   const base = `Organisation : ${organisation}`;
   if (fournisseur?.organisation_coherente === true) return `${base} · cohérente`;
   if (fournisseur?.organisation_coherente === false) {

@@ -190,7 +190,9 @@ test("le flux explique la branche dédiée, la pull request et le statut du dép
   assert.match(editeur, /jamais de commit direct, jamais de fusion automatique/);
   assert.match(editeur, /La fusion reste une décision humaine, sur GitHub/);
   assert.match(editeur, /En attente du déploiement Vercel/);
-  assert.match(editeur, /Compilation Vercel en cours/);
+  // Statut Vercel par le traducteur unique importe, plus de map locale.
+  assert.match(editeur, /import \{ libelleStatutDeploiement \} from "\.\/integrations";/);
+  assert.doesNotMatch(editeur, /Compilation Vercel en cours|Aperçu prêt/);
 });
 
 test("le retour automatique a la ligne se bascule par bouton et avec Alt+Z", () => {

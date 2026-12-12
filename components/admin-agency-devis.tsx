@@ -23,7 +23,7 @@ import {
 } from "@/components/ui";
 import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
-import { montant } from "./admin-billing";
+import { libelleFacturePrestation, montant } from "./admin-billing";
 import { useFileMessages } from "./admin/etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
@@ -588,7 +588,7 @@ function DevisDetail({
         {factureEmise ? (
           <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
             <p>
-              Facture <strong>{factureEmise.number}</strong> — {factureEmise.status === "payee" ? "payée" : "émise, non encaissée"}{" "}
+              Facture de prestation <strong>{factureEmise.number}</strong> — {libelleFacturePrestation(factureEmise.status)}{" "}
               ({montant(factureEmise.total_cents, devis.currency)}).
             </p>
             <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} lectureSeule={!peutGererSuivi} />

@@ -20,6 +20,8 @@ import { formaterDateAdmin, formaterDateSeuleAdmin } from "@/lib/admin-date-form
 import { TITRE_STATUT_COMPTE_ESPACE } from "@/lib/espaces-libelles";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
+import { nonRenseigneAccorde } from "./console-pro";
+
 import type { Membre, Mesures, Site } from "./contrat";
 
 export function displayDate(value: string | null) {
@@ -33,7 +35,7 @@ export function displayDateSeule(value: string | null) {
 
 /** Donne une alerte de renouvellement selon le jour local de l'administrateur. */
 export function badgeExpirationDomaine(value: string | null) {
-  if (!value) return <Badge>Non renseignée</Badge>;
+  if (!value) return <Badge>{nonRenseigneAccorde("Échéance")}</Badge>;
   const [annee, mois, jour] = value.split("-").map(Number);
   const maintenant = new Date();
   const aujourdHui = Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
@@ -133,23 +135,23 @@ export function ratioSitesJoignables(mesures: Mesures) {
 }
 
 /**
- * Etat d'une boutique, en quatre mots et non deux.
+ * Verdict de disponibilite d'un site : un seul fait, celui du dernier test.
  *
- * L'ancien badge disait « hors ligne » pour une boutique qui n'avait pas eu de
- * visite depuis deux heures alors que son site repondait parfaitement. C'est le
- * genre d'etat qui fait perdre confiance dans une console pour rien, et qui
- * finit par ne plus etre lu du tout.
+ *   En service   l'adresse repond au dernier test.
+ *   Ne repond pas l'adresse ne repond plus. La, c'est une panne.
+ *   Adresse inconnue  aucune adresse enregistree : on ne peut pas conclure.
  *
- *   En service   l'adresse repond, la boutique est en service.
- *   Sans visite  repond, mais personne ne s'y connecte depuis un moment.
- *   Ne respond   l'adresse ne repond plus. La, c'est une panne.
- *   Inconnu      aucune adresse enregistree : on ne peut pas conclure.
+ * L'activite (le dernier appel authentifie recu, `last_seen_at`) n'est pas
+ * un verdict : elle se lit dans sa propre colonne, nommee par ce qu'elle
+ * mesure. Un site joignable sans appel recent reste « En service » ici, et
+ * la colonne activite dit « Aucun appel authentifie » ou date le dernier.
+ * L'ancien badge melangeait les deux faits sous un mot que le signal ne
+ * mesure pas.
  *
- * Le filtre d'etat, lui, porte sur la DERNIERE MESURE ENREGISTREE
- * (`sites.reachable`) et sur `last_seen_at`, parce que ce sont les seules
- * colonnes qu'on puisse filtrer en SQL sur toute la table sans la charger.
- * La ligne, elle, vient du test de cet affichage : les deux concordent a une
- * mesure pres, pas exactement.
+ * Le filtre de disponibilite, lui, porte sur la DERNIERE MESURE ENREGISTREE
+ * (`sites.reachable`), parce que c'est la seule colonne qu'on puisse filtrer
+ * en SQL sur toute la table sans la charger. La ligne, elle, vient du test
+ * de cet affichage : les deux concordent a une mesure pres, pas exactement.
  */
 export function etatSiteBadge(site: Site) {
   if (site.archived_at) {
@@ -162,31 +164,23 @@ export function etatSiteBadge(site: Site) {
   }
   if (site.joignable === "injoignable") return <Badge ton="rouge">Ne répond pas</Badge>;
   if (site.joignable === "inconnu") return <Badge>Adresse inconnue</Badge>;
-  // Le site repond, c'est ce qui compte pour un client qui essaie d'y aller.
-  // Le silence de l'API est une information, pas une alerte : on l'affiche dans
-  // la colonne voisine, avec sa date, plutot que dans le verdict. Le libelle
-  // reste court (filtres), mais le survol dit ce que le signal mesure : des
-  // appels authentifies par la cle du site, pas les visites publiques.
-  if (!site.actif) {
-    return (
-      <span title="Le site répond, mais aucun appel avec sa clé de site n’a été reçu récemment ; les visites publiques ne sont pas mesurées par ce signal.">
-        <Badge ton="orange">Sans visite</Badge>
-      </span>
-    );
-  }
   return <Badge ton="vert">En service</Badge>;
 }
 
 /**
- * Etat d'un espace : deux valeurs, parce que la base n'en connait que deux.
+ * Etat d'un espace : le statut du compte espace, rien d'autre.
  *
  * Le titre nomme ce que le badge mesure — le compte espace — pour ne pas le
- * confondre avec le statut d'un site lie affiche dans la meme ligne.
+ * confondre avec le statut d'un site lie affiche dans la meme ligne. Toute
+ * valeur hors `active` / `suspended` — une troisieme valeur venue du serveur
+ * demain — rend « Statut à vérifier » plutot qu'un etat invente.
  */
 export function etatEspaceBadge(statut: string) {
   const badge = statut === "active"
     ? <Badge ton="vert">Actif</Badge>
-    : <Badge ton="orange">Suspendu</Badge>;
+    : statut === "suspended"
+      ? <Badge ton="orange">Suspendu</Badge>
+      : <Badge>Statut à vérifier</Badge>;
   return <span title={TITRE_STATUT_COMPTE_ESPACE}>{badge}</span>;
 }
 

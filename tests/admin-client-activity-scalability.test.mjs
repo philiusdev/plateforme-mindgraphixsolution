@@ -28,8 +28,9 @@ test("les boutiques de l'activité client sont recherchées et paginées côté 
 });
 
 test("l'activité client n'affiche plus un menu déroulant non borné de boutiques", () => {
-  // Lot coherence-parcours (G6) : mgs cherche les boutiques par nom ou slug seulement (`tenants.nom`/`tenants.slug`), jamais par identifiant — le libelle suit les champs reels.
-  assert.match(composant, /Rechercher une boutique par nom ou slug/);
+// Charte espaces + champs reels du backend (nom/slug de tenant) : le libelle
+  // suit les deux lots fusionnes (coherence-parcours + coherence-statuts).
+  assert.match(composant, /Rechercher un espace par nom ou slug/);
   assert.match(composant, /boutiques_q:\s*rechercheBoutique/);
   assert.match(composant, /boutiques_page:\s*String\(pageBoutiques\)/);
   assert.match(composant, /boutiquesPagination\.pages/);

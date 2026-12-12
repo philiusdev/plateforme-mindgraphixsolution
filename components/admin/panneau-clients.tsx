@@ -49,6 +49,7 @@ import {
 } from "@/components/ui";
 
 import { compter, displayDate, Horodatage, LIBELLES_ROLES, nombre } from "./affichage";
+import { libelleRoleEspace } from "@/lib/espaces-libelles";
 import {
   aucunAchatConnu,
   badgesClient,
@@ -165,10 +166,12 @@ function libelleRolePlateforme(role: string | null | undefined): string | null {
  * masque : un nouveau role cote serveur doit rester visible.
  */
 function roleEspace(role: string | null | undefined): { libelle: string; ton: Ton } {
-  if (role === "proprietaire" || role === "owner") return { libelle: "Propriétaire", ton: "vert" };
-  if (role === "admin") return { libelle: "Administrateur", ton: "bleu" };
-  if (role === "membre" || role === "customer") return { libelle: "Membre", ton: "neutre" };
-  return { libelle: texteOuNonRenseigne(role), ton: "neutre" };
+  // Le libelle vient de la seule map de role (`espaces-libelles`) ; la
+  // couleur reste locale a ce badge. Role inconnu : texte recu, comme avant.
+  const partage = libelleRoleEspace(role);
+  if (!partage) return { libelle: texteOuNonRenseigne(role), ton: "neutre" };
+  const ton: Ton = partage === "Propriétaire" ? "vert" : partage === "Administrateur" ? "bleu" : "neutre";
+  return { libelle: partage, ton };
 }
 
 function lignesOuVides<T>(valeur: T[] | null | undefined): T[] {
