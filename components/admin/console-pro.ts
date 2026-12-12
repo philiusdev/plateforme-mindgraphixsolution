@@ -49,6 +49,19 @@ export type ReponseJobs = {
 };
 
 /**
+ * Source du jeton reellement sonde par `/v1/admin/systeme` : jeton
+ * d'environnement du serveur, compte unique designe de la plateforme
+ * (jeton dechiffre en base), compte personnel du site, ou aucune source.
+ * `compte_personnel` est au contrat mais jamais emis par la sonde
+ * systeme actuelle : affichage defensif seulement.
+ */
+export type SourceFournisseurSysteme =
+  | "plateforme"
+  | "compte_unique"
+  | "compte_personnel"
+  | "aucune";
+
+/**
  * Diagnostic d'un fournisseur rendu par `/v1/admin/systeme` : `acces`
  * resume jeton absent ou invalide, equipe inaccessible ou organisation
  * incoherente ; le detail corrigeable vit dans `erreur`, message serveur
@@ -59,6 +72,7 @@ export type FournisseurVercelSysteme = {
   acces?: boolean | null;
   erreur?: string | null;
   compte?: string | null;
+  source?: SourceFournisseurSysteme | null;
   equipe_configuree?: string | null;
   equipe_accessible?: boolean | null;
 };
@@ -67,6 +81,7 @@ export type FournisseurGithubSysteme = {
   acces?: boolean | null;
   erreur?: string | null;
   compte?: string | null;
+  source?: SourceFournisseurSysteme | null;
   organisation_configuree?: string | null;
   organisation_coherente?: boolean | null;
 };
@@ -385,6 +400,30 @@ export function ligneCompteFournisseur(
 ): string | null {
   const valeur = valeurTexteOuNull(compte);
   return valeur ? `Compte : ${valeur}` : null;
+}
+
+/**
+ * Ligne « Source du jeton : ... », seulement quand le backend nomme une
+ * source connue du contrat. Source absente (ancien backend) ou inconnue :
+ * `null`, l'ecran garde son affichage actuel sans inventer de source.
+ * Aucune valeur de jeton ne passe par ce helper.
+ */
+export function ligneSourceFournisseur(
+  fournisseur: { source?: unknown } | null | undefined,
+): string | null {
+  if (!fournisseur || typeof fournisseur !== "object") return null;
+  switch (fournisseur.source) {
+    case "plateforme":
+      return "Source du jeton : Jeton plateforme";
+    case "compte_unique":
+      return "Source du jeton : Compte unique de la plateforme";
+    case "compte_personnel":
+      return "Source du jeton : Compte du site";
+    case "aucune":
+      return "Source du jeton : Aucune source configurée";
+    default:
+      return null;
+  }
 }
 
 /**
