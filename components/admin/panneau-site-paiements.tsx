@@ -32,8 +32,9 @@ const PROVIDER_LABELS: Record<string, string> = {
 
 /**
  * Permet aux operateurs MGS de configurer les moyens de paiement manuels
- * d'une boutique cliente depuis le centre de controle — le tenant possede
- * ses propres moyens (schema magasin), la console en ouvre l'edition.
+ * d'un site depuis le centre de controle. La configuration est enregistree
+ * par la plateforme, dans sa configuration centrale par site — pas dans le
+ * schema d'un tenant ; aucun effet sur un checkout n'est promis ici.
  */
 export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: string; peutGerer?: boolean }) {
   const { toast } = useToast();
@@ -44,6 +45,8 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
   const [methodesJsonb, setMethodesJsonb] = useState<Record<string, boolean>>({ ORANGE_MONEY: true, MOOV: true, WAVE: true });
   const [portefeuilles, setPortefeuilles] = useState({ MOOV: "", ORANGE_MONEY: "", WAVE: "" });
   const [messageErreur, setMessageErreur] = useState<string | null>(null);
+  /** Format choisi pour creer la configuration quand aucune n'existe encore (`editeur === null`). */
+  const [editeurCreation, setEditeurCreation] = useState<"table" | "jsonb_settings">("table");
 
   const lecture = useCallback(async () => {
     // Itération : on ne démarre que si le composant a besoin de charger.
@@ -63,6 +66,9 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
 
       if (c.config.editeur === "table") {
         setMethodes(c.config.methodes.map((m, i) => ({ ...m, ordre: m.ordre ?? i })));
+      } else if (c.config.editeur === null) {
+        // Aucune configuration : le formulaire de creation part d'une ligne vide.
+        setMethodes([{ id: null, nom: "", numero: "", instructions: "", active: true, ordre: 0 }]);
       } else if (c.config.editeur === "jsonb_settings") {
         const actifs: Record<string, boolean> = { ORANGE_MONEY: false, MOOV: false, WAVE: false };
         for (const m of c.config.methodes) {
@@ -89,6 +95,7 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
 
   async function sauvegarderTable() {
     if (!config?.config) return;
+    const enCreation = config.config.editeur === null;
     setEnregistrement(true);
     setMessageErreur(null);
     try {
@@ -110,6 +117,8 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
       if (corps?.config?.methodes) {
         setMethodes(corps.config.methodes.map((m, i) => ({ ...m, ordre: m.ordre ?? i })));
       }
+      // Creation : relire pour basculer du formulaire de creation vers l'editeur reellement enregistre.
+      if (enCreation) void lecture();
     } catch (cause) {
       setMessageErreur(cause instanceof Error ? cause.message : "Les moyens de paiement n’ont pas pu être enregistrés.");
       toast("Enregistrement refusé. Vérifiez les champs requis.", "orange");
@@ -120,6 +129,7 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
 
   async function sauvegarderJsonb() {
     if (!config?.config) return;
+    const enCreation = config.config.editeur === null;
     setEnregistrement(true);
     setMessageErreur(null);
     try {
@@ -146,6 +156,8 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
           WAVE: corps.config.secrets.wave ?? "",
         });
       }
+      // Creation : relire pour basculer du formulaire de creation vers l'editeur reellement enregistre.
+      if (enCreation) void lecture();
     } catch (cause) {
       setMessageErreur(cause instanceof Error ? cause.message : "Les moyens de paiement n’ont pas pu être enregistrés.");
       toast("Enregistrement refusé. Vérifiez les champs requis.", "orange");
@@ -178,22 +190,54 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
     );
   }
 
-  if (!config.config || config.config.editeur === null) {
+  const enCreation = config.config.editeur === null;
+  if (enCreation && !peutGerer) {
     return (
-      <EtatVide titre="Cette boutique n’a pas encore de configuration de paiement dans le centre de contrôle.">
-        <p>Contacter l’administrateur MGS pour rattacher un descripteur à ce tenant (table `site_paiements_config`).</p>
+      <EtatVide titre="Aucune configuration de paiement n’existe encore pour ce site.">
+        <p>Lecture seule : la création d’une configuration de paiement est réservée aux rôles autorisés sur les sites.</p>
       </EtatVide>
     );
   }
 
-  if (config.config.editeur === "table") {
+  // Sans configuration existante, le formulaire de creation est atteignable :
+  // l'ecriture de la plateforme cree la configuration centrale du site.
+  const editeurAffiche = config.config.editeur ?? editeurCreation;
+  const selecteurCreation = enCreation ? (
+    <div role="group" aria-label="Format de la configuration à créer" className={styles.entete}>
+      <label className={styles.bascule}>
+        <input
+          type="radio"
+          name="editeur-creation"
+          checked={editeurCreation === "table"}
+          disabled={!peutGerer}
+          onChange={() => setEditeurCreation("table")}
+        />
+        <span>Moyens personnalisés (lignes)</span>
+      </label>
+      <label className={styles.bascule}>
+        <input
+          type="radio"
+          name="editeur-creation"
+          checked={editeurCreation === "jsonb_settings"}
+          disabled={!peutGerer}
+          onChange={() => setEditeurCreation("jsonb_settings")}
+        />
+        <span>Moyens prédéfinis (Orange Money, Moov, Wave)</span>
+      </label>
+    </div>
+  ) : null;
+
+  if (editeurAffiche === "table") {
     return (
       <section className={styles.panneau} aria-labelledby="site-paiements-titre">
         <header className={styles.entete}>
-          <h3 id="site-paiements-titre">Moyens de paiement du magasin</h3>
+          <h3 id="site-paiements-titre">{enCreation ? "Créer les moyens de paiement du site" : "Moyens de paiement du site"}</h3>
           <p className="muted">
-            Édition des lignes enregistrées dans <code>{config.config.schema}.{"payment_methods"}</code> pour ce tenant.
+            {enCreation
+              ? "Aucune configuration n’existe encore pour ce site. Configuration de paiement enregistrée par la plateforme pour ce site, à l’enregistrement ci-dessous."
+              : "Configuration de paiement enregistrée par la plateforme pour ce site."}
           </p>
+          {selecteurCreation}
         </header>
 
         {messageErreur ? <p className="notice warning" role="alert">{messageErreur}</p> : null}
@@ -256,7 +300,7 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
               + Ajouter un moyen
             </button>
             <Bouton variante="primary" disabled={!methodesValides} chargement={enregistrement} onClick={() => void sauvegarderTable()}>
-              Enregistrer
+              {enCreation ? "Créer la configuration" : "Enregistrer"}
             </Bouton>
           </div>
         ) : (
@@ -270,8 +314,14 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
   return (
     <section className={styles.panneau} aria-labelledby="site-paiements-titre-jsonb">
       <header className={styles.entete}>
-        <h3 id="site-paiements-titre-jsonb">Moyens de paiement activés</h3>
-        <p className="muted">Basculez les moyens acceptés par le magasin (faso_mode.site_settings) et renseignez le numéro marchand associé à chacun.</p>
+        <h3 id="site-paiements-titre-jsonb">{enCreation ? "Créer les moyens de paiement du site" : "Moyens de paiement activés"}</h3>
+        <p className="muted">
+          {enCreation
+            ? "Aucune configuration n’existe encore pour ce site. Configuration de paiement enregistrée par la plateforme pour ce site, à l’enregistrement ci-dessous. "
+            : "Configuration de paiement enregistrée par la plateforme pour ce site. "}
+          Basculez les moyens enregistrés et renseignez le numéro marchand associé à chacun.
+        </p>
+        {selecteurCreation}
       </header>
 
       {messageErreur ? <p className="notice warning" role="alert">{messageErreur}</p> : null}
@@ -309,7 +359,7 @@ export function PanneauSitePaiements({ siteId, peutGerer = false }: { siteId: st
       {peutGerer ? (
         <div className={styles.pied}>
           <Bouton variante="primary" chargement={enregistrement} onClick={() => void sauvegarderJsonb()}>
-            Enregistrer
+            {enCreation ? "Créer la configuration" : "Enregistrer"}
           </Bouton>
         </div>
       ) : (

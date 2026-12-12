@@ -1268,7 +1268,7 @@ export function AdminBillingPanel({
 
       <PanneauConsole
         titre="Factures impayées"
-        description="Registre des dettes, trié par ancienneté d’échéance : c’est la plus ancienne qu’on relance. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
+        description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
           <Bouton
             className="ui-bouton-fantome"

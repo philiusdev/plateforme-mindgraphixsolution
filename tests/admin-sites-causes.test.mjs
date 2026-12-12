@@ -192,7 +192,7 @@ test("« Resynchroniser » : sur la ligne projet lie sans statut, meme appel sta
 });
 
 /* ------------------------------------------------------------------ *
- * Retester : injoignable ou inconnu seulement, mecanisme existant.   *
+ * Retester : injoignable ou inconnu seulement, sonde dediee reelle.  *
  * ------------------------------------------------------------------ */
 
 test("« Retester » : boutons seulement injoignable/inconnu, jamais pour « Sans visite » joignable", () => {
@@ -204,13 +204,19 @@ test("« Retester » : boutons seulement injoignable/inconnu, jamais pour « San
   const fin = tableau.indexOf("function ouvrirEditionExpiration", debut);
   const handler = tableau.slice(debut, fin);
   assert.ok(debut > 0 && fin > debut, "handler Retester introuvable");
-  assert.match(handler, /peutModifierSites && site\.url/);
-  assert.match(handler, /await onAdresse\(site, site\.url\)/);
-  assert.match(handler, /onReessayerSites\(\)/);
+  // Sonde dediee appellee au clic, busy par ligne, resultat reel affiche.
+  assert.match(handler, /fetch\(`\/api\/admin\/sites\/\$\{encodeURIComponent\(site\.id\)\}\/sonde`, \{[\s\S]{0,120}method: "POST"/);
   assert.match(handler, /setActionEnCours\(site\.id\)/);
-  // Le commentaire du handler nomme le cache mgs et le repli : rien n'est simule.
-  assert.match(tableau, /cache de validite de cinq minutes/);
-  assert.match(tableau, /probedAt: null, reachable: null/);
+  assert.match(handler, /joignable — vérifié à l’instant/);
+  assert.match(handler, /toujours injoignable — vérifié à l’instant/);
+  assert.match(handler, /onSynchronisqueSites/);
+  assert.match(handler, /onReessayerSites\(\)/);
+  // Plus aucun reenregistrement d'adresse detourne pour un retest.
+  assert.doesNotMatch(handler, /onAdresse\(site, site\.url\)/);
+  assert.doesNotMatch(tableau, /cache de validite de cinq minutes/);
+  const routeSonde = lire("../app/api/admin/sites/[siteId]/sonde/route.ts");
+  assert.match(routeSonde, /requirePlatformPermission\(request, "sites\.view"\)/);
+  assert.match(routeSonde, /\/v1\/admin\/sites\/\$\{encodeURIComponent\(siteId\)\}\/sonde/);
 });
 
 /* ------------------------------------------------------------------ *

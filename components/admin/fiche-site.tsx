@@ -8,7 +8,7 @@ import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { compter, displayDate, nombre } from "./affichage";
+import { compter, displayDate, displayDateSeule, nombre } from "./affichage";
 import {
   inventaireSuspension,
   LIBELLE_APERCU_SUSPENSION,
@@ -38,7 +38,7 @@ import {
   patchLiaisonSite,
   type SuggestionsSite,
 } from "./liaison-site";
-import type { Site, Tab } from "./contrat";
+import { libelleCompteurOnglet, type CompteursFicheSite, type Site, type Tab } from "./contrat";
 import {
   lireOptionsSuppressionSite,
   optionsConfirmationSuppressionSite,
@@ -77,6 +77,8 @@ type DonneesFiche = {
     tenant: { name: string; slug: string; status: string } | null;
     url: string | null;
     domain: string | null;
+    /** Echeance du domaine quand l'overview la renvoie (present = suivi reel). */
+    domain_expires_at?: string | null;
     expiration_tracked: boolean;
     site_type: string;
     template_version: string;
@@ -108,6 +110,8 @@ type DonneesFiche = {
     due_at: string | null; paid_at: string | null;
   }[] | null;
   credentials: { created_at: string; rotated_at: string | null; revoked_at: string | null }[] | null;
+  /** Totaux reels de l'overview (ajout additif backend) : absents = repli honnete sur la liste tronquee. */
+  compteurs?: CompteursFicheSite | null;
 };
 
 const SECTIONS: { id: Section; label: string }[] = [
@@ -156,6 +160,7 @@ export function FicheSite({
   role,
   confirmer,
   onRenouvelerCles,
+  onEditerExpirationDomaine,
   onChangerArchive,
   onSupprimerSite,
   onSupprimerEspace,
@@ -168,6 +173,8 @@ export function FicheSite({
   role: NiveauAdministration;
   confirmer: (demande: DemandeConfirmation) => void;
   onRenouvelerCles: (site: Site) => Promise<boolean>;
+  /** Renvoi a la ligne de la liste : ferme la fiche et ouvre le dialogue d'echeance existant du panneau. */
+  onEditerExpirationDomaine?: (site: Site) => void;
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
@@ -583,10 +590,22 @@ export function FicheSite({
     });
   };
   const permissions = donnees?.permissions;
-  /* Compteurs discrets des onglets Facturation et Tickets : visibles seulement
-     quand la lecture de la fiche connait le nombre de lignes. */
-  const compteurFactures = donnees?.invoices?.length ?? 0;
-  const compteurTickets = donnees?.tickets?.length ?? 0;
+  /* Compteurs discrets des onglets Facturation et Tickets : `compteurs` de
+     l'overview quand il est present, sinon la longueur de la liste tronquee
+     lue « 20+ » a la limite serveur (voir `libelleCompteurOnglet`). */
+  const libelleCompteurFactures = libelleCompteurOnglet(
+    donnees?.compteurs,
+    "factures",
+    donnees?.invoices?.length ?? 0,
+  );
+  const libelleCompteurTickets = libelleCompteurOnglet(
+    donnees?.compteurs,
+    "tickets",
+    donnees?.tickets?.length ?? 0,
+  );
+  /* Garde d'archivage : l'overview renvoie `permissions.sites_manage`, le meme
+     droit que la route d'archive exige (plus le code personnel cote console). */
+  const peutArchiverSite = permissions?.sites_manage === true;
   const integrationsDuSite =
     donneesIntegrations && donneesIntegrations.siteId === site?.id ? donneesIntegrations.valeur : null;
   // Une adresse fictive (.invalid, illisible) reste affichee telle quelle,
@@ -648,11 +667,11 @@ export function FicheSite({
               aria-current={section === item.id ? "page" : undefined}
               onClick={() => setSection(item.id)}>
               {item.label}
-              {item.id === "billing" && compteurFactures > 0 ? (
-                <span className={styles.compteurOnglet}>{compteurFactures}</span>
+              {item.id === "billing" && libelleCompteurFactures ? (
+                <span className={styles.compteurOnglet}>{libelleCompteurFactures}</span>
               ) : null}
-              {item.id === "tickets" && compteurTickets > 0 ? (
-                <span className={styles.compteurOnglet}>{compteurTickets}</span>
+              {item.id === "tickets" && libelleCompteurTickets ? (
+                <span className={styles.compteurOnglet}>{libelleCompteurTickets}</span>
               ) : null}
             </button>
           ))}
@@ -739,6 +758,12 @@ export function FicheSite({
                 <button
                   className={styles.action}
                   type="button"
+                  disabled={!peutArchiverSite}
+                  title={
+                    peutArchiverSite
+                      ? undefined
+                      : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
+                  }
                   onClick={() => {
                     if (!site) return;
                     const action = detail.archived_at ? "restaurer" : "archiver";
@@ -784,6 +809,12 @@ export function FicheSite({
                   <button
                     className={styles.action}
                     type="button"
+                    disabled={!peutArchiverSite}
+                    title={
+                      peutArchiverSite
+                        ? undefined
+                        : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
+                    }
                     onClick={() => {
                       if (!site) return;
                       confirmer({
@@ -875,6 +906,9 @@ export function FicheSite({
                   </button>
                 )}
               </div>
+              {!peutArchiverSite ? (
+                <p className="muted">Lecture seule : l’archivage, la restauration et la reprise de suspension exigent le droit de gestion des sites (sites.manage), avec confirmation par code personnel.</p>
+              ) : null}
               {!detail.archived_at && role === "owner" && (
                 <small className="muted">Archivez ce site avant sa suppression définitive. Les autres projets du client ne seront pas supprimés.</small>
               )}
@@ -901,17 +935,74 @@ export function FicheSite({
         {!chargement && !erreur && detail && section === "domain" && (
           <section className={styles.panneau} aria-labelledby="fiche-domaine">
             <h3 id="fiche-domaine">Domaine</h3>
-            <p>
-              {detail.domain ??
-                (detail.url
-                  ? "L’adresse publique ne permet pas d’identifier un domaine."
-                  : "Aucun domaine configuré")}
-            </p>
-            <p className="muted">
-              {detail.expiration_tracked
-                ? "Une date d’expiration de domaine est suivie."
-                : "La date d’expiration du domaine n’est pas suivie par la plateforme."}
-            </p>
+            {(() => {
+              const echeanceDomaine = detail.domain_expires_at ?? null;
+              const suiviReel = Boolean(echeanceDomaine || detail.expiration_tracked);
+              return (
+                <>
+                  <dl>
+                    <div>
+                      <dt>Adresse publique</dt>
+                      <dd>
+                        {detail.url
+                          ? urlSite
+                            ? <a href={urlSite} target="_blank" rel="noreferrer noopener">{detail.url}</a>
+                            : detail.url
+                          : "Non renseignée"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Domaine</dt>
+                      <dd>
+                        {detail.domain ??
+                          (detail.url
+                            ? "L’adresse publique ne permet pas d’identifier un domaine."
+                            : "Aucun domaine configuré")}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Échéance du domaine</dt>
+                      <dd>{echeanceDomaine ? displayDateSeule(echeanceDomaine) : "Non renseignée"}</dd>
+                    </div>
+                    <div>
+                      <dt>Suivi de l’échéance</dt>
+                      <dd>
+                        {suiviReel
+                          ? echeanceDomaine
+                            ? "Suivie par la plateforme"
+                            : "Suivie par la plateforme — date non renvoyée par la fiche"
+                          : "Non suivie par la plateforme"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {permissions?.sites_manage === true && onEditerExpirationDomaine && site ? (
+                    <div className={styles.actionsSite}>
+                      <button
+                        className={styles.action}
+                        type="button"
+                        onClick={() => onEditerExpirationDomaine(site)}>
+                        Modifier l’échéance depuis la liste
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="muted">
+                      L’échéance se modifie depuis la ligne du site dans la liste (menu Options → Échéance du domaine), avec le droit de gestion des sites.
+                    </p>
+                  )}
+                  <div className={styles.actionsSite}>
+                    <button
+                      className={styles.action}
+                      type="button"
+                      onClick={() => setSection("development")}>
+                      Ouvrir Développement — domaines Vercel réels
+                    </button>
+                  </div>
+                  <p className="muted">
+                    Les domaines rattachés au projet Vercel sont lus dans la section Développement de cette fiche, à la demande.
+                  </p>
+                </>
+              );
+            })()}
           </section>
         )}
 
@@ -957,7 +1048,7 @@ export function FicheSite({
         {!chargement && !erreur && detail && site && section === "paiements" && (
           <section className={styles.panneau} aria-labelledby="fiche-paiements">
             <h3 id="fiche-paiements">Moyens de paiement du magasin</h3>
-            <PanneauSitePaiements siteId={detail.tenant?.slug ?? site.id} peutGerer={permissions?.sites_manage === true} />
+            <PanneauSitePaiements siteId={site.id} peutGerer={permissions?.sites_manage === true} />
           </section>
         )}
 

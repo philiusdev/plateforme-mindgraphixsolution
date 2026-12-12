@@ -81,6 +81,22 @@ const ETATS_SITE_ACTIVITE = [
   { valeur: "sans-visite", libelle: "Sans activité" },
 ] as const;
 
+/** Filtre Type (`site_type` cote serveur) : la valeur vide ne part pas dans l'URL. */
+const TYPES_SITE_FILTRE = [
+  { valeur: "", libelle: "Tous" },
+  { valeur: "boutique", libelle: "Boutique" },
+  { valeur: "vitrine", libelle: "Vitrine" },
+  { valeur: "application", libelle: "Application" },
+  { valeur: "custom", libelle: "Sur mesure" },
+] as const;
+
+/** Filtre Liaison : `lie` = depot GitHub ET projet Vercel presents, `non-lie` = au moins l'un absent. */
+const LIAISONS_SITE_FILTRE = [
+  { valeur: "", libelle: "Toutes" },
+  { valeur: "lie", libelle: "Lié" },
+  { valeur: "non-lie", libelle: "Non lié" },
+] as const;
+
 /** Selecteur des elements focalisables, aligne sur le dialogue de code personnel. */
 const SELECTEUR_FOCUS_EDITION = [
   "a[href]",
@@ -923,26 +939,68 @@ export function PanneauSites({
   }
 
   /**
-   * Reteste la joignabilite d'une ligne injoignable ou inconnue, sans nouvel
-   * endpoint. La relecture liste (`onReessayerSites`) passe par `sonderSites`
-   * cote mgs, qui honore un cache de validite de cinq minutes
-   * (`probed_at`/`reachable`) : pour forcer un retest immediat, le seul
-   * mecanisme existant est le reenregistrement de la meme adresse via
-   * `onAdresse` — le PATCH site de mgs y invalide la sonde
-   * (`probedAt: null, reachable: null`, meme domaine conserve donc aucune
-   * echeance perdue) et la relecture qui suit re-sonde le site. Sans le
-   * droit de modifier ou sans adresse, repli sur la simple relecture liste,
-   * documente : le cache de cinq minutes peut alors differer le retest.
+   * Reteste la joignabilite d'une ligne injoignable ou inconnue : un appel
+   * direct a la route sonde dediee (`POST /v1/admin/sites/:siteId/sonde`,
+   * garde `sites.view` cote mgs), qui sonde immediatement, persiste
+   * `reachable`/`probed_at` et rend le resultat reel. Aucun reenregistrement
+   * d'adresse : plus aucun PATCH adresse detourne pour un retest, plus
+   * d'entree d'audit parasite ni de toast « Adresse modifiee » menteur.
+   * La garde du bouton suit le patron le plus proche du panneau, celui de
+   * « Resynchroniser » (lecture active de l'etat, meme famille `sites.view`) :
+   * la sonde est une lecture active, pas une modification — aucun droit de
+   * modification n'est requis, et l'onglet Sites est deja garde par
+   * `sites.view`. Le refus serveur (400 sans adresse, 409 site archive)
+   * s'affiche tel quel ; le succes relit la liste par le callback parent.
    */
   async function retesterSite(site: Site) {
     if (actionEnCours) return;
     setActionEnCours(site.id);
+    setCorrectionErreur(null);
+    setCorrectionResultat(null);
     try {
-      if (peutModifierSites && site.url) {
-        const reenregistre = await onAdresse(site, site.url);
-        if (reenregistre) return; // La reecriture a deja relu les sites, sonde rejouee.
+      const response = await fetch(`/api/admin/sites/${encodeURIComponent(site.id)}/sonde`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+        cache: "no-store",
+      });
+      const corps = (await response.json().catch(() => null)) as {
+        joignable?: unknown;
+        reachable?: unknown;
+        error?: unknown;
+      } | null;
+      if (!response.ok) {
+        throw new Error(
+          typeof corps?.error === "string" && corps.error.trim()
+            ? corps.error
+            : "La sonde de joignabilité a échoué.",
+        );
       }
-      onReessayerSites();
+      const joignable =
+        corps?.joignable === "joignable" || corps?.joignable === "injoignable" || corps?.joignable === "inconnu"
+          ? corps.joignable
+          : corps?.reachable === true
+            ? "joignable"
+            : corps?.reachable === false
+              ? "injoignable"
+              : "inconnu";
+      setCorrectionResultat({
+        site,
+        message:
+          joignable === "joignable"
+            ? `« ${site.name} » joignable — vérifié à l’instant.`
+            : joignable === "injoignable"
+              ? `« ${site.name} » toujours injoignable — vérifié à l’instant.`
+              : `État de « ${site.name} » inconnu après la sonde — vérifié à l’instant.`,
+        lien: null,
+        detail: null,
+      });
+      if (onSynchronisqueSites) onSynchronisqueSites();
+      else onReessayerSites();
+    } catch (cause) {
+      setCorrectionErreur(
+        cause instanceof Error ? cause.message : "La sonde de joignabilité a échoué.",
+      );
     } finally {
       setActionEnCours(null);
     }
@@ -951,6 +1009,16 @@ export function PanneauSites({
   /** Ouvre le dialogue d'edition d'echeance existant, prepositionne sur ce site. */
   function ouvrirEditionExpiration(site: Site) {
     setEdition({ site, champ: "expiration", valeur: site.domain_expires_at ?? "" });
+  }
+
+  /**
+   * Renvoi de la fiche vers la ligne de la liste : la fiche se ferme, puis le
+   * dialogue d'edition d'echeance existant s'ouvre sur ce site. Aucun second
+   * dialogue n'est cree dans la fiche.
+   */
+  function ouvrirEditionExpirationDepuisFiche(site: Site) {
+    fermerFiche();
+    ouvrirEditionExpiration(site);
   }
 
   /** La ligne relue apres une liaison reussie : le mecanisme de rechargement deja en place. */
@@ -1212,7 +1280,11 @@ export function PanneauSites({
   const totalEspaces = paginationEspaces.total || espaces.length;
   const tauxEnService = sitesActifs > 0 ? Math.round((sitesSains / sitesActifs) * 100) : 0;
   const filtresActifs =
-    (filtres.saisie ? 1 : 0) + (filtres.etat ? 1 : 0) + (filtres.archive !== "actifs" ? 1 : 0);
+    (filtres.saisie ? 1 : 0) +
+    (filtres.etat ? 1 : 0) +
+    (filtres.archive !== "actifs" ? 1 : 0) +
+    (filtres.type ? 1 : 0) +
+    (filtres.liaison ? 1 : 0);
 
   function exporterCsv() {
     if (!sites.length) return;
@@ -1254,7 +1326,7 @@ export function PanneauSites({
                 disabled={!sites.length || chargement}
                 onClick={exporterCsv}>
                 <Icone nom="telecharger" taille={15} />
-                Exporter CSV
+                Exporter cette page en CSV ({sites.length})
               </button>
               {peutProvisionnerSites && (
                 <button className={styles.boutonPrimaire} type="button" onClick={() => setProvisionnerOuvert(true)}>
@@ -1283,7 +1355,7 @@ export function PanneauSites({
               </div>
               <div className={styles.kpiContenu}>
                 <span className={styles.kpiEntete}>
-                  {filtres.archive === "archives" ? "Sites archivés" : "En service"}
+                  {filtres.archive === "archives" ? "Sites archivés · sur cette page" : "En service · sur cette page"}
                 </span>
                 <strong className={styles.kpiValeur}>
                   {filtres.archive === "archives" ? sitesDesactives : sitesSains}
@@ -1301,9 +1373,9 @@ export function PanneauSites({
                 <Icone nom="eclair" taille={17} />
               </div>
               <div className={styles.kpiContenu}>
-                <span className={styles.kpiEntete}>Automatisés</span>
+                <span className={styles.kpiEntete}>Automatisés · sur cette page</span>
                 <strong className={styles.kpiValeur}>{sitesAutomatises}</strong>
-                <span className={styles.kpiNote}>GitHub et Vercel · page actuelle</span>
+                <span className={styles.kpiNote}>Dépôt GitHub et projet Vercel présents</span>
               </div>
             </div>
 
@@ -1352,7 +1424,7 @@ export function PanneauSites({
                   <button
                     className={styles.boutonEffacerFiltres}
                     type="button"
-                    onClick={() => onFiltres({ saisie: "", etat: "", archive: "actifs", page: 1 })}>
+                    onClick={() => onFiltres({ saisie: "", etat: "", archive: "actifs", type: "", liaison: "", page: 1 })}>
                     Effacer les filtres
                     <span className={styles.compteurFiltres}>{filtresActifs}</span>
                   </button>
@@ -1368,7 +1440,7 @@ export function PanneauSites({
                   valeur={filtres.saisie}
                   onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}
                   libelle="Rechercher un site"
-                  placeholder="Rechercher par nom, URL ou client…"
+                  placeholder="Nom, URL ou espace…"
                   onClear={() => onFiltres({ saisie: "" })}
                 />
               </div>
@@ -1429,6 +1501,42 @@ export function PanneauSites({
                   </div>
                 </>
               )}
+
+              <div className={styles.groupeFiltre}>
+                <span className={styles.groupeLabel}>Type</span>
+                <div className={styles.pillsEtats} role="group" aria-label="Type des sites">
+                  {TYPES_SITE_FILTRE.map((option) => (
+                    <button
+                      key={option.valeur || "tous"}
+                      type="button"
+                      className={`${styles.pillEtat} ${filtres.type === option.valeur ? styles.pillEtatActif : ""}`}
+                      aria-pressed={filtres.type === option.valeur}
+                      onClick={() => onFiltres({ type: option.valeur, page: 1 })}>
+                      {option.libelle}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className={styles.groupeFiltre}>
+                <span className={styles.groupeLabel}>Liaison</span>
+                <div
+                  className={styles.pillsEtats}
+                  role="group"
+                  aria-label="Liaison des sites : dépôt GitHub et projet Vercel présents ou non"
+                  title="Lié : dépôt GitHub et projet Vercel présents. Non lié : au moins l’un des deux absent.">
+                  {LIAISONS_SITE_FILTRE.map((option) => (
+                    <button
+                      key={option.valeur || "toutes"}
+                      type="button"
+                      className={`${styles.pillEtat} ${filtres.liaison === option.valeur ? styles.pillEtatActif : ""}`}
+                      aria-pressed={filtres.liaison === option.valeur}
+                      onClick={() => onFiltres({ liaison: option.valeur, page: 1 })}>
+                      {option.libelle}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </section>
@@ -1448,20 +1556,20 @@ export function PanneauSites({
           ) : sites.length === 0 && erreurSites ? null : sites.length === 0 ? (
             <EtatVide
               titre={
-                filtres.saisie || filtres.etat || filtres.archive === "archives"
+                filtres.saisie || filtres.etat || filtres.type || filtres.liaison || filtres.archive === "archives"
                   ? "Aucun site ne correspond à ces critères."
                   : "Aucun site client enregistré."
               }
               description={
-                filtres.saisie || filtres.etat || filtres.archive === "archives"
+                filtres.saisie || filtres.etat || filtres.type || filtres.liaison || filtres.archive === "archives"
                   ? "Essayez d’effacer vos filtres ou de consulter une autre vue."
                   : "Créez votre premier projet client pour générer le dépôt GitHub et le déploiement Vercel."
               }>
-              {filtres.saisie || filtres.etat || filtres.archive === "archives" ? (
+              {filtres.saisie || filtres.etat || filtres.type || filtres.liaison || filtres.archive === "archives" ? (
                 <button
                   className="text-button"
                   type="button"
-                  onClick={() => onFiltres({ saisie: "", etat: "", archive: "actifs", page: 1 })}>
+                  onClick={() => onFiltres({ saisie: "", etat: "", archive: "actifs", type: "", liaison: "", page: 1 })}>
                   Effacer les filtres
                 </button>
               ) : peutProvisionnerSites ? (
@@ -1733,15 +1841,16 @@ export function PanneauSites({
                                   Resynchroniser
                                 </button>
                               )}
-                              {(site.joignable === "injoignable" || site.joignable === "inconnu") && (
+                              {roleAutorisePermission(role, "sites.view") &&
+                                (site.joignable === "injoignable" || site.joignable === "inconnu") && (
                                 <button
                                   className={styles.boutonFiche}
                                   type="button"
                                   disabled={actionEnCours === site.id}
-                                  title={`Retester la disponibilité de ${site.name}`}
+                                  title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`}
                                   onClick={() => void retesterSite(site)}>
                                   <Icone nom="activite" taille={14} />
-                                  Retester
+                                  {actionEnCours === site.id ? "Sondage…" : "Retester"}
                                 </button>
                               )}
                               {urlSite && urlReelle && !site.archived_at && (
@@ -1929,16 +2038,12 @@ export function PanneauSites({
                                         Créer le projet
                                       </button>
                                     )}
+                                    {/* Note texte non interactive : elle explique pourquoi « Creer le projet »
+                                        est desactive au-dessus, sans se presenter comme une action du menu. */}
                                     {creationPossible && !adresseCompatibleAvecProjet(site.url, site.name) && (
-                                      <button
-                                        className={styles.menuItem}
-                                        type="button"
-                                        role="menuitem"
-                                        disabled
-                                        title="L’URL existante ne sera jamais remplacée automatiquement.">
-                                        <Icone nom="alerte" taille={14} />
-                                        Adresse existante à conserver
-                                      </button>
+                                      <p className={styles.menuSuggestionNote}>
+                                        <Icone nom="alerte" taille={14} /> Adresse existante à conserver — elle ne sera jamais remplacée automatiquement.
+                                      </p>
                                     )}
                                   </>
                                 )}
@@ -2198,6 +2303,7 @@ export function PanneauSites({
           role={role}
           confirmer={confirmer}
           onRenouvelerCles={renouvelerDepuisFiche}
+          onEditerExpirationDomaine={ouvrirEditionExpirationDepuisFiche}
           onChangerArchive={onChangerArchive}
           onSupprimerSite={onSupprimerSite}
           onSupprimerEspace={onSupprimerEspace}

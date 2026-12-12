@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { verifierOrigineMutation } from "@/lib/admin-origines";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
@@ -15,6 +16,11 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  * La console garde l'ordre historique des refus : en `PATCH`, l'origine est
  * verifiee avant la permission (`sites.manage`) ; en `GET`, `sites.view`
  * suffit. Les 400 de corps et de doublon viennent de l'API.
+ *
+ * Ecriture : le handler mgs lu en lecture seule ne valide que la session et
+ * `sites.manage` — aucun code personnel en session fraiche. La console ajoute
+ * donc `exigerReauthentification` apres la permission, comme les routes code
+ * et env voisines : meme patron, jamais affaibli.
  */
 export const maxDuration = 30;
 
@@ -50,6 +56,9 @@ export async function PATCH(
     authorization.response.headers.set("cache-control", "no-store, private");
     return authorization.response;
   }
+
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const { siteId } = await params;
   return proxyAdmin(request, {

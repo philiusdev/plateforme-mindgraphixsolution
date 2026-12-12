@@ -530,7 +530,7 @@ export type FiltresListe<Tri extends string> = {
 };
 
 export const FILTRES_SITES_DEFAUT: FiltresSites = {
-  saisie: "", etat: "", archive: "actifs", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_SITES, sens: "asc",
+  saisie: "", etat: "", archive: "actifs", type: "", liaison: "", page: 1, taille: TAILLE_PAGE_DEFAUT, tri: TRI_DEFAUT_SITES, sens: "asc",
 };
 
 export const FILTRES_ESPACES_DEFAUT: FiltresEspaces = {
@@ -574,8 +574,43 @@ export const FILTRES_DEMANDES_DEFAUT: { leads: FiltresDevis; tickets: FiltresTic
   tickets: { page: 1, taille: TAILLE_PAGE_DEFAUT, archive: "actifs", q: "", statut: "", priorite: "", attribution: "" },
 };
 
+/** Type de site filtre cote serveur (`site_type`), vide = tous les types. */
+export type FiltreTypeSite = "" | "boutique" | "vitrine" | "application" | "custom";
+/** Liaison filtre cote serveur : `lie` = depot GitHub ET projet Vercel presents, `non-lie` = au moins l'un absent, vide = toutes. */
+export type FiltreLiaisonSite = "" | "lie" | "non-lie";
+
 /** Les deux listes, nommees comme elles le sont dans l'URL de l'API. */
-export type FiltresSites = FiltresListe<TriSites> & { archive: FiltreArchive };
+export type FiltresSites = FiltresListe<TriSites> & {
+  archive: FiltreArchive;
+  type: FiltreTypeSite;
+  liaison: FiltreLiaisonSite;
+};
+
+/** Totaux reels renvoyes par l'overview de la fiche site (ajout additif du contrat backend). */
+export type CompteursFicheSite = { factures: number; tickets: number };
+
+/**
+ * Libelle affiche sur un onglet de la fiche (Facturation, Tickets).
+ *
+ * Source prioritaire : `compteurs` de l'overview, totaux reels. Repli honnete
+ * quand le champ est absent (ancien backend) : la liste renvoyee est tronquee
+ * a 20 lignes par le serveur, donc 20 lignes affichees se lisent « 20+ » et
+ * jamais comme un total. Entre 1 et 19 lignes, la longueur lue est exacte.
+ * Zero ou valeur illisible : rien a afficher (`null`).
+ */
+export function libelleCompteurOnglet(
+  compteurs: CompteursFicheSite | null | undefined,
+  cle: "factures" | "tickets",
+  longueurListe: number,
+): string | null {
+  const total = compteurs?.[cle];
+  if (typeof total === "number" && Number.isFinite(total) && total > 0) {
+    return String(Math.trunc(total));
+  }
+  if (longueurListe >= 20) return "20+";
+  if (longueurListe > 0) return String(Math.trunc(longueurListe));
+  return null;
+}
 export type FiltresEspaces = FiltresListe<TriEspaces>;
 
 /**
