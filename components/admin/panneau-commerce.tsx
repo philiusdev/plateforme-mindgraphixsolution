@@ -23,7 +23,7 @@ import styles from "../admin-dashboard.module.css";
 import { CarteConsole, EnTeteConsole, GrilleCartes, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import { compter, nombre } from "./affichage";
-import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, libelleOnglet, surtitreOnglet, type Commerce, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
 export function PanneauCommerce({
@@ -67,8 +67,8 @@ export function PanneauCommerce({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · CLIENTS"
-        titre="Boutiques"
+        surtitre={surtitreOnglet("commerce")}
+        titre={libelleOnglet("commerce")}
         compteur={nombre(pagination.total)}
         description="Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace."
         actions={

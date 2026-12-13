@@ -58,6 +58,8 @@ import {
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import {
   bornerRecherche,
+  libelleOnglet,
+  surtitreOnglet,
   SEGMENT_CLIENT_DEFAUT,
   SEGMENTS_CLIENTS,
   TAILLES_PAGE,
@@ -501,8 +503,8 @@ export function PanneauClients({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · CLIENTS"
-        titre="Clients"
+        surtitre={surtitreOnglet("clients")}
+        titre={libelleOnglet("clients")}
         compteur={totalAffiche}
         description="Tous les comptes clients de la famille MGS, y compris ceux créés sur FasoMode, Royal Shop ou la vitrine dès lors qu’ils appartiennent à un espace. Ouvrez la fiche d’un client pour ses sites, achats, démarches et tickets."
       />

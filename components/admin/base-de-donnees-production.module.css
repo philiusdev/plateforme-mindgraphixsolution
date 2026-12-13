@@ -40,14 +40,15 @@
   gap: var(--ui-space-3);
 }
 
+/* Pas de boite dans la boite : le bloc parent porte deja le panneau, ces
+   colonnes ne sont que des titres et des listes. */
 .carte {
   display: grid;
   gap: var(--ui-space-2);
   align-content: start;
-  padding: var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--carte-rayon);
-  background: var(--surface-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .carte h4 {

@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 
 import {
   Badge,
+  Bouton,
   Drawer,
   EtatVide,
   ListeDeroulante,
@@ -315,13 +316,13 @@ function LignesSuivi({
       {lignes.map((ligne, index) => (
         <li key={ligne.id ?? `${ligne.objet ?? "ligne"}-${index}`} className={styles.ligneSuivi}>
           {ligne.id && onOuvrir ? (
-            <button
+            <Bouton
+              variante="text"
               type="button"
-              className="text-button"
               aria-label={`Ouvrir ${nature === "demande" ? "la démarche" : "le ticket"} : ${texteOuNonRenseigne(ligne.objet)}`}
               onClick={() => onOuvrir(ligne.id as string)}>
               <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
-            </button>
+            </Bouton>
           ) : (
             <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
           )}
@@ -534,9 +535,9 @@ export function FicheClient({
         {erreur && (
           <div>
             <p className="notice error" role="alert">{erreur}</p>
-            <button className={styles.action} type="button" onClick={() => setTentative((valeur) => valeur + 1)}>
+            <Bouton variante="secondary" type="button" onClick={() => setTentative((valeur) => valeur + 1)}>
               Réessayer
-            </button>
+            </Bouton>
           </div>
         )}
 
@@ -648,13 +649,13 @@ export function FicheClient({
                   </p>
                 )}
                 <div>
-                  <button
-                    className={styles.action}
+                  <Bouton
+                    variante="secondary"
                     type="button"
-                    disabled={lienEnCours}
+                    desactive={lienEnCours}
                     onClick={() => void envoyerLienConnexion()}>
                     {lienEnCours ? "Envoi en cours…" : "Envoyer un lien de connexion"}
-                  </button>
+                  </Bouton>
                 </div>
                 {lienResultat ? (
                   <p

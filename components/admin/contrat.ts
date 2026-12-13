@@ -389,9 +389,29 @@ export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
   {
     label: "Réglages",
     defaut: "vitrine",
-    membres: ["security", "vitrine", "announcements", "journal", "registre", "client_activity", "propositions", "guide"],
+    // Meme ordre que `TABS` dans le groupe : le defaut est la premiere vraie
+    // section, et le repli d'un role qui ne voit pas « Votre vitrine » suit cet
+    // ordre au lieu de retomber sur « Clés et sécurité » en tete de liste.
+    membres: ["vitrine", "announcements", "client_activity", "journal", "security", "registre", "propositions", "guide"],
   },
 ];
+
+/**
+ * Le nom d'un onglet tel que la navigation l'affiche, et le surtitre de sa
+ * famille (« CONSOLE · ARGENT »).
+ *
+ * Source unique du nommage par ecran : l'eyebrow et le titre d'un panneau se
+ * lisent ici, jamais en copie locale — une copie vieillit separement du
+ * libelle que l'operateur a clique.
+ */
+export function libelleOnglet(id: Tab): string {
+  return TABS.find((item) => item.id === id)?.label ?? id;
+}
+
+export function surtitreOnglet(id: Tab): string {
+  const famille = FAMILLES_NAVIGATION.find((item) => item.membres.includes(id));
+  return `CONSOLE · ${(famille?.label ?? "").toUpperCase()}`;
+}
 
 /** Les familles qui ont au moins un membre visible, avec leur onglet d'ouverture. */
 export function famillesVisibles(

@@ -83,7 +83,7 @@ test("accueil : A traiter vient avant la synthese et les acces rapides, sans tit
   const kpi = accueil.indexOf("<GrilleKpi auto>");
   const raccourcis = accueil.indexOf('id="titre-raccourcis"');
   assert.ok(aTraiter > 0 && aTraiter < kpi && kpi < raccourcis, "ordre A traiter, synthese, acces rapides");
-  assert.match(accueil, /<h2>Aujourd’hui<\/h2>/);
+  assert.match(accueil, /<h2>\{libelleOnglet\("home"\)\}<\/h2>/);
   assert.doesNotMatch(accueil, /surtitrePanneau|Vue d’ensemble|boutonPrimaire/);
   // La meme source que les onglets : aucune mesure nouvelle inventee pour l'accueil.
   assert.match(accueil, /mesures\?\.unreachable_sites/);

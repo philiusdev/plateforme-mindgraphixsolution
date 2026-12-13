@@ -352,9 +352,29 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--console-accent-texte);
+  /* Lien sobre : l'encre courante, pas la couleur d'action — un e-mail lu
+     n'est pas un bouton a cliquer en premier. */
+  color: var(--console-encre);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+/* URL de site : meme sobriete que l'e-mail, soulignement au survol seul. */
+.site a {
+  color: var(--ink-doux);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.site a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Les ancres de la navigation interne ne doivent pas coller une section
+   sous le bord du tiroir. */
+.panneau[id] {
+  scroll-margin-top: var(--espace-3);
 }
 
 .emailLien:hover {
@@ -372,17 +392,6 @@
   flex: none;
   width: 14px;
   height: 14px;
-}
-
-.action {
-  border: 1px solid var(--console-bord);
-  border-radius: 999px;
-  background: var(--console-surface-2);
-  color: var(--console-encre);
-}
-
-.action:hover {
-  background: var(--console-surface);
 }
 
 @media (max-width: 480px) {

@@ -21,13 +21,13 @@
  *     retire rien.
  */
 
-import { Badge, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { Badge, Bouton, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
 import { compter, displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
-import { TAILLES_PAGE, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
+import { TAILLES_PAGE, libelleOnglet, surtitreOnglet, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { FicheClient } from "./fiche-client";
 import { BarreEspaces } from "./liste-espaces";
@@ -241,15 +241,15 @@ export function PanneauAdmins({
       cle: "gestion",
       titre: "Gestion",
       rendu: (espace) => (
-        <button
-          className="text-button"
+        <Bouton
+          variante="text"
           type="button"
           aria-pressed={espace.id === espaceActifId}
           onClick={() => {
             selectionnerEspace(espace);
           }}>
           {espace.id === espaceActifId ? "Sélectionné" : "Gérer"}
-        </button>
+        </Bouton>
       ),
     },
   ];
@@ -261,8 +261,8 @@ export function PanneauAdmins({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · CLIENTS"
-        titre="Accès des clients"
+        surtitre={surtitreOnglet("admins")}
+        titre={libelleOnglet("admins")}
         compteur={nombre(pagination.total)}
         description={
           <>
@@ -353,9 +353,9 @@ export function PanneauAdmins({
               <EtatVide
                 titre={filtres.saisie || filtres.etat ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}>
                 {filtres.saisie || filtres.etat ? (
-                  <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+                  <Bouton variante="text" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
                     Effacer la recherche et le filtre
-                  </button>
+                  </Bouton>
                 ) : null}
               </EtatVide>
             </TableauDonnees>
@@ -512,9 +512,9 @@ export function PanneauAdmins({
                     />
                   </label>
                   {rechercheMembres && (
-                    <button className="text-button" type="button" onClick={() => setRechercheMembres("")}>
+                    <Bouton variante="text" type="button" onClick={() => setRechercheMembres("")}>
                       Effacer
-                    </button>
+                    </Bouton>
                   )}
                   <p role="status" aria-live="polite">
                     {chargementMembres
@@ -537,12 +537,12 @@ export function PanneauAdmins({
             ) : messageErreurMembres ? (
               <div className="notice warning" role="alert">
                 <p>{messageErreurMembres}</p>
-                <button
-                  className="text-button"
+                <Bouton
+                  variante="text"
                   type="button"
                   onClick={() => setActualisationMembres((valeur) => valeur + 1)}>
                   Réessayer
-                </button>
+                </Bouton>
               </div>
             ) : membresActifs.length ? (
               <SuiviDossiers
@@ -576,21 +576,22 @@ export function PanneauAdmins({
                       </div>
                       <div className={styles.actionsMembre}>
                         {membre.user_id ? (
-                          <button
-                            className="text-button"
+                          <Bouton
+                            variante="text"
                             type="button"
                             aria-label={`Voir la fiche de ${identite.principal}`}
                             onClick={() => setFicheClient({ userId: membre.user_id, libelle: identite.principal })}>
                             Voir la fiche
-                          </button>
+                          </Bouton>
                         ) : null}
-                        <button
-                          className="text-button danger"
+                        <Bouton
+                          variante="text"
+                          danger
                           type="button"
                           disabled={busy}
                           onClick={() => demanderRetrait(espaceActif, membre)}>
                           Retirer
-                        </button>
+                        </Bouton>
                       </div>
                     </article>
                   );

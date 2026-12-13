@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { FAMILLES_NAVIGATION, TABS } from "../components/admin/contrat.ts";
+import { FAMILLES_NAVIGATION, TABS, libelleOnglet, surtitreOnglet } from "../components/admin/contrat.ts";
 import { placeholderRechercheGlobale } from "../lib/admin-search-access.ts";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
@@ -20,11 +20,7 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
 
   const ecrans = [
     ["../components/admin/panneau-annonces.tsx", "CONSOLE · RÉGLAGES", "Annonces"],
-    ["../components/admin/panneau-clients.tsx", "CONSOLE · CLIENTS", "Clients"],
-    ["../components/admin/panneau-commerce.tsx", "CONSOLE · CLIENTS", "Boutiques"],
-    ["../components/admin/panneau-demandes.tsx", "CONSOLE · MESSAGES", "Messages"],
     ["../components/admin/panneau-developpement.tsx", "CONSOLE · SITES", "Code et mise en ligne"],
-    ["../components/admin/panneau-facturation.tsx", "CONSOLE · ARGENT", "Argent"],
     ["../components/admin/panneau-propositions.tsx", "CONSOLE · RÉGLAGES", "Suggestions"],
     ["../components/admin-activite-clients.tsx", "CONSOLE · RÉGLAGES", "Activité des boutiques"],
     ["../components/admin-agency.tsx", "CONSOLE · ARGENT", "Mon agence"],
@@ -32,12 +28,27 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
     ["../components/admin-securite.tsx", "CONSOLE · RÉGLAGES", "Clés et sécurité"],
     ["../components/admin-vitrine.tsx", "CONSOLE · RÉGLAGES", "Votre vitrine"],
     ["../components/admin/guide-centre-controle.tsx", "CONSOLE · RÉGLAGES", "Aide"],
-    ["../components/admin/registre-admins.tsx", "CONSOLE · CLIENTS", "Accès des clients"],
   ];
   for (const [chemin, eyebrow, titre] of ecrans) {
     const source = lire(chemin);
     assert.ok(source.includes(`surtitre="${eyebrow}"`), `${chemin} : eyebrow ${eyebrow}`);
     assert.ok(source.includes(`titre="${titre}"`), `${chemin} : titre ${titre}`);
+  }
+  // Ecrans derives du contrat : la valeur rendue reste celle attendue, la
+  // source ne porte plus de copie locale du libelle.
+  const derives = [
+    ["../components/admin/panneau-clients.tsx", "clients"],
+    ["../components/admin/panneau-commerce.tsx", "commerce"],
+    ["../components/admin/panneau-demandes.tsx", "support"],
+    ["../components/admin/panneau-facturation.tsx", "billing"],
+    ["../components/admin/registre-admins.tsx", "admins"],
+  ];
+  for (const [chemin, id] of derives) {
+    const source = lire(chemin);
+    assert.ok(source.includes(`surtitre={surtitreOnglet("${id}")}`), `${chemin} : surtitre derive`);
+    assert.ok(source.includes(`titre={libelleOnglet("${id}")}`), `${chemin} : titre derive`);
+    assert.ok(surtitreOnglet(id).startsWith("CONSOLE · "), `${chemin} : eyebrow de famille`);
+    assert.ok(libelleOnglet(id).length > 0, `${chemin} : libelle d'onglet`);
   }
   const sites = lire("../components/admin/tableau-sites.tsx");
   assert.match(sites, /CONSOLE · SITES/);
