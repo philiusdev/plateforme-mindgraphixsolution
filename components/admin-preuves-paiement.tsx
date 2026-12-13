@@ -141,10 +141,11 @@ export function PanneauPreuvesPaiement({
 }: {
   peutGerer: boolean;
   /**
-   * Factures impayees de la page affichee dans l'onglet Argent : elles ouvrent
-   * le selecteur du comptoir. La recherche du comptoir interroge en plus
-   * toutes les impayees (`factures_q`, meme lecture que la liste), donc une
-   * facture hors page courante reste encaissable sans changer de page.
+   * Factures impayees de la page affichee dans l'onglet Argent : sans
+   * recherche au comptoir, elles alimentent le selecteur. Avec une
+   * recherche, le selecteur ne montre que les resultats serveur
+   * (`factures_q`, meme lecture que la liste), donc une facture hors
+   * page courante reste encaissable sans changer de page.
    */
   facturesImpayees?: FactureImpayeeComptoir[];
 }) {
@@ -164,12 +165,20 @@ export function PanneauPreuvesPaiement({
   const [comptoirFichier, setComptoirFichier] = useState<File | null>(null);
   const [comptoirOccupe, setComptoirOccupe] = useState(false);
   // Recherche serveur des impayees pour le comptoir : meme lecture que la
-  // liste « Factures d'abonnement impayées » (`factures_q`), deboncee comme
-  // elle. Les resultats s'ajoutent a la page affichee, jamais l'inverse.
+  // liste des impayees (`factures_q`), deboncee comme elle. Avec une
+  // recherche, le selecteur ne montre que ses resultats ; sans recherche,
+  // il montre la page affichee du panneau. `tentativeComptoir` relance la
+  // meme recherche depuis le bouton Reessayer apres une panne de lecture.
   const [rechercheComptoir, setRechercheComptoir] = useState("");
   const [resultatsComptoir, setResultatsComptoir] = useState<FactureImpayeeComptoir[]>([]);
   const [rechercheComptoirEnCours, setRechercheComptoirEnCours] = useState(false);
   const [panneRechercheComptoir, setPanneRechercheComptoir] = useState<string | null>(null);
+  const [filtreIgnoreComptoir, setFiltreIgnoreComptoir] = useState(false);
+  const [tentativeComptoir, setTentativeComptoir] = useState(0);
+  // Derniere recherche dont la reponse est arrivee : tant que le terme
+  // saisi differe, la lecture est encore en attente (delai de debounce
+  // compris), meme si aucun appel reseau n'est parti.
+  const [termeLuComptoir, setTermeLuComptoir] = useState("");
   const sequenceComptoir = useRef(0);
 
   useEffect(() => {
@@ -179,6 +188,8 @@ export function PanneauPreuvesPaiement({
         sequenceComptoir.current += 1;
         setResultatsComptoir([]);
         setPanneRechercheComptoir(null);
+        setFiltreIgnoreComptoir(false);
+        setTermeLuComptoir("");
         setRechercheComptoirEnCours(false);
         return;
       }
@@ -192,6 +203,8 @@ export function PanneauPreuvesPaiement({
           if (maSequence !== sequenceComptoir.current) return;
           if (!reponse.ok) {
             setResultatsComptoir([]);
+            setFiltreIgnoreComptoir(false);
+            setTermeLuComptoir(recherche);
             setPanneRechercheComptoir(
               typeof corps?.error === "string" && corps.error.trim()
                 ? corps.error
@@ -202,32 +215,51 @@ export function PanneauPreuvesPaiement({
           const lignes = Array.isArray(corps?.billing?.factures_impayees)
             ? (corps.billing.factures_impayees as unknown[])
             : [];
-          setResultatsComptoir(
-            lignes.flatMap((ligne) => {
-              if (!ligne || typeof ligne !== "object") return [];
-              const facture = ligne as Record<string, unknown>;
-              if (
-                typeof facture.id !== "string"
-                || typeof facture.number !== "string"
-                || typeof facture.amount_cents !== "number"
-                || !Number.isFinite(facture.amount_cents)
-              ) return [];
-              const tenant = facture.tenant && typeof facture.tenant === "object"
-                ? (facture.tenant as Record<string, unknown>)
-                : null;
-              return [{
-                id: facture.id,
-                number: facture.number,
-                amount_cents: facture.amount_cents,
-                currency: typeof facture.currency === "string" ? facture.currency : undefined,
-                tenant: { name: typeof tenant?.name === "string" ? tenant.name : undefined },
-              }];
-            }),
+          const trouvees = lignes.flatMap((ligne) => {
+            if (!ligne || typeof ligne !== "object") return [];
+            const facture = ligne as Record<string, unknown>;
+            if (
+              typeof facture.id !== "string"
+              || typeof facture.number !== "string"
+              || typeof facture.amount_cents !== "number"
+              || !Number.isFinite(facture.amount_cents)
+            ) return [];
+            const tenant = facture.tenant && typeof facture.tenant === "object"
+              ? (facture.tenant as Record<string, unknown>)
+              : null;
+            return [{
+              id: facture.id,
+              number: facture.number,
+              amount_cents: facture.amount_cents,
+              currency: typeof facture.currency === "string" ? facture.currency : undefined,
+              tenant: { name: typeof tenant?.name === "string" ? tenant.name : undefined },
+            }];
+          });
+          setResultatsComptoir(trouvees);
+          setTermeLuComptoir(recherche);
+          // Detection defensive, sans accent ni casse : si aucune ligne
+          // trouvee ne contient le terme cherche (numero ou nom d'espace)
+          // alors que toutes portent un nom d'espace, le serveur a ignore
+          // `factures_q` et renvoye sa premiere page non filtreee. Le
+          // selecteur retombe alors sur la page affichee du panneau, et le
+          // libelle le dit au lieu de promettre une recherche dans toute
+          // la base. Un nom d'espace absent ne prouve rien : on fait alors
+          // confiance au serveur.
+          const sansAccents = (valeur: string) => valeur.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+          const termeLocal = sansAccents(recherche);
+          setFiltreIgnoreComptoir(
+            trouvees.length > 0
+            && trouvees.every((facture) => Boolean(facture.tenant?.name))
+            && !trouvees.some((facture) =>
+              sansAccents(facture.number).includes(termeLocal)
+              || sansAccents(facture.tenant?.name ?? "").includes(termeLocal)),
           );
           setPanneRechercheComptoir(null);
         } catch {
           if (maSequence !== sequenceComptoir.current) return;
           setResultatsComptoir([]);
+          setFiltreIgnoreComptoir(false);
+          setTermeLuComptoir(recherche);
           setPanneRechercheComptoir("La recherche des factures impayées n’a pas pu être lue. Vérifiez la connexion, puis réessayez.");
         } finally {
           if (maSequence === sequenceComptoir.current) setRechercheComptoirEnCours(false);
@@ -235,16 +267,28 @@ export function PanneauPreuvesPaiement({
       })();
     }, 300);
     return () => clearTimeout(minuteur);
-  }, [rechercheComptoir]);
+  }, [rechercheComptoir, tentativeComptoir]);
 
-  // Page affichee d'abord si la recherche ne la contient pas deja vue, puis
-  // resultats serveur : un id ne se propose jamais deux fois.
-  const idsComptoirVus = new Set<string>();
-  const facturesComptoir = [...resultatsComptoir, ...facturesImpayees].filter((facture) => {
-    if (idsComptoirVus.has(facture.id)) return false;
-    idsComptoirVus.add(facture.id);
-    return true;
-  });
+  const rechercheNormaliseeComptoir = normaliserRechercheFactures(rechercheComptoir);
+  // Avec une recherche appliquee par le serveur, le selecteur ne montre
+  // que ses resultats ; sans recherche (ou filtre ignore, voir la
+  // detection ci-dessus), il montre la page affichee du panneau.
+  const facturesComptoir = !rechercheNormaliseeComptoir || filtreIgnoreComptoir
+    ? facturesImpayees
+    : resultatsComptoir;
+  const rechercheComptoirEnAttente = rechercheComptoirEnCours
+    || (Boolean(rechercheNormaliseeComptoir) && termeLuComptoir !== rechercheNormaliseeComptoir);
+  const rechercheComptoirVide = Boolean(rechercheNormaliseeComptoir)
+    && !rechercheComptoirEnAttente
+    && !panneRechercheComptoir
+    && !filtreIgnoreComptoir
+    && resultatsComptoir.length === 0;
+
+  function effacerRechercheComptoir() {
+    setRechercheComptoir("");
+    setComptoirFactureId("");
+    setComptoirMontant("");
+  }
 
   const sequence = useRef(0);
 
@@ -464,7 +508,8 @@ export function PanneauPreuvesPaiement({
 
       {/*
         Comptoir : un reglement recu en personne s'enregistre avec la facture
-        cible parmi les impayees affichees, le montant de la facture
+        cible parmi les impayees trouvees par la recherche du comptoir, ou
+        celles de la page affichee sans recherche, le montant de la facture
         pre-rempli (le serveur refuse tout montant different) et le fichier
         justificatif lu en base64, comme le contrat comptoir l'attend. Sans
         le droit de facturation, le formulaire reste visible mais inactif,
@@ -479,16 +524,35 @@ export function PanneauPreuvesPaiement({
               valeur={rechercheComptoir}
               onChange={setRechercheComptoir}
               libelle="Rechercher une facture impayée pour le comptoir"
-              placeholder="Numéro ou nom de l’espace…"
-              onClear={() => setRechercheComptoir("")}
+              placeholder="Rechercher par numéro ou espace…"
+              onClear={effacerRechercheComptoir}
             />
             <small className="muted" role="status">
-              {rechercheComptoirEnCours
+              {rechercheComptoirEnAttente
                 ? "Recherche des factures impayées…"
-                : panneRechercheComptoir ?? (normaliserRechercheFactures(rechercheComptoir)
-                    ? `${resultatsComptoir.length} facture${resultatsComptoir.length > 1 ? "s" : ""} impayée${resultatsComptoir.length > 1 ? "s" : ""} trouvée${resultatsComptoir.length > 1 ? "s" : ""} dans toute la base`
-                    : "Cherchez par numéro ou par espace pour trouver une facture hors de la page affichée.")}
+                : panneRechercheComptoir ?? (filtreIgnoreComptoir
+                    ? "La recherche serveur n’est pas appliquée : les factures de la page affichée sont proposées."
+                    : rechercheNormaliseeComptoir
+                      ? resultatsComptoir.length > 0
+                        ? `${resultatsComptoir.length} facture${resultatsComptoir.length > 1 ? "s" : ""} impayée${resultatsComptoir.length > 1 ? "s" : ""} trouvée${resultatsComptoir.length > 1 ? "s" : ""} pour cette recherche`
+                        : ""
+                      : "Cherchez par numéro ou par espace.")}
             </small>
+            {panneRechercheComptoir ? (
+              <Bouton variante="text" type="button" disabled={rechercheComptoirEnAttente} onClick={() => setTentativeComptoir((valeur) => valeur + 1)}>
+                Réessayer
+              </Bouton>
+            ) : null}
+            {rechercheComptoirVide ? (
+              <>
+                <small className="muted" role="status">
+                  Aucune facture impayée pour cette recherche. Vérifiez le numéro ou le nom de l’espace, ou effacez la recherche.
+                </small>
+                <Bouton variante="text" type="button" onClick={effacerRechercheComptoir}>
+                  Effacer la recherche
+                </Bouton>
+              </>
+            ) : null}
           </div>
           <div className={styles.champComptoir}>
             <label htmlFor="comptoir-facture">Facture à payer</label>
@@ -566,9 +630,9 @@ export function PanneauPreuvesPaiement({
           </div>
         </div>
         <p className="muted">
-          Le sélecteur propose les factures impayées affichées dans le panneau « Factures d’abonnement
-          impayées » de cet onglet, plus celles que la recherche trouve dans toute la base. Le montant doit
-          égaler celui de la facture : le serveur refuse tout autre montant.
+          Le sélecteur propose les factures impayées du panneau « Factures d’abonnement impayées » de cet
+          onglet sans recherche ; avec une recherche, il ne propose que les factures impayées trouvées pour ce numéro ou cet espace.
+          Le montant doit égaler celui de la facture : le serveur refuse tout autre montant.
         </p>
         <Bouton type="submit" disabled={!peutGerer || comptoirOccupe} title={titreComptoirLectureSeule}>
           {comptoirOccupe ? "Enregistrement…" : "Enregistrer le règlement"}
