@@ -311,7 +311,7 @@
   cursor: pointer;
 }
 
-.comptoir input[type="file"]::file-selector-button:hover:not(:disabled) {
+.comptoir input[type="file"]:not(:disabled)::file-selector-button:hover {
   border-color: var(--line-fort);
   background: var(--surface-3);
 }
