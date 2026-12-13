@@ -1863,6 +1863,20 @@
     width: auto;
   }
 
+  /* Barre basse fermee : chaque groupe prend une part egale de la barre et
+     son bouton la remplit, jamais la seule icone centree dans un couloir
+     mort ni un groupe pousse hors de l'ecran a 360 px. */
+  .navigationConsole:not([data-sections-ouvertes="true"]) .groupeOnglets {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .navigationConsole:not([data-sections-ouvertes="true"]) :global(.tabs button) {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+
   .libelleOnglet {
     flex: 0 1 auto;
   }

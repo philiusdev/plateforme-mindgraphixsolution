@@ -106,3 +106,55 @@
   background: var(--console-surface, var(--surface));
   color: var(--console-encre, var(--ink));
 }
+
+/* Telephone : les tableaux du centre de securite deviennent des cartes
+   empilees (meme palier que les cartes mobiles de `ui-tableau`), chaque
+   cellule garde son intitulé via `data-label`, aucune information perdue. */
+@media (max-width: 600px) {
+  .racine :global(.table-wrap) {
+    overflow-x: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .racine table,
+  .racine tbody,
+  .racine tr,
+  .racine td {
+    display: block;
+    width: auto;
+  }
+
+  .racine thead {
+    display: none;
+  }
+
+  .racine tbody tr {
+    padding: var(--espace-3);
+    border: 1px solid var(--line);
+    border-radius: var(--rayon-lg);
+    background: var(--surface);
+  }
+
+  .racine tbody tr + tr {
+    margin-top: var(--espace-2);
+  }
+
+  .racine td {
+    padding: 4px 0;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .racine td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+}

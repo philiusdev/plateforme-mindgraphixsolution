@@ -389,4 +389,16 @@
   .panneau {
     padding: var(--espace-3);
   }
+
+  /* Navigation de sections au pouce : la cible remplit la hauteur tactile. */
+  .navigationClient a {
+    min-height: var(--cible-tactile);
+  }
+
+  /* E-mail du hero et adresse des sites : liens texte seuls sur leur ligne,
+     ils prennent aussi la hauteur tactile. */
+  .emailLien,
+  .site a {
+    min-height: var(--cible-tactile);
+  }
 }

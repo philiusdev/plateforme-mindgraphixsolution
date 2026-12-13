@@ -334,7 +334,7 @@ export function AdminAgencyDevis({
         />
       ) : (
         <SuiviDossiers type="quote" ids={devis.map((ligne) => ligne.id)}>
-          <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} />
+          <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} carteMobile={{ titre: (l) => l.number }} />
           <Pagination
             page={pagination.page}
             pages={pagination.pages}
@@ -551,6 +551,7 @@ function DevisDetail({
           <TableauDonnees
             lignes={lignes}
             cleLigne={(l) => l.id}
+            carteMobile={{ titre: (l) => l.label }}
             colonnes={[
               { cle: "label", titre: "Prestation", rendu: (l) => l.label },
               { cle: "qte", titre: "Quantité", aligne: "droite", rendu: (l) => l.quantity },
