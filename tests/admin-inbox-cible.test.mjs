@@ -10,14 +10,15 @@ const panneauClients = lire("../components/admin/panneau-clients.tsx");
 const demandes = lire("../components/admin-agency-requests.tsx");
 const messages = lire("../components/admin-agency-messages.tsx");
 
-test("routage : agency-request et client sont des cibles validees, l'inconnue retombe sur l'onglet", () => {
+test("routage : agency-request, client et facture sont des cibles validees, l'inconnue retombe sur l'onglet", () => {
   assert.equal(lireCibleAlerte({ famille: "agency-request", id: "abc123" }).famille, "agency-request");
   assert.equal(lireCibleAlerte({ famille: "client", id: "abc123" }).famille, "client");
   // Familles historiques inchangees.
   assert.equal(lireCibleAlerte({ famille: "ticket", id: "abc123" }).famille, "ticket");
   assert.equal(lireCibleAlerte({ famille: "demande", id: "abc123" }).famille, "demande");
+  assert.equal(lireCibleAlerte({ famille: "facture", id: "abc123" }).famille, "facture");
   // Inconnue ou absente : undefined, donc le centre retombe sur onNavigate(tab).
-  assert.equal(lireCibleAlerte({ famille: "facture", id: "abc123" }), undefined);
+  assert.equal(lireCibleAlerte({ famille: "inconnue", id: "abc123" }), undefined);
   assert.equal(lireCibleAlerte(undefined), undefined);
 });
 
@@ -38,6 +39,27 @@ test("routage : client ouvre la fiche de l'utilisateur vise, pas un onglet vague
   assert.match(dashboard, /naviguerVersOnglet\("clients"\)/);
   assert.match(dashboard, /<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} \/>/);
   assert.match(panneauClients, /setFicheClient\(\{ userId: clientCible\.userId, libelle: clientCible\.libelle \}\)/);
+});
+
+test("routage : facture ouvre Argent ancre sur les impayees, facture epinglee par id", () => {
+  assert.match(dashboard, /cible\.famille === "facture"/);
+  assert.match(dashboard, /setFactureRechercheEpinglee\(\{ id: cible\.id, numero: cible\.libelle \}\)/);
+  assert.match(dashboard, /allerSection\("billing", "factures-impayees"\)/);
+  // Meme epinglage que la recherche globale : l'id signale la ligne dans la
+  // page, le numero eventuel amorce la recherche serveur des impayees.
+  assert.match(dashboard, /factureEpinglee=\{factureRechercheEpinglee\}/);
+  const panneauFacturation = lire("../components/admin/panneau-facturation.tsx");
+  assert.match(panneauFacturation, /factureEpingleeId=\{factureEpinglee\?\.id \?\? null\}/);
+  assert.match(panneauFacturation, /rechercheFacturesEpinglee=\{factureEpinglee\?\.numero \?\? null\}/);
+  // Sans numero (contrat alerte = id seul) : la recherche vide est dite, rien
+  // n'est amorce sur un numero invente.
+  assert.match(panneauFacturation, /l’alerte ne porte pas son numéro/);
+  // Aucun nouvel endpoint dans la branche : ni fetch, ni route de resolution.
+  const branche = dashboard.slice(
+    dashboard.indexOf('cible.famille === "facture"'),
+    dashboard.indexOf("ouvrirDossier(cible.famille"),
+  );
+  assert.doesNotMatch(branche, /fetch\(|facturation\/factures\/|factures_q/);
 });
 
 test("routage : la demande epinglee ouvre son fil de messages pret a repondre", () => {
