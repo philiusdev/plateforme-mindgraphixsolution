@@ -129,14 +129,19 @@ test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () =
   assert.match(css, /background: var\(--console-surface-2, var\(--surface-2\)\)/);
 });
 
-test("6 : Sites — cartes a 1280px, en-tete abrege, onglets fiche site en flex-wrap", () => {
+test("6 : Sites — grille de cartes responsive, onglets fiche site en flex-wrap", () => {
   const css = lire("../components/admin/panneau-sites.module.css");
-  assert.match(css, /@media \(max-width: 1280px\) \{[\s\S]*?\.tableau thead\s*\{\s*display: none/s);
+  // La grille remplace le tableau a toutes les largeurs : 1 colonne sous
+  // 720 px, 2 colonnes ensuite, 3 colonnes sur les ecrans larges.
+  assert.match(css, /\.grilleCartes\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/s);
+  assert.match(css, /@media \(min-width: 720px\) \{[\s\S]*?\.grilleCartes\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+  assert.match(css, /@media \(min-width: 1180px\) \{[\s\S]*?\.grilleCartes\s*\{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
   assert.doesNotMatch(css, /@media \(max-width: 900px\)/);
   const tableau = lire("../components/admin/tableau-sites.tsx");
   assert.match(tableau, /Dernier appel\s*<span className=\{styles\.flecheTri\}/);
-  // Le signal complet reste nomme dans les cartes (data-label), pas tronque au milieu d'un mot.
-  assert.match(tableau, /data-label="Dernier appel authentifié"/);
+  // Le signal complet reste nomme dans les cartes (aria-label d'activite),
+  // pas tronque au milieu d'un mot.
+  assert.match(tableau, /aria-label=\{`Dernier appel authentifié : \$\{activite\.titre\}`\}/);
   const ficheCss = lire("../components/admin/fiche-site.module.css");
   assert.match(ficheCss, /\.navigation\s*\{[^}]*flex-wrap: wrap/s);
 });

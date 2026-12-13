@@ -104,7 +104,9 @@ test("activite : nommee par le signal mesure, actif ou non", () => {
     prefixeDate: "Dernier appel authentifié —",
   });
   assert.match(tableau, /Dernier appel\s*<span className=\{styles\.flecheTri\}/);
-  assert.match(tableau, /data-label="Dernier appel authentifié"/);
+  // La liste est une grille de cartes : le signal complet est nomme dans
+  // l'aria-label de la ligne d'activite de chaque carte, pas en data-label.
+  assert.match(tableau, /aria-label=\{`Dernier appel authentifié : \$\{activite\.titre\}`\}/);
 });
 
 test("grep-bannis : le mot visite a disparu des badges, filtres et libelles chiffres", () => {

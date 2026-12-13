@@ -1,10 +1,13 @@
 /* ==========================================================================
    Onglet Sites — direction Vercel / Linear / Claude
-   Un header qui donne le pouls, des filtres compacts, un tableau dense et
-   lisible. Toutes les couleurs passent par les jetons du thème.
+   Un header qui donne le pouls, des filtres compacts, et la liste des sites
+   en grille de cartes projets. Toutes les couleurs passent par les jetons
+   communs de la console (`--console-*`), relus avec repli sur les jetons
+   actuels tant que le lot tokens n'est pas fusionne.
    ========================================================================== */
 
 .conteneur {
+  font-family: var(--police-modele, var(--font-sans));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -136,6 +139,7 @@
 .sousOnglet:focus-visible,
 .pillEtat:focus-visible,
 .thTri:focus-visible,
+.lienSite:focus-visible,
 .boutonEffacerFiltres:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -425,112 +429,49 @@
   font-weight: 600;
 }
 
-/* ---------- Tableau ---------- */
+/* ---------- Cartes des sites (grille projets) ---------- */
 
-.tableauCarte {
-  overflow: hidden;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
-  box-shadow: var(--carte-ombre);
+/* Jetons communs de la console, lus avec repli sur les jetons actuels tant
+   que le lot tokens n'est pas fusionne : quand `--console-*` existent, ce
+   sont eux qui gagnent, les replis ne servent plus. */
+.barreTri {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
 }
 
-.tableauWrapper {
-  overflow-x: auto;
-}
-
-.tableau {
-  width: 100%;
-  min-width: 1100px;
-  border-collapse: separate;
-  border-spacing: 0;
-  table-layout: fixed;
-  text-align: left;
-}
-
-/* En disposition fixe, les largeurs de l'en-tete decident de tout le tableau :
-   la colonne d'actions garde sa place au lieu de chevaucher ses voisines, et
-   l'URL, seule colonne sans largeur, prend le reste. L'en-tete est masque en
-   cartes (1280 px et moins), ces largeurs n'y valent donc plus. */
-.tableau th:nth-child(1) {
-  width: 230px;
-}
-
-.tableau th:nth-child(2) {
-  width: 175px;
-}
-
-.tableau th:nth-child(4) {
-  width: 150px;
-}
-
-.tableau thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--carte-border);
-  background: var(--surface-2);
+.barreTriLibelle {
+  margin-right: var(--espace-1);
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.tableau tbody td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-doux);
-  font-size: 12.5px;
-  vertical-align: middle;
-  white-space: normal;
-}
-
-.tableau tbody tr {
-  transition: background var(--ui-motion-fast, 150ms) ease;
-}
-
-.tableau tbody tr:hover {
-  background: var(--surface-2);
-}
-
-.tableau tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-/* La largeur de ses boutons : l'action proposee, « Ouvrir », « Gerer » et le menu. */
-.colActions {
-  width: 330px;
-  text-align: right;
-  white-space: nowrap;
 }
 
 .thTri {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
+  min-height: 32px;
+  padding: 0 var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 12px;
+  font-weight: 550;
   cursor: pointer;
-  transition: color var(--ui-motion-fast, 150ms) ease;
+  transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
+    color var(--ui-motion-fast, 150ms) ease;
 }
 
 .thTri:hover,
 .thTriActif {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
   color: var(--ink);
-}
-
-.thTri:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
 .flecheTri {
@@ -539,18 +480,117 @@
   line-height: 1;
 }
 
-/* ---------- Cellule Site ---------- */
-
-.celluleSite {
-  min-width: 210px;
+.grilleCartes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.siteCellule {
+@media (min-width: 720px) {
+  .grilleCartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .grilleCartes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.carteEmplacement {
+  min-width: 0;
+}
+
+.carteSite {
+  --carte-fond: var(--console-surface, var(--carte));
+  --carte-fond-2: var(--console-surface-2, var(--surface-2));
+  --carte-encre: var(--console-encre, var(--ink));
+  --carte-doux: var(--console-doux, var(--ink-doux));
+  --carte-bord: var(--console-bord, var(--carte-border));
+  --carte-accent: var(--console-accent, var(--primary));
+  --carte-accent-texte: var(--console-accent-texte, var(--sur-accent));
+  --carte-succes: var(--console-succes, var(--success));
+  --carte-danger: var(--console-danger, var(--danger));
+  --carte-warning: var(--warning);
+
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--carte-bord);
+  border-radius: 16px;
+  background: var(--carte-fond);
+  color: var(--carte-doux);
+  transition: border-color var(--ui-motion-fast, 150ms) ease;
+}
+
+.carteSite:hover {
+  border-color: var(--line-fort);
+}
+
+.carteEntete {
+  display: flex;
+  align-items: flex-start;
   gap: 11px;
   min-width: 0;
 }
+
+.carteBadge {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-width: 0;
+}
+
+/* Badges de statut dans la carte : pilule teintee de la couleur d'etat,
+   texte en encre pleine. Le contraste texte/fond a ete calcule sur les
+   deux themes actuels (encre sur teinte a 12 % : au-dela de 13:1), et le
+   point porte la couleur d'etat, jamais le texte seul. */
+.carteSite :global(.ui-badge) {
+  border-radius: 999px;
+  background: var(--carte-fond-2);
+  color: var(--carte-encre);
+  font-weight: 600;
+}
+
+.carteSite :global(.ui-badge--vert) {
+  border-color: color-mix(in srgb, var(--carte-succes) 38%, var(--carte-bord));
+  background: color-mix(in srgb, var(--carte-succes) 12%, var(--carte-fond));
+}
+
+.carteSite :global(.ui-badge--vert)::before {
+  background: var(--carte-succes);
+}
+
+.carteSite :global(.ui-badge--orange) {
+  border-color: color-mix(in srgb, var(--carte-warning) 38%, var(--carte-bord));
+  background: color-mix(in srgb, var(--carte-warning) 12%, var(--carte-fond));
+}
+
+.carteSite :global(.ui-badge--orange)::before {
+  background: var(--carte-warning);
+}
+
+.carteSite :global(.ui-badge--rouge) {
+  border-color: color-mix(in srgb, var(--carte-danger) 38%, var(--carte-bord));
+  background: color-mix(in srgb, var(--carte-danger) 12%, var(--carte-fond));
+}
+
+.carteSite :global(.ui-badge--rouge)::before {
+  background: var(--carte-danger);
+}
+
+.ligneDeploiement {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Identite du site dans la carte ---------- */
 
 .avatar {
   display: grid;
@@ -559,36 +599,12 @@
   width: 36px;
   height: 36px;
   border: 1px solid var(--line-fort);
-  border-radius: 9px;
-  background: var(--surface-2);
-  color: var(--ink-doux);
+  border-radius: 10px;
+  background: var(--carte-fond-2, var(--surface-2));
+  color: var(--carte-encre, var(--ink-doux));
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-.avatar[data-type="boutique"] {
-  border-color: var(--line);
-  background: var(--surface-2);
-  color: var(--ink-doux);
-}
-
-.avatar[data-type="vitrine"] {
-  border-color: var(--line);
-  background: var(--surface-2);
-  color: var(--ink-doux);
-}
-
-.avatar[data-type="application"] {
-  border-color: var(--line);
-  background: var(--surface-2);
-  color: var(--ink-doux);
-}
-
-.avatar[data-type="custom"] {
-  border-color: var(--line);
-  background: var(--surface-2);
-  color: var(--ink-doux);
 }
 
 .siteIdentite {
@@ -599,11 +615,13 @@
 }
 
 .nomSite {
-  max-width: 250px;
+  margin: 0;
   overflow: hidden;
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 600;
+  color: var(--carte-encre, var(--ink));
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -623,41 +641,33 @@
   font-weight: 500;
 }
 
-/* ---------- Cellule Statut / Liaison ---------- */
-
-.celluleStatut {
-  min-width: 165px;
-}
-
-/* Le verdict du site (pastille) puis le deploiement (point et texte), l'un sous
-   l'autre : la cellule se lit comme une ligne de liste de deploiements. */
-.statutEntete {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  margin-bottom: 7px;
-}
+/* ---------- Liaison GitHub / Vercel ---------- */
 
 .liaisonLigne {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 
 .liaisonItem {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 11px;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--carte-bord, var(--line));
+  border-radius: 999px;
+  background: var(--carte-fond-2, var(--surface-2));
+  color: var(--carte-doux, var(--ink-doux));
+  font-size: 11.5px;
+  font-weight: 550;
   white-space: nowrap;
 }
 
 .pointLiaison {
   width: 6px;
   height: 6px;
+  flex: none;
   border-radius: 50%;
   background: var(--line-fort);
 }
@@ -673,11 +683,6 @@
 }
 
 /* ---------- Cellule URL / Domaine ---------- */
-
-.celluleUrl {
-  min-width: 220px;
-  max-width: 300px;
-}
 
 .urlBloc {
   display: flex;
@@ -737,10 +742,6 @@
 }
 
 /* ---------- Cellule Activité ---------- */
-
-.celluleActivite {
-  min-width: 145px;
-}
 
 .activite {
   display: flex;
@@ -804,53 +805,54 @@
   text-transform: uppercase;
 }
 
-/* ---------- Cellule Actions ---------- */
+/* ---------- Pied de carte : proposition et actions ---------- */
 
-.actionsGroupe {
+.cartePied {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.carteActionsSecondaires {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--espace-2);
 }
 
-/* Colonne d'actions discrete au repos : pleine au survol de la ligne ou au
-   focus dans la ligne. Les pointeurs tactiles gardent les boutons pleins. */
-@media (hover: hover) and (pointer: fine) {
-  .actionsGroupe {
-    opacity: 0.65;
-    transition: opacity var(--ui-motion-fast, 150ms) ease;
-  }
-
-  .tableau tbody tr:hover .actionsGroupe,
-  .tableau tbody tr:focus-within .actionsGroupe {
-    opacity: 1;
-  }
-}
-
-/* L'action corrective proposee par la ligne : le geste a faire en premier. */
+/* L'action corrective proposee : pleine largeur en bas de carte, en accent.
+   C'est le geste a faire en premier sur ce site, pas un bouton de plus. */
 .boutonProposition {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--espace-1);
-  min-height: 36px;
+  width: 100%;
+  min-height: 40px;
   padding: 0 var(--espace-3);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 12px;
+  border: 1px solid var(--carte-accent, var(--primary));
+  border-radius: 10px;
+  background: var(--carte-accent, var(--primary));
+  color: var(--carte-accent-texte, var(--sur-accent));
+  font-size: 12.5px;
   font-weight: 650;
-  white-space: nowrap;
   cursor: pointer;
   transition: background var(--ui-motion-fast, 150ms) ease, border-color var(--ui-motion-fast, 150ms) ease,
     color var(--ui-motion-fast, 150ms) ease;
 }
 
-.boutonProposition:hover {
-  border-color: var(--line-fort);
-  background: var(--surface-3);
-  color: var(--ink);
+.boutonProposition:hover:not(:disabled) {
+  border-color: var(--carte-accent, var(--primary));
+  background: color-mix(in srgb, var(--carte-accent, var(--primary)) 88%, var(--carte-fond, var(--carte)));
+  color: var(--carte-accent-texte, var(--sur-accent));
+}
+
+.boutonProposition:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .boutonFiche {
@@ -1322,135 +1324,6 @@
   .rechercheWrapper {
     flex-basis: 100%;
     max-width: none;
-  }
-
-  .tableauCarte {
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .tableauWrapper {
-    overflow: visible;
-  }
-
-  .tableau,
-  .tableau thead,
-  .tableau tbody,
-  .tableau tr,
-  .tableau td {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .tableau {
-    min-width: 0;
-  }
-
-  .tableau thead {
-    display: none;
-  }
-
-  .tableau tbody {
-    display: grid;
-    gap: 10px;
-  }
-
-  .tableau tbody tr {
-    padding: 14px 16px;
-    border: 1px solid var(--carte-border);
-    border-radius: 10px;
-    background: var(--carte);
-    box-shadow: var(--carte-ombre);
-  }
-
-  .tableau tbody tr:hover {
-    background: var(--carte);
-  }
-
-  .tableau tbody td {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .tableau tbody td::before {
-    content: attr(data-label);
-    flex: 0 0 auto;
-    padding-top: 2px;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 650;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .tableau tbody td:first-child {
-    padding-top: 0;
-  }
-
-  .tableau tbody td:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .tableau tbody td.celluleSite {
-    display: block;
-    padding-bottom: 12px;
-  }
-
-  .tableau tbody td.celluleSite::before,
-  .tableau tbody td.celluleActions::before {
-    display: none;
-  }
-
-  /* Trois blocs sur une rangee (libelle, verdict, liaisons) faisaient deborder
-     la carte d'un site en construction hors de l'ecran. Le verdict et les
-     liaisons s'empilent a droite du libelle. */
-  .tableau tbody td.celluleStatut {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    justify-items: end;
-    column-gap: 16px;
-  }
-
-  .tableau tbody td.celluleStatut::before {
-    grid-row: span 2;
-    justify-self: start;
-  }
-
-  .celluleStatut .statutEntete {
-    align-items: flex-end;
-    max-width: 100%;
-  }
-
-  .celluleStatut .etatDeploiement {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    white-space: normal;
-  }
-
-  .celluleUrl,
-  .celluleStatut,
-  .celluleActivite,
-  .celluleSite {
-    min-width: 0;
-    max-width: none;
-  }
-
-  .actionsGroupe {
-    width: 100%;
-  }
-
-  .colActions {
-    width: auto;
-    min-width: 0;
-    text-align: left;
   }
 }
 

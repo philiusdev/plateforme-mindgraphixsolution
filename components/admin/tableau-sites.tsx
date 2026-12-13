@@ -1665,584 +1665,543 @@ export function PanneauSites({
               ) : null}
             </EtatVide>
           ) : (
-            <div className={styles.tableauCarte}>
-              <div className={styles.tableauWrapper}>
-                <table className={styles.tableau}>
-                  <caption className="visually-hidden">Liste des sites clients</caption>
-                  <thead>
-                    <tr>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          filtres.tri === "name" ? (filtres.sens === "desc" ? "descending" : "ascending") : "none"
-                        }>
-                        <button
-                          type="button"
-                          className={`${styles.thTri} ${filtres.tri === "name" ? styles.thTriActif : ""}`}
-                          onClick={() => onFiltres(prochainTri(filtres.tri, filtres.sens, "name", "name"))}>
-                          Site
-                          <span className={styles.flecheTri} aria-hidden="true">
-                            {filtres.tri === "name" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
+            <>
+            <p className="visually-hidden">Liste des sites clients</p>
+            <div className={styles.barreTri} role="group" aria-label="Tri des sites">
+              <span className={styles.barreTriLibelle}>Trier</span>
+              <button
+                type="button"
+                className={`${styles.thTri} ${filtres.tri === "name" ? styles.thTriActif : ""}`}
+                aria-pressed={filtres.tri === "name"}
+                onClick={() => onFiltres(prochainTri(filtres.tri, filtres.sens, "name", "name"))}>
+                Nom
+                <span className={styles.flecheTri} aria-hidden="true">
+                  {filtres.tri === "name" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.thTri} ${filtres.tri === "last_seen_at" ? styles.thTriActif : ""}`}
+                aria-pressed={filtres.tri === "last_seen_at"}
+                onClick={() => onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name"))}>
+                Dernier appel
+                <span className={styles.flecheTri} aria-hidden="true">
+                  {filtres.tri === "last_seen_at" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
+                </span>
+              </button>
+            </div>
+            <ul className={styles.grilleCartes}>
+              {sites.map((site) => {
+                const urlSite = urlHttpExterne(site.url);
+                const repo = site.deploiement?.github_repository;
+                const menuEstOuvert = menuOuvertId === site.id;
+                const creationPossible =
+                  peutProvisionnerSites &&
+                  !site.archived_at &&
+                  !repo &&
+                  !site.deploiement?.vercel_project_id;
+                const urlReelle = !adressePubliqueInvalide(site.url);
+                const suggestionsSite = suggestionsParSite[site.id] ?? null;
+                const executables = propositionsExecutables(
+                  site,
+                  {
+                    peutProvisionner: peutProvisionnerSites,
+                    peutModifier: peutModifierSites,
+                    peutDeployer: peutDeployerVercel,
+                  },
+                  suggestionsChargeesPour[site.id] === true,
+                  suggestionsSite,
+                );
+                const primaire = executables[0] ?? null;
+                const propositionsSecondaires = executables.slice(1);
+                const activite = libellesActiviteSite(site.actif, site.last_seen_at);
+                // Deux faits distincts par fournisseur : le rattachement
+                // en base (l'identifiant de la ligne) et la connexion
+                // prouvee dans les payloads deja charges. Pour GitHub, la
+                // liste ne charge aucune verification fournisseur : ni
+                // preuve ni cause ne sont donc passees. Pour Vercel, seules
+                // la cause explicite du sondage status et son champ
+                // `synchronise` deja memorises font foi — le statut en
+                // base de la ligne ne prouve pas une connexion recente.
+                const decisionGithub = decisionLiaisonFournisseur({
+                  present: Boolean(repo),
+                  titreAbsent: "Aucun dépôt GitHub référencé pour ce site",
+                  titreLieNonVerifie: repo
+                    ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
+                    : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
+                });
+                const causeStatutVercel = causesStatutParSite[site.id] ?? null;
+                const decisionVercel = decisionLiaisonFournisseur({
+                  present: Boolean(site.deploiement?.vercel_project_id),
+                  preuveVerifiee: synchronisationVercelParSite[site.id] === true,
+                  causeCourte: causeStatutVercel
+                    ? libelleCauseStatutSite(causeStatutVercel)
+                    : synchronisationVercelParSite[site.id] === false
+                      ? "État Vercel non synchronisé"
+                      : null,
+                  jetonVercelInvalide: estCauseJetonVercelInvalide(causeStatutVercel),
+                  titreAbsent: "Aucun projet Vercel référencé pour ce site",
+                  titreLieNonVerifie: site.deploiement?.vercel_project_id
+                    ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
+                    : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
+                  titreConnecte: site.deploiement?.vercel_project_id
+                    ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; fournisseur interrogé avec succès lors de la dernière synchronisation depuis cette liste`
+                    : undefined,
+                });
+
+                return (
+                  <li key={site.id} className={styles.carteEmplacement}>
+                    <article className={styles.carteSite} aria-labelledby={`carte-site-nom-${site.id}`}>
+                      <header className={styles.carteEntete}>
+                        <span className={styles.avatar} data-type={site.site_type} aria-hidden="true">
+                          {initialesSite(site.name)}
+                        </span>
+                        <div className={styles.siteIdentite}>
+                          <h3 id={`carte-site-nom-${site.id}`} className={styles.nomSite} title={site.name}>
+                            {site.name}
+                          </h3>
+                          <span className={styles.clientSite}>
+                            {site.tenant?.name ?? "Espace client inconnu"}
+                            {site.tenant?.slug ? ` · ${site.tenant.slug}` : ""}
                           </span>
-                        </button>
-                      </th>
-                      <th scope="col">Statut / Liaison</th>
-                      <th scope="col">URL / Domaine</th>
-                      <th
-                        scope="col"
-                        aria-sort={
-                          filtres.tri === "last_seen_at"
-                            ? filtres.sens === "desc"
-                              ? "descending"
-                              : "ascending"
-                            : "none"
-                        }>
-                        <button
-                          type="button"
-                          className={`${styles.thTri} ${filtres.tri === "last_seen_at" ? styles.thTriActif : ""}`}
-                          onClick={() =>
-                            onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name"))
-                          }>
-                          Dernier appel
-                          <span className={styles.flecheTri} aria-hidden="true">
-                            {filtres.tri === "last_seen_at" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
+                          <span className={styles.metaSite}>
+                            <code className={styles.versionCode}>{site.template_version || "—"}</code>
+                            <span className={styles.typePill}>{libelleTypeSite(site.site_type)}</span>
                           </span>
-                        </button>
-                      </th>
-                      <th scope="col" className={styles.colActions}>
-                        <span className="visually-hidden">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sites.map((site) => {
-                      const urlSite = urlHttpExterne(site.url);
-                      const repo = site.deploiement?.github_repository;
-                      const menuEstOuvert = menuOuvertId === site.id;
-                      const creationPossible =
-                        peutProvisionnerSites &&
-                        !site.archived_at &&
-                        !repo &&
-                        !site.deploiement?.vercel_project_id;
-                      const urlReelle = !adressePubliqueInvalide(site.url);
-                      const suggestionsSite = suggestionsParSite[site.id] ?? null;
-                      const executables = propositionsExecutables(
-                        site,
-                        {
-                          peutProvisionner: peutProvisionnerSites,
-                          peutModifier: peutModifierSites,
-                          peutDeployer: peutDeployerVercel,
-                        },
-                        suggestionsChargeesPour[site.id] === true,
-                        suggestionsSite,
-                      );
-                      const primaire = executables[0] ?? null;
-                      const propositionsSecondaires = executables.slice(1);
-                      const activite = libellesActiviteSite(site.actif, site.last_seen_at);
-                      // Deux faits distincts par fournisseur : le rattachement
-                      // en base (l'identifiant de la ligne) et la connexion
-                      // prouvee dans les payloads deja charges. Pour GitHub, la
-                      // liste ne charge aucune verification fournisseur : ni
-                      // preuve ni cause ne sont donc passees. Pour Vercel, seules
-                      // la cause explicite du sondage status et son champ
-                      // `synchronise` deja memorises font foi — le statut en
-                      // base de la ligne ne prouve pas une connexion recente.
-                      const decisionGithub = decisionLiaisonFournisseur({
-                        present: Boolean(repo),
-                        titreAbsent: "Aucun dépôt GitHub référencé pour ce site",
-                        titreLieNonVerifie: repo
-                          ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
-                          : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
-                      });
-                      const causeStatutVercel = causesStatutParSite[site.id] ?? null;
-                      const decisionVercel = decisionLiaisonFournisseur({
-                        present: Boolean(site.deploiement?.vercel_project_id),
-                        preuveVerifiee: synchronisationVercelParSite[site.id] === true,
-                        causeCourte: causeStatutVercel
-                          ? libelleCauseStatutSite(causeStatutVercel)
-                          : synchronisationVercelParSite[site.id] === false
-                            ? "État Vercel non synchronisé"
-                            : null,
-                        jetonVercelInvalide: estCauseJetonVercelInvalide(causeStatutVercel),
-                        titreAbsent: "Aucun projet Vercel référencé pour ce site",
-                        titreLieNonVerifie: site.deploiement?.vercel_project_id
-                          ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; accès, domaine et protection publique non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
-                          : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
-                        titreConnecte: site.deploiement?.vercel_project_id
-                          ? `Projet Vercel ${site.deploiement.vercel_project_id} référencé pour ce site ; fournisseur interrogé avec succès lors de la dernière synchronisation depuis cette liste`
-                          : undefined,
-                      });
+                          {site.archived_at && (
+                            <span className={styles.noteArchive}>
+                              {site.public_access_disabled
+                                ? site.public_access_verified
+                                  ? "URL publique bloquée et vérifiée · "
+                                  : "Protection Vercel enregistrée · URL à vérifier · "
+                                : site.url || site.deploiement?.vercel_project_id
+                                  ? "Ancienne archive · public à vérifier · "
+                                  : "Archivé · "}
+                              {displayDate(site.archived_at)}
+                            </span>
+                          )}
+                        </div>
+                        <span className={styles.carteBadge}>{etatSiteBadge(site)}</span>
+                      </header>
 
-                      return (
-                        <tr key={site.id}>
-                          <td data-label="Site" className={styles.celluleSite}>
-                            <div className={styles.siteCellule}>
-                              <span className={styles.avatar} data-type={site.site_type} aria-hidden="true">
-                                {initialesSite(site.name)}
-                              </span>
-                              <div className={styles.siteIdentite}>
-                                <span className={styles.nomSite} title={site.name}>
-                                  {site.name}
-                                </span>
-                                <span className={styles.clientSite}>
-                                  {site.tenant?.name ?? "Espace client inconnu"}
-                                  {site.tenant?.slug ? ` · ${site.tenant.slug}` : ""}
-                                </span>
-                                {/* La version et le type vivent sous le nom, comme les
-                                    metadonnees d'un projet : leur colonne poussait le
-                                    tableau hors du cadre a 1440 px, et la colonne
-                                    d'actions collee au bord la recouvrait. */}
-                                <span className={styles.metaSite}>
-                                  <code className={styles.versionCode}>{site.template_version || "—"}</code>
-                                  <span className={styles.typePill}>{libelleTypeSite(site.site_type)}</span>
-                                </span>
-                                {site.archived_at && (
-                                  <span className={styles.noteArchive}>
-                                    {site.public_access_disabled
-                                      ? site.public_access_verified
-                                        ? "URL publique bloquée et vérifiée · "
-                                        : "Protection Vercel enregistrée · URL à vérifier · "
-                                      : site.url || site.deploiement?.vercel_project_id
-                                        ? "Ancienne archive · public à vérifier · "
-                                        : "Archivé · "}
-                                    {displayDate(site.archived_at)}
-                                  </span>
-                                )}
-                              </div>
+                      {site.url && urlSite && urlReelle ? (
+                        <div className={styles.urlBloc}>
+                          {site.archived_at ? (
+                            <span className={styles.valeurAbsente}>
+                              {site.url.replace(/^https?:\/\//, "")}
+                              {site.public_access_disabled
+                                ? " · protection Vercel enregistrée, URL à vérifier"
+                                : " · accès public à vérifier"}
+                            </span>
+                          ) : (
+                            <div className={styles.urlLigne}>
+                              <a
+                                href={urlSite}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className={styles.lienSite}>
+                                {site.url.replace(/^https?:\/\//, "")}
+                                <Icone nom="fleche-externe" taille={12} />
+                              </a>
+                              <BoutonCopie texte={urlSite} libelle="Copier" />
                             </div>
-                          </td>
+                          )}
+                          <div className={styles.domaineMeta}>
+                            {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
+                            {site.domain_expires_at ? (
+                              <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : site.url ? (
+                        <div className={styles.urlBloc}>
+                          <span className={styles.valeurAbsente}>{site.url} · adresse à corriger</span>
+                          <div className={styles.domaineMeta}>
+                            {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
+                            {site.domain_expires_at ? (
+                              <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className={styles.urlBloc}>
+                          <span className={styles.valeurAbsente}>Adresse non configurée</span>
+                          <span className={styles.dateMeta}>Aucun domaine suivi</span>
+                        </div>
+                      )}
 
-                          <td data-label="Statut / Liaison" className={styles.celluleStatut}>
-                            <div className={styles.statutEntete}>
-                              {etatSiteBadge(site)}
-                              {site.deploiement?.vercel_project_id
-                                ? etatDeploiement(
-                                    site.deploiement.statut,
-                                    site.deploiement.updated_at,
-                                    causesStatutParSite[site.id] ?? null,
-                                  )
-                                : null}
-                            </div>
-                            <div className={styles.liaisonLigne}>
-                              <span
-                                className={styles.liaisonItem}
-                                title={decisionGithub.titre}>
-                                <span
-                                  className={styles.pointLiaison}
-                                  data-ton={decisionGithub.ton}
-                                  aria-hidden="true"
-                                />
-                                GitHub · {decisionGithub.libelle}
-                              </span>
-                              <span
-                                className={styles.liaisonItem}
-                                title={decisionVercel.titre}>
-                                <span
-                                  className={styles.pointLiaison}
-                                  data-ton={decisionVercel.ton}
-                                  aria-hidden="true"
-                                />
-                                Vercel · {decisionVercel.libelle}
-                                {decisionVercel.lienConnexionsFournisseurs ? (
-                                  <button
-                                    className={styles.lienCauseDeploiement}
-                                    type="button"
-                                    onClick={() => onNavigate("development")}>
-                                    Voir Connexions fournisseurs
-                                  </button>
-                                ) : null}
-                              </span>
-                            </div>
-                          </td>
+                      {site.deploiement?.vercel_project_id ? (
+                        <div className={styles.ligneDeploiement}>
+                          {etatDeploiement(
+                            site.deploiement.statut,
+                            site.deploiement.updated_at,
+                            causesStatutParSite[site.id] ?? null,
+                          )}
+                        </div>
+                      ) : null}
 
-                          <td data-label="URL / Domaine" className={styles.celluleUrl}>
-                            {site.url && urlSite && urlReelle ? (
-                              <div className={styles.urlBloc}>
-                                {site.archived_at ? (
-                                  <span className={styles.valeurAbsente}>
-                                    {site.url.replace(/^https?:\/\//, "")}
-                                    {site.public_access_disabled
-                                      ? " · protection Vercel enregistrée, URL à vérifier"
-                                      : " · accès public à vérifier"}
-                                  </span>
-                                ) : (
-                                  <div className={styles.urlLigne}>
-                                    <a
-                                      href={urlSite}
-                                      target="_blank"
-                                      rel="noreferrer noopener"
-                                      className={styles.lienSite}>
-                                      {site.url.replace(/^https?:\/\//, "")}
-                                      <Icone nom="fleche-externe" taille={12} />
-                                    </a>
-                                    <BoutonCopie texte={urlSite} libelle="Copier" />
-                                  </div>
-                                )}
-                                <div className={styles.domaineMeta}>
-                                  {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
-                                  {/* Sans echeance, la pastille dit deja « Non renseignee » :
-                                      la date vide la repetait a cote. */}
-                                  {site.domain_expires_at ? (
-                                    <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
-                                  ) : null}
-                                </div>
-                              </div>
-                            ) : site.url ? (
-                              <div className={styles.urlBloc}>
-                                {/* L'adresse en base, telle quelle — jamais reconstruite ni liee quand elle est fictive. */}
-                                <span className={styles.valeurAbsente}>{site.url} · adresse à corriger</span>
-                                <div className={styles.domaineMeta}>
-                                  {badgeExpirationPourSite(site, peutModifierSites ? ouvrirEditionExpiration : undefined)}
-                                  {site.domain_expires_at ? (
-                                    <span className={styles.dateMeta}>{displayDateSeule(site.domain_expires_at)}</span>
-                                  ) : null}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className={styles.urlBloc}>
-                                <span className={styles.valeurAbsente}>Adresse non configurée</span>
-                                <span className={styles.dateMeta}>Aucun domaine suivi</span>
-                              </div>
-                            )}
-                          </td>
+                      <div className={styles.liaisonLigne}>
+                        <span
+                          className={styles.liaisonItem}
+                          title={decisionGithub.titre}>
+                          <span
+                            className={styles.pointLiaison}
+                            data-ton={decisionGithub.ton}
+                            aria-hidden="true"
+                          />
+                          GitHub · {decisionGithub.libelle}
+                        </span>
+                        <span
+                          className={styles.liaisonItem}
+                          title={decisionVercel.titre}>
+                          <span
+                            className={styles.pointLiaison}
+                            data-ton={decisionVercel.ton}
+                            aria-hidden="true"
+                          />
+                          Vercel · {decisionVercel.libelle}
+                          {decisionVercel.lienConnexionsFournisseurs ? (
+                            <button
+                              className={styles.lienCauseDeploiement}
+                              type="button"
+                              onClick={() => onNavigate("development")}>
+                              Voir Connexions fournisseurs
+                            </button>
+                          ) : null}
+                        </span>
+                      </div>
 
-                          <td data-label="Dernier appel authentifié" className={styles.celluleActivite}>
-                            <div className={styles.activite}>
-                              <span
-                                className={`${styles.pointActivite} ${site.actif ? styles.pointActiviteActif : ""}`}
-                                aria-hidden="true"
+                      <div className={styles.activite} aria-label={`Dernier appel authentifié : ${activite.titre}`}>
+                        <span
+                          className={`${styles.pointActivite} ${site.actif ? styles.pointActiviteActif : ""}`}
+                          aria-hidden="true"
+                        />
+                        <div className={styles.activiteTexte}>
+                          <span className={styles.activiteTitre}>{activite.titre}</span>
+                          <span
+                            className={`${styles.activiteDate} ${activite.sousTexte ? styles.activiteSousTexte : ""}`}>
+                            {site.last_seen_at ? (
+                              <Horodatage
+                                valeur={site.last_seen_at}
+                                prefixe={activite.prefixeDate ?? undefined}
                               />
-                              <div className={styles.activiteTexte}>
-                                <span className={styles.activiteTitre}>{activite.titre}</span>
-                                <span
-                                  className={`${styles.activiteDate} ${activite.sousTexte ? styles.activiteSousTexte : ""}`}>
-                                  {site.last_seen_at ? (
-                                    <Horodatage
-                                      valeur={site.last_seen_at}
-                                      prefixe={activite.prefixeDate ?? undefined}
-                                    />
-                                  ) : (
-                                    activite.sousTexte
-                                  )}
-                                </span>
-                              </div>
+                            ) : (
+                              activite.sousTexte
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      <footer className={styles.cartePied}>
+                        {primaire && (
+                          <button
+                            className={styles.boutonProposition}
+                            type="button"
+                            disabled={actionEnCours === site.id}
+                            title={`Action proposée pour ${site.name} : ${primaire.libelle}`}
+                            aria-label={`Action proposée pour ${site.name} : ${primaire.libelle}`}
+                            onClick={() => void lancerExecutable(site, primaire)}>
+                            <Icone nom={iconeProposition(primaire.kind)} taille={14} />
+                            {primaire.libelle}
+                          </button>
+                        )}
+                        <div className={styles.carteActionsSecondaires}>
+                          {site.archived_at && peutModifierSites && (
+                            <button
+                              className={styles.boutonFiche}
+                              type="button"
+                              disabled={actionEnCours === site.id}
+                              onClick={() => confirmerArchivage(site)}
+                            >
+                              <Icone nom="restaurer" taille={14} />
+                              Réactiver
+                            </button>
+                          )}
+                          {site.deploiement?.vercel_project_id && site.deploiement.statut === null && (
+                            <button
+                              className={styles.boutonFiche}
+                              type="button"
+                              disabled={actionEnCours === site.id}
+                              title={`Resynchroniser l’état Vercel de ${site.name}`}
+                              onClick={() => void resynchroniserStatutSite(site)}>
+                              <Icone nom="restaurer" taille={14} />
+                              Resynchroniser
+                            </button>
+                          )}
+                          {roleAutorisePermission(role, "sites.view") &&
+                            (site.joignable === "injoignable" || site.joignable === "inconnu") && (
+                            <button
+                              className={styles.boutonFiche}
+                              type="button"
+                              disabled={actionEnCours === site.id}
+                              title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`}
+                              onClick={() => void retesterSite(site)}>
+                              <Icone nom="activite" taille={14} />
+                              {actionEnCours === site.id ? "Sondage…" : "Retester"}
+                            </button>
+                          )}
+                          {urlSite && urlReelle && !site.archived_at && (
+                            <a
+                              href={urlSite}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className={styles.boutonIcone}
+                              aria-label={`Visiter le site ${site.name}`}
+                              title="Visiter le site">
+                              <Icone nom="fleche-externe" taille={15} />
+                            </a>
+                          )}
+                          <button
+                            className={styles.boutonFiche}
+                            type="button"
+                            onClick={() => ouvrirFiche(site)}>
+                            <Icone nom="fichier" taille={14} />
+                            Fiche
+                          </button>
+                          <button
+                            className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
+                            ref={menuEstOuvert ? boutonMenuActif : undefined}
+                            type="button"
+                            data-menu-site={site.id}
+                            aria-label={`Actions pour ${site.name}`}
+                            title={`Afficher les actions de ${site.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuEstOuvert}
+                            aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
+                            onClick={(evenement) => basculerMenu(site, evenement)}>
+                            <Icone nom="more" taille={17} />
+                            <span className={styles.libelleMenuActions}>Options</span>
+                          </button>
+                        </div>
+
+                        {menuEstOuvert && menuPosition && typeof document !== "undefined" &&
+                          createPortal(
+                          <div
+                            className={styles.menuActionsDropdown}
+                            id={`menu-actions-${site.id}`}
+                            data-site-actions-menu={site.id}
+                            ref={menuActionsActif}
+                            style={{ top: menuPosition.top, left: menuPosition.left }}
+                            role="menu"
+                            aria-label={`Actions pour ${site.name}`}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Escape") return;
+                              event.stopPropagation();
+                              boutonMenuActif.current?.focus();
+                              boutonMenuActif.current = null;
+                              menuActionsActif.current = null;
+                              setMenuOuvertId(null);
+                            }}>
+                            <div className={styles.menuEntete}>
+                              <strong>{site.name}</strong>
+                              <span>{site.tenant?.name ?? "Espace client inconnu"}</span>
                             </div>
-                          </td>
 
+                            {suggestionsEnChargementPour[site.id] && (
+                              <p className={styles.menuSuggestionNote} role="status">
+                                Détection du projet Vercel et du dépôt GitHub…
+                              </p>
+                            )}
+                            {suggestionsErreurParSite[site.id] && (
+                              <p className={styles.menuSuggestionErreur} role="alert">
+                                {suggestionsErreurParSite[site.id]}
+                              </p>
+                            )}
+                            {suggestionsSite?.avertissements.map((avertissement) => (
+                              <p key={avertissement} className={styles.menuSuggestionNote}>
+                                {avertissement}
+                              </p>
+                            ))}
 
-                          <td data-label="Actions" className={styles.celluleActions}>
-                            <div className={styles.actionsGroupe}>
-                              {site.archived_at && peutModifierSites && (
-                                <button
-                                  className={styles.boutonFiche}
-                                  type="button"
-                                  disabled={actionEnCours === site.id}
-                                  onClick={() => confirmerArchivage(site)}
-                                >
-                                  <Icone nom="restaurer" taille={14} />
-                                  Réactiver
-                                </button>
-                              )}
-                              {primaire && (
-                                <button
-                                  className={styles.boutonProposition}
-                                  type="button"
-                                  disabled={actionEnCours === site.id}
-                                  title={`Action proposée pour ${site.name} : ${primaire.libelle}`}
-                                  aria-label={`Action proposée pour ${site.name} : ${primaire.libelle}`}
-                                  onClick={() => void lancerExecutable(site, primaire)}>
-                                  <Icone nom={iconeProposition(primaire.kind)} taille={14} />
-                                  {primaire.libelle}
-                                </button>
-                              )}
-                              {site.deploiement?.vercel_project_id && site.deploiement.statut === null && (
-                                <button
-                                  className={styles.boutonFiche}
-                                  type="button"
-                                  disabled={actionEnCours === site.id}
-                                  title={`Resynchroniser l’état Vercel de ${site.name}`}
-                                  onClick={() => void resynchroniserStatutSite(site)}>
-                                  <Icone nom="restaurer" taille={14} />
-                                  Resynchroniser
-                                </button>
-                              )}
-                              {roleAutorisePermission(role, "sites.view") &&
-                                (site.joignable === "injoignable" || site.joignable === "inconnu") && (
-                                <button
-                                  className={styles.boutonFiche}
-                                  type="button"
-                                  disabled={actionEnCours === site.id}
-                                  title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`}
-                                  onClick={() => void retesterSite(site)}>
-                                  <Icone nom="activite" taille={14} />
-                                  {actionEnCours === site.id ? "Sondage…" : "Retester"}
-                                </button>
-                              )}
-                              {urlSite && urlReelle && !site.archived_at && (
-                                <a
-                                  href={urlSite}
-                                  target="_blank"
-                                  rel="noreferrer noopener"
-                                  className={styles.boutonIcone}
-                                  aria-label={`Visiter le site ${site.name}`}
-                                  title="Visiter le site">
-                                  <Icone nom="fleche-externe" taille={15} />
-                                </a>
-                              )}
+                            <button
+                              className={styles.menuItem}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMenuOuvertId(null);
+                                ouvrirFiche(site);
+                              }}>
+                              <Icone nom="fichier" taille={14} />
+                              Ouvrir la fiche du site
+                            </button>
+
+                            {propositionsSecondaires.map((proposition) => (
                               <button
-                                className={styles.boutonFiche}
+                                key={`${proposition.kind}-${proposition.mode}`}
+                                className={styles.menuItem}
                                 type="button"
-                                onClick={() => ouvrirFiche(site)}>
-                                <Icone nom="fichier" taille={14} />
-                                Fiche
+                                role="menuitem"
+                                disabled={actionEnCours === site.id}
+                                onClick={() => void lancerExecutable(site, proposition)}>
+                                <Icone nom={iconeProposition(proposition.kind)} taille={14} />
+                                {proposition.libelle}
                               </button>
-                              <button
-                                className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
-                                ref={menuEstOuvert ? boutonMenuActif : undefined}
-                                type="button"
-                                data-menu-site={site.id}
-                                aria-label={`Actions pour ${site.name}`}
-                                title={`Afficher les actions de ${site.name}`}
-                                aria-haspopup="menu"
-                                aria-expanded={menuEstOuvert}
-                                aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
-                                onClick={(evenement) => basculerMenu(site, evenement)}>
-                                <Icone nom="more" taille={17} />
-                                <span className={styles.libelleMenuActions}>Options</span>
-                              </button>
-                            </div>
+                            ))}
 
-                            {menuEstOuvert && menuPosition && typeof document !== "undefined" &&
-                              createPortal(
-                              <div
-                                className={styles.menuActionsDropdown}
-                                id={`menu-actions-${site.id}`}
-                                data-site-actions-menu={site.id}
-                                ref={menuActionsActif}
-                                style={{ top: menuPosition.top, left: menuPosition.left }}
-                                role="menu"
-                                aria-label={`Actions pour ${site.name}`}
-                                onKeyDown={(event) => {
-                                  if (event.key !== "Escape") return;
-                                  event.stopPropagation();
-                                  boutonMenuActif.current?.focus();
-                                  boutonMenuActif.current = null;
-                                  menuActionsActif.current = null;
-                                  setMenuOuvertId(null);
-                                }}>
-                                <div className={styles.menuEntete}>
-                                  <strong>{site.name}</strong>
-                                  <span>{site.tenant?.name ?? "Espace client inconnu"}</span>
-                                </div>
-
-                                {suggestionsEnChargementPour[site.id] && (
-                                  <p className={styles.menuSuggestionNote} role="status">
-                                    Détection du projet Vercel et du dépôt GitHub…
-                                  </p>
-                                )}
-                                {suggestionsErreurParSite[site.id] && (
-                                  <p className={styles.menuSuggestionErreur} role="alert">
-                                    {suggestionsErreurParSite[site.id]}
-                                  </p>
-                                )}
-                                {suggestionsSite?.avertissements.map((avertissement) => (
-                                  <p key={avertissement} className={styles.menuSuggestionNote}>
-                                    {avertissement}
-                                  </p>
-                                ))}
-
+                            {peutModifierSites && !site.archived_at && (
+                              <>
                                 <button
                                   className={styles.menuItem}
                                   type="button"
                                   role="menuitem"
                                   onClick={() => {
                                     setMenuOuvertId(null);
-                                    ouvrirFiche(site);
+                                    setEdition({ site, champ: "nom", valeur: site.name });
                                   }}>
-                                  <Icone nom="fichier" taille={14} />
-                                  Ouvrir la fiche du site
+                                  <Icone nom="stylo" taille={14} />
+                                  Renommer
                                 </button>
+                                <button
+                                  className={styles.menuItem}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuOuvertId(null);
+                                    setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
+                                  }}>
+                                  <Icone nom="lien" taille={14} />
+                                  Modifier l’adresse
+                                </button>
+                                <button
+                                  className={styles.menuItem}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuOuvertId(null);
+                                    setEdition({
+                                      site,
+                                      champ: "expiration",
+                                      valeur: site.domain_expires_at ?? "",
+                                    });
+                                  }}>
+                                  <Icone nom="calendrier" taille={14} />
+                                  Échéance du domaine
+                                </button>
+                              </>
+                            )}
 
-                                {propositionsSecondaires.map((proposition) => (
+                            {!site.archived_at && (
+                              <>
+                                {peutGererIdentifiants && (
                                   <button
-                                    key={`${proposition.kind}-${proposition.mode}`}
                                     className={styles.menuItem}
                                     type="button"
                                     role="menuitem"
                                     disabled={actionEnCours === site.id}
-                                    onClick={() => void lancerExecutable(site, proposition)}>
-                                    <Icone nom={iconeProposition(proposition.kind)} taille={14} />
-                                    {proposition.libelle}
-                                  </button>
-                                ))}
-
-                                {peutModifierSites && !site.archived_at && (
-                                  <>
-                                    <button
-                                      className={styles.menuItem}
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setMenuOuvertId(null);
-                                        setEdition({ site, champ: "nom", valeur: site.name });
-                                      }}>
-                                      <Icone nom="stylo" taille={14} />
-                                      Renommer
-                                    </button>
-                                    <button
-                                      className={styles.menuItem}
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setMenuOuvertId(null);
-                                        setEdition({ site, champ: "adresse", valeur: site.url ?? "", viaLiaison: true });
-                                      }}>
-                                      <Icone nom="lien" taille={14} />
-                                      Modifier l’adresse
-                                    </button>
-                                    <button
-                                      className={styles.menuItem}
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setMenuOuvertId(null);
-                                        setEdition({
-                                          site,
-                                          champ: "expiration",
-                                          valeur: site.domain_expires_at ?? "",
-                                        });
-                                      }}>
-                                      <Icone nom="calendrier" taille={14} />
-                                      Échéance du domaine
-                                    </button>
-                                  </>
-                                )}
-
-                                {!site.archived_at && (
-                                  <>
-                                    {peutGererIdentifiants && (
-                                      <button
-                                        className={styles.menuItem}
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={actionEnCours === site.id}
-                                        onClick={() => {
-                                          setMenuOuvertId(null);
-                                          confirmer({
-                                            titre: `Créer ou renouveler les identifiants de « ${site.name} » ?`,
-                                            description: "Le site reçoit une nouvelle clé et un nouveau secret ; les anciens sont immédiatement révoqués. S’il n’en avait pas, la plateforme en crée. Les valeurs sont affichées une seule fois.",
-                                            libelleConfirmer: "Créer ou renouveler",
-                                            ton: "rouge",
-                                            action: () => renouvelerIdentifiants(site),
-                                          });
-                                        }}>
-                                        <Icone nom="cle" taille={14} />
-                                        Créer ou renouveler les clés
-                                      </button>
-                                    )}
-                                    {creationPossible && (
-                                      <button
-                                        className={styles.menuItem}
-                                        type="button"
-                                        role="menuitem"
-                                        disabled={
-                                          actionEnCours === site.id ||
-                                          !adresseCompatibleAvecProjet(site.url, site.name) ||
-                                          !nomProjetSite(site.name)
-                                        }
-                                        title={
-                                          !adresseCompatibleAvecProjet(site.url, site.name)
-                                            ? "L’adresse publique actuelle doit être modifiée avant de créer le projet."
-                                            : undefined
-                                        }
-                                        onClick={() => {
-                                          setMenuOuvertId(null);
-                                          confirmerCreationProjet(site);
-                                        }}>
-                                        <Icone nom="eclair" taille={14} />
-                                        Créer le projet
-                                      </button>
-                                    )}
-                                    {/* Note texte non interactive : elle explique pourquoi « Creer le projet »
-                                        est desactive au-dessus, sans se presenter comme une action du menu. */}
-                                    {creationPossible && !adresseCompatibleAvecProjet(site.url, site.name) && (
-                                      <p className={styles.menuSuggestionNote}>
-                                        <Icone nom="alerte" taille={14} /> Adresse existante à conserver — elle ne sera jamais remplacée automatiquement.
-                                      </p>
-                                    )}
-                                  </>
-                                )}
-
-                                {(peutModifierSites || roleAutorisePermission(role, "dossier_tracking.view")) && (
-                                  <div className={styles.menuSeparateur} aria-hidden="true" />
-                                )}
-
-                                {roleAutorisePermission(role, "dossier_tracking.view") && (
-                                  <div className={styles.menuSuivi}>
-                                    <SelecteurSuivi
-                                      id={site.id}
-                                      libelle={`le site ${site.name}`}
-                                      lectureSeule={!roleAutorisePermission(role, "dossier_tracking.manage")}
-                                    />
-                                  </div>
-                                )}
-
-                                {peutModifierSites && (
-                                  <button
-                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                                    type="button"
-                                    role="menuitem"
-                                    disabled={actionEnCours === site.id}
                                     onClick={() => {
                                       setMenuOuvertId(null);
-                                      confirmerArchivage(site);
+                                      confirmer({
+                                        titre: `Créer ou renouveler les identifiants de « ${site.name} » ?`,
+                                        description: "Le site reçoit une nouvelle clé et un nouveau secret ; les anciens sont immédiatement révoqués. S’il n’en avait pas, la plateforme en crée. Les valeurs sont affichées une seule fois.",
+                                        libelleConfirmer: "Créer ou renouveler",
+                                        ton: "rouge",
+                                        action: () => renouvelerIdentifiants(site),
+                                      });
                                     }}>
-                                    <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
-                                    {site.archived_at ? "Réactiver le site" : "Archiver le site"}
+                                    <Icone nom="cle" taille={14} />
+                                    Créer ou renouveler les clés
                                   </button>
                                 )}
-                                {role === "owner" && site.archived_at && (
+                                {creationPossible && (
                                   <button
-                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                    className={styles.menuItem}
                                     type="button"
                                     role="menuitem"
-                                    disabled={actionEnCours === site.id}
+                                    disabled={
+                                      actionEnCours === site.id ||
+                                      !adresseCompatibleAvecProjet(site.url, site.name) ||
+                                      !nomProjetSite(site.name)
+                                    }
+                                    title={
+                                      !adresseCompatibleAvecProjet(site.url, site.name)
+                                        ? "L’adresse publique actuelle doit être modifiée avant de créer le projet."
+                                        : undefined
+                                    }
                                     onClick={() => {
                                       setMenuOuvertId(null);
-                                      confirmerSuppressionSite(site);
+                                      confirmerCreationProjet(site);
                                     }}>
-                                    <Icone nom="archive" taille={14} />
-                                    Supprimer le site définitivement
+                                    <Icone nom="eclair" taille={14} />
+                                    Créer le projet
                                   </button>
                                 )}
-                                {role === "owner" && site.tenant?.slug && (
-                                  <button
-                                    className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                                    type="button"
-                                    role="menuitem"
-                                    disabled={actionEnCours === site.id || !site.archived_at}
-                                    title={!site.archived_at ? "Archivez d’abord ce site et tous les autres sites de cet espace." : undefined}
-                                    onClick={() => {
-                                      setMenuOuvertId(null);
-                                      confirmerSuppressionEspace(site);
-                                    }}>
-                                    <Icone nom="archive" taille={14} />
-                                    Supprimer le client définitivement
-                                  </button>
+                                {creationPossible && !adresseCompatibleAvecProjet(site.url, site.name) && (
+                                  <p className={styles.menuSuggestionNote}>
+                                    <Icone nom="alerte" taille={14} /> Adresse existante à conserver — elle ne sera jamais remplacée automatiquement.
+                                  </p>
                                 )}
-
-                              </div>,
-                              document.body,
-                              `menu-site-${site.id}`,
+                              </>
                             )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+
+                            {(peutModifierSites || roleAutorisePermission(role, "dossier_tracking.view")) && (
+                              <div className={styles.menuSeparateur} aria-hidden="true" />
+                            )}
+
+                            {roleAutorisePermission(role, "dossier_tracking.view") && (
+                              <div className={styles.menuSuivi}>
+                                <SelecteurSuivi
+                                  id={site.id}
+                                  libelle={`le site ${site.name}`}
+                                  lectureSeule={!roleAutorisePermission(role, "dossier_tracking.manage")}
+                                />
+                              </div>
+                            )}
+
+                            {peutModifierSites && (
+                              <button
+                                className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                type="button"
+                                role="menuitem"
+                                disabled={actionEnCours === site.id}
+                                onClick={() => {
+                                  setMenuOuvertId(null);
+                                  confirmerArchivage(site);
+                                }}>
+                                <Icone nom={site.archived_at ? "restaurer" : "archive"} taille={14} />
+                                {site.archived_at ? "Réactiver le site" : "Archiver le site"}
+                              </button>
+                            )}
+                            {role === "owner" && site.archived_at && (
+                              <button
+                                className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                type="button"
+                                role="menuitem"
+                                disabled={actionEnCours === site.id}
+                                onClick={() => {
+                                  setMenuOuvertId(null);
+                                  confirmerSuppressionSite(site);
+                                }}>
+                                <Icone nom="archive" taille={14} />
+                                Supprimer le site définitivement
+                              </button>
+                            )}
+                            {role === "owner" && site.tenant?.slug && (
+                              <button
+                                className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                                type="button"
+                                role="menuitem"
+                                disabled={actionEnCours === site.id || !site.archived_at}
+                                title={!site.archived_at ? "Archivez d’abord ce site et tous les autres sites de cet espace." : undefined}
+                                onClick={() => {
+                                  setMenuOuvertId(null);
+                                  confirmerSuppressionEspace(site);
+                                }}>
+                                <Icone nom="archive" taille={14} />
+                                Supprimer le client définitivement
+                              </button>
+                            )}
+
+                          </div>,
+                          document.body,
+                          `menu-site-${site.id}`,
+                        )}
+                      </footer>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+            </>
           )
         ) : (
           <div className={styles.vueEspaces}>
