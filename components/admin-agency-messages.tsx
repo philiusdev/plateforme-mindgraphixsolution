@@ -202,13 +202,13 @@ export function MessagesDemandeAdmin({
                 <ol className={styles.messagesListe} aria-label={`Messages de la demande ${reference}`}>
                   {messages.map((message) => (
                     <li className={`${styles.message} ${styles[`message_${message.auteur}`]}`} key={message.id}>
-                      <p>{message.contenu}</p>
-                      <small>
+                      <p className={styles.messageAuteur}>
                         {message.auteur === "client" ? "Client" : message.auteur === "agent" ? "Agence" : "Système"}
-                        {" · "}{heure(message.created_at)}
+                        {" · "}<time dateTime={message.created_at}>{heure(message.created_at)}</time>
                         {message.auteur === "agent" && message.lu ? " · Lu par le client" : ""}
                         {message.auteur === "client" && message.lu ? " · Lu par l’agence" : ""}
-                      </small>
+                      </p>
+                      <p className={styles.messageTexte}>{message.contenu}</p>
                     </li>
                   ))}
                 </ol>

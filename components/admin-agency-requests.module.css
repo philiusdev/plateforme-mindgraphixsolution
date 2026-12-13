@@ -282,6 +282,14 @@
   color: var(--muted);
 }
 
+/*
+ * Le fil de conversation, dans le langage du chat vitrine : puits au fond,
+ * bulle du client blanche bordee a gauche, bulle de l'agence teinte orange
+ * a droite, auteur en accent-texte et heure en encre a 62 %. Le composer
+ * reste en bas du tiroir, colle au bord du deroulement (jamais par-dessus
+ * le clavier). Les couleurs passent par les jetons console avec repli sur
+ * les valeurs mesurees de la vitrine tant que le lot de jetons est absent.
+ */
 .messages {
   display: grid;
   gap: 10px;
@@ -293,6 +301,7 @@
 .messagesPanel {
   display: grid;
   gap: 12px;
+  font-family: var(--police-modele, var(--font-sans));
 }
 
 .messagesEntete {
@@ -310,41 +319,109 @@
 .messagesListe {
   display: grid;
   gap: 8px;
-  max-height: 320px;
-  overflow-y: auto;
   margin: 0;
-  padding: 0;
+  padding: 14px 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 20px;
+  background: var(--console-fond, var(--fond));
   list-style: none;
+  overscroll-behavior: contain;
 }
 
 .message {
-  max-width: min(90%, 560px);
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--carte);
+  max-width: min(85%, 560px);
+  padding: 11px 13px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 18px 18px 18px 6px;
+  background: var(--console-surface, var(--carte));
+  color: var(--console-encre, var(--ink));
+  box-shadow: 0 6px 16px -10px rgb(21 22 27 / 0.35);
 }
 
-.message p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.message small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.messageAuteur {
+  margin: 0 0 4px;
+  color: var(--console-accent-texte, #b33a00);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(html:not([data-theme="light"])) .messageAuteur {
+  color: var(--console-accent-texte, #ff8a2a);
+}
+
+.message_agent .messageAuteur {
+  text-align: end;
+}
+
+.messageAuteur time {
+  color: color-mix(in srgb, var(--console-encre, var(--ink)) 62%, transparent);
+  font-weight: 500;
+}
+
+.messageTexte {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .message_client { justify-self: start; }
-.message_agent { justify-self: end; background: var(--surface-2); }
+.message_agent {
+  justify-self: end;
+  border-color: color-mix(in srgb, var(--console-accent, #ff6b00) 38%, transparent);
+  border-radius: 18px 18px 6px 18px;
+  background: color-mix(in srgb, var(--console-accent, #ff6b00) 10%, var(--console-surface, var(--carte)));
+}
 .message_system { justify-self: center; }
 
+.message_agent + .message_agent {
+  margin-top: -4px;
+  border-top-right-radius: 8px;
+}
+
+.message_client + .message_client {
+  margin-top: -4px;
+  border-top-left-radius: 8px;
+}
+
 .messagesFormulaire {
+  position: sticky;
+  bottom: 0;
   display: grid;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 20px;
+  background: var(--console-fond, var(--fond));
+  box-shadow: 0 -6px 16px -12px rgb(21 22 27 / 0.35);
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.messagesFormulaire label {
+  color: var(--console-accent-texte, #b33a00);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+:global(html:not([data-theme="light"])) .messagesFormulaire label {
+  color: var(--console-accent-texte, #ff8a2a);
 }
 
 .messagesFormulaire textarea {
   width: 100%;
-  min-height: 84px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  color: var(--ink);
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 14px;
+  background: var(--console-surface, var(--carte));
+  color: var(--console-encre, var(--ink));
   font: inherit;
+  font-size: 15px;
   resize: vertical;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
@@ -354,9 +431,23 @@
 }
 
 .messagesFormulaire textarea:focus-visible {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+  outline: 3px solid var(--console-accent, #ff6b00);
+  outline-offset: 2px;
+  border-color: var(--console-accent, #ff6b00);
+  box-shadow: 0 0 0 5px rgb(255 107 0 / 0.18);
+}
+
+.messagesFormulaire button[type="submit"] {
+  min-width: 132px;
+  min-height: 48px;
+  border-radius: 999px;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .messagesFormulaire textarea {
+    transition: none;
+  }
 }
 
 /* Creation d'un devis en lignes, dans la fiche de la demande : une carte

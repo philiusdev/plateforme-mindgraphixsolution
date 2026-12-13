@@ -35,6 +35,7 @@ import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import styles from "./admin-agency-requests.module.css";
+import stylesChat from "./admin/panneau-demandes.module.css";
 import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
@@ -1325,6 +1326,11 @@ export function AdminAgencyRequests({
   // survivent ainsi a une relecture de la liste, qui ne les porte pas toujours.
   const [historiques, setHistoriques] = useState<Record<string, Evenement[]>>({});
   const [ouverts, setOuverts] = useState<Record<string, boolean>>({});
+  // Conversation affichee dans le panneau de droite : la fiche complete de
+  // la demande choisie y reste montee (cachee pour les autres, brouillons
+  // et saisies conserves). Aucune selection au depart : etat vide sobre.
+  const [selectionId, setSelectionId] = useState<string | null>(null);
+  const [filMobileOuvert, setFilMobileOuvert] = useState(false);
   // Demande epinglee depuis la recherche globale, relue par id : elle reste
   // affichee meme si la page courante ne la contient pas.
   const [demandeEpinglee, setDemandeEpinglee] = useState<Demande | null>(null);
@@ -1471,6 +1477,8 @@ export function AdminAgencyRequests({
         const evenements = lireEvenementsDe(enveloppe.evenements ?? brute?.evenements) ?? ligne.evenements ?? [];
         if (arret.signal.aborted) return;
         setDemandeEpinglee(ligne);
+        setSelectionId(idDemande);
+        setFilMobileOuvert(true);
         setHistoriques((current) => ({ ...current, [idDemande]: evenements }));
         // Pas d'ouverture de l'historique ici : la ligne epinglee passe
         // `ouvertAuMontage` a son fil de messages, qui s'ouvre pret a repondre.
@@ -1491,6 +1499,7 @@ export function AdminAgencyRequests({
     if (!clientAttendReponseNonce || attenteReponseTraitee.current === clientAttendReponseNonce) return;
     attenteReponseTraitee.current = clientAttendReponseNonce;
     setDemandeEpinglee(null);
+    setFilMobileOuvert(false);
     setOnglet("toutes");
     setFiltres((actuels) => ({
       ...actuels,
@@ -1572,6 +1581,12 @@ export function AdminAgencyRequests({
   );
   const pageVide = demandes.length === 0;
   const aTraiterVide = filtres.archive !== "archives" && onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
+  // La demande affichee a droite : le choix de l'agent, sinon la demande
+  // epinglee depuis la cloche ou la recherche quand elle est dans la page.
+  const selectionIdEffective =
+    (selectionId && visibles.some((demande) => demande.id === selectionId) ? selectionId : null)
+    ?? (demandeRechercheId && visibles.some((demande) => demande.id === demandeRechercheId) ? demandeRechercheId : null)
+    ?? (demandeEpinglee && visibles.some((demande) => demande.id === demandeEpinglee.id) ? demandeEpinglee.id : null);
   // Ce qui reste ailleurs. Ce n'est plus une troncature : la pagination va
   // chercher le reste, et c'est ce qu'il faut dire.
   const autresPages = pageAffichee ? Math.max(0, pagination.total - demandes.length) : 0;
@@ -2156,6 +2171,53 @@ export function AdminAgencyRequests({
             ids={demandeEpinglee && !demandes.some((demande) => demande.id === demandeEpinglee.id)
               ? [...demandes.map((demande) => demande.id), demandeEpinglee.id]
               : demandes.map((demande) => demande.id)}>
+          <div className={`${styles.liste} ${stylesChat.split}`} data-fil-ouvert={filMobileOuvert ? "true" : "false"}>
+            <div className={stylesChat.colonneListe}>
+              <ul className={stylesChat.conversations} aria-label="Conversations des demandes d’agence">
+                {visibles.map((demande) => (
+                  <li key={demande.id}>
+                    <button
+                      type="button"
+                      className={`${stylesChat.conversation} ${demande.id === selectionIdEffective ? stylesChat.conversationSelectionnee : ""}`}
+                      aria-current={demande.id === selectionIdEffective ? "true" : undefined}
+                      onClick={() => {
+                        setSelectionId(demande.id);
+                        setFilMobileOuvert(true);
+                      }}>
+                      <span className={`${stylesChat.avatar} ${stylesChat.avatarAgence}`} aria-hidden="true">
+                        {demande.requester_name.trim().charAt(0).toLocaleUpperCase("fr-FR") || "?"}
+                      </span>
+                      <span className={stylesChat.ligneCorps}>
+                        <span className={stylesChat.ligneHaut}>
+                          <strong>{demande.requester_name}</strong>
+                          <time>{anciennete(demande.created_at, maintenant)}</time>
+                        </span>
+                        <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
+                        <span className={stylesChat.meta}>
+                          <span className={stylesChat.pastilleCanal}>Demandes agence</span>
+                          {demande.client_attend_reponse === true ? (
+                            <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
+                          ) : null}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className={`${stylesChat.colonneFil} ${styles.liste}`}>
+              <button
+                type="button"
+                className={stylesChat.retourListe}
+                onClick={() => setFilMobileOuvert(false)}>
+                Retour à la liste
+              </button>
+              {!selectionIdEffective ? (
+                <div className={stylesChat.selectionVide} role="status">
+                  <strong>Choisissez une conversation</strong>
+                  <p>Le détail de la demande, sa conversation avec le client et ses actions apparaîtront ici.</p>
+                </div>
+              ) : null}
           {visibles.map((demande) => {
             const motif = raisonBlocage(demande);
             const raisonDevis = raisonCreationDevis(demande);
@@ -2173,7 +2235,7 @@ export function AdminAgencyRequests({
             const autreActionEnCours = enTraitement && !enAttente;
 
             return (
-              <div className="record" key={demande.id}>
+              <div className="record" key={demande.id} hidden={demande.id !== selectionIdEffective}>
                 <div className="record-title">
                   <strong>{demande.subject}</strong>
                   <span className="badges">
@@ -2210,7 +2272,7 @@ export function AdminAgencyRequests({
                   {[demande.service_title, demande.site_name].filter(Boolean).join(" · ") || "Prestation non précisée"}
                 </p>
 
-                {demande.description ? <p>{demande.description}</p> : null}
+                {demande.description ? <p className={stylesChat.contexteMessage}>{demande.description}</p> : null}
 
                 <div className={`badges ${styles.prixLigne}`}>
                   <LignePrix demande={demande} />
@@ -2357,6 +2419,8 @@ export function AdminAgencyRequests({
               </div>
             );
           })}
+            </div>
+          </div>
           </SuiviDossiers>
         )}
       </div>

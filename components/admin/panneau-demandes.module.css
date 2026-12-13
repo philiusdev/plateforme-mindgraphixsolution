@@ -1,0 +1,338 @@
+/*
+ * Inbox Messages facon liste de conversations : colonne de liste a gauche,
+ * fil ou contexte du dossier selectionne a droite, vue pleine largeur sur
+ * mobile avec retour a la liste.
+ *
+ * Les couleurs passent par les jetons console (`--console-*`) avec un repli
+ * sur les jetons actuels de la console : tant que le lot de jetons n'est pas
+ * livre, l'ecran suit le theme existant ; apres livraison, les jetons
+ * prennent la main sans toucher a ce fichier. Les pastilles d'accent gardent
+ * les valeurs mesurees du chat vitrine (`#ff6b00`, texte `#b33a00` en clair
+ * et `#ff8a2a` en sombre quand le jeton est absent).
+ *
+ * Aucune regle ne redefinit un handler : la selection change seulement ce
+ * qui est affiche, les fiches completes restent montees (une fiche cachee
+ * garde son brouillon et ses saisies).
+ */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+  font-family: var(--police-modele, var(--font-sans));
+}
+
+.colonneListe {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.colonneFil {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+
+/* Sur grand ecran, le fil reste sous les yeux pendant que la liste defile :
+   colonne colle en haut, deroulement propre a la colonne. */
+@media (min-width: 901px) {
+  .colonneFil {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+}
+
+/* Pastilles de canal : compteur dans la meme pilule, cible tactile de 44 px. */
+.pastillesBarre :global(.tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pastillesBarre :global(.tabs button) {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 8px 14px;
+}
+
+.compteurPill {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-accent, #ff6b00) 18%, transparent);
+  color: var(--console-accent-texte, #b33a00);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(html:not([data-theme="light"])) .compteurPill {
+  color: var(--console-accent-texte, #ff8a2a);
+}
+
+.conversations {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+  color: var(--console-encre, var(--ink));
+  font-family: inherit;
+  text-align: left;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.conversation:hover {
+  border-color: var(--line-fort);
+  background: var(--console-surface-2, var(--surface-2));
+}
+
+.conversation:focus-visible {
+  outline: 3px solid var(--console-accent, #ff6b00);
+  outline-offset: 2px;
+}
+
+.conversationSelectionnee {
+  border-color: color-mix(in srgb, var(--console-accent, #ff6b00) 55%, var(--console-bord, var(--line)));
+  background: var(--console-surface-2, var(--surface-2));
+  box-shadow: inset 3px 0 0 var(--console-accent, #ff6b00);
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.avatarAgence {
+  background: color-mix(in srgb, var(--console-accent-texte, #b33a00) 16%, var(--console-surface, var(--carte)));
+  color: var(--console-accent-texte, #b33a00);
+}
+
+:global(html:not([data-theme="light"])) .avatarAgence {
+  color: var(--console-accent-texte, #ff8a2a);
+}
+
+.avatarDevis {
+  background: color-mix(in srgb, var(--console-accent, #ff6b00) 16%, var(--console-surface, var(--carte)));
+  color: var(--console-accent-texte, #b33a00);
+}
+
+:global(html:not([data-theme="light"])) .avatarDevis {
+  color: var(--console-accent-texte, #ff8a2a);
+}
+
+.avatarTicket {
+  border: 1px solid var(--console-bord, var(--line));
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-encre, var(--ink));
+}
+
+.ligneCorps {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ligneHaut {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ligneHaut strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ligneHaut time {
+  flex: none;
+  margin-left: auto;
+  color: color-mix(in srgb, var(--console-encre, var(--ink)) 62%, transparent);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.extrait {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pastilleCanal {
+  padding: 2px 8px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pastilleAttente {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--console-accent, #ff6b00);
+  color: #15161b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.retourListe {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface, var(--carte));
+  color: var(--console-encre, var(--ink));
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.retourListe:focus-visible {
+  outline: 3px solid var(--console-accent, #ff6b00);
+  outline-offset: 2px;
+}
+
+.selectionVide {
+  display: grid;
+  gap: 6px;
+  padding: 28px 20px;
+  border: 1px dashed var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-fond, var(--fond));
+  color: var(--console-doux, var(--ink-doux));
+  text-align: center;
+}
+
+.selectionVide strong {
+  color: var(--console-encre, var(--ink));
+  font-size: 15px;
+}
+
+.selectionVide p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* La fiche complete du dossier selectionne, en carte de contexte : memes
+   gestes qu'avant, rayon de carte du lot de jetons. */
+.colonneFil :global(.record) {
+  margin-top: 0;
+  padding: 16px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+}
+
+/* Dans la colonne de liste etroite, les champs prennent la largeur
+   disponible au lieu de garder leur largeur intrinseque. */
+.colonneListe :global(input),
+.colonneListe :global(select),
+.colonneListe :global(textarea) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.colonneFil :global(.record[hidden]) {
+  display: none;
+}
+
+/* Le message complet du client, pose comme une bulle sur le puits. */
+.contexteMessage {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 18px 18px 18px 6px;
+  background: var(--console-fond, var(--fond));
+  color: var(--console-encre, var(--ink));
+  font-size: 14.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation {
+    transition: none;
+  }
+}
+
+/* Mobile : une seule colonne a la fois. La liste pleine largeur, puis le fil
+   plein ecran quand une conversation est ouverte, avec retour explicite. */
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split[data-fil-ouvert="true"] .colonneListe {
+    display: none;
+  }
+
+  .split[data-fil-ouvert="false"] .colonneFil {
+    display: none;
+  }
+
+  .colonneFil {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .retourListe {
+    display: inline-flex;
+    justify-self: start;
+  }
+
+  .selectionVide {
+    display: none;
+  }
+}
