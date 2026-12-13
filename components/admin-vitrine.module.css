@@ -719,6 +719,15 @@
   font-size: 12px;
 }
 
+/* Carte maintenance : interrupteur pleine cible (composant UI) et badge d'etat. */
+.maintenanceLigne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .diagnostic :global(.ui-badge.ui-badge),
 .barreEtat :global(.ui-badge.ui-badge) {
   border: 1px solid var(--line);
