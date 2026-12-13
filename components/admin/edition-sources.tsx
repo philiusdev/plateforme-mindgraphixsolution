@@ -145,7 +145,10 @@ export function EditeurSource({
 
   function creer() {
     const chemin = nouveauChemin.trim().replace(/^\/+/, "");
-    if (!chemin) return;
+    if (!chemin) {
+      document.getElementById("nouveau-fichier-source")?.focus();
+      return;
+    }
     const complet = dossier ? `${dossier}/${chemin}` : chemin;
     setCheminOuvert(complet);
     setFichier({ contenu: "", version: null, avertissement: "Nouveau fichier : il sera créé à l’enregistrement." });
@@ -229,8 +232,9 @@ export function EditeurSource({
             </ul>
           )}
           {adaptateur.ecrire && (
-            <form className={styles.nouveau} onSubmit={(event) => { event.preventDefault(); creer(); }}>
+            <form className={styles.nouveau} noValidate onSubmit={(event) => { event.preventDefault(); creer(); }}>
               <input
+                id="nouveau-fichier-source"
                 aria-label="Nouveau fichier dans ce dossier"
                 placeholder="nouveau-fichier.ts"
                 value={nouveauChemin}

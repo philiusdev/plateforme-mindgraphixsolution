@@ -187,6 +187,7 @@ export function Confirmation({
           </div>
         ) : null}
         {selectMotif ? (
+          <>
           <label className="ui-boite-description" htmlFor={idMotif}>
             <span>{selectMotif.libelle}</span>
             <select
@@ -199,9 +200,10 @@ export function Confirmation({
                 <option key={option.id} value={option.id}>{option.libelle}</option>
               ))}
             </select>
+          </label>
             {selectMotif.libelleCommentaire !== undefined ? (
-              <>
-                <span style={{ marginTop: "0.5rem" }}>{selectMotif.libelleCommentaire}</span>
+              <label className="ui-boite-description" htmlFor={idCommentaire} style={{ marginTop: "0.5rem" }}>
+                <span>{selectMotif.libelleCommentaire}</span>
                 <input
                   id={idCommentaire}
                   autoComplete="off"
@@ -210,9 +212,9 @@ export function Confirmation({
                   value={commentaireActif}
                   onChange={(evenement) => setCommentaire({ demande: selectMotif, valeur: evenement.target.value })}
                 />
-              </>
+              </label>
             ) : null}
-          </label>
+          </>
         ) : null}
         {saisieRequise ? (
           <label className="ui-boite-description" htmlFor={idSaisie}>
@@ -255,7 +257,7 @@ export function Confirmation({
               || (selectMotif !== undefined && motif === "")
             }
             aria-busy={enCours || undefined}>
-            {libelleConfirmer}
+            {enCours ? `${libelleConfirmer}…` : libelleConfirmer}
           </button>
         </div>
       </div>

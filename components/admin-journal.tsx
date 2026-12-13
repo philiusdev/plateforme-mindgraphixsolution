@@ -775,6 +775,7 @@ export function AdminJournal() {
         description="Retrouvez une trace par la recherche libre (action, cible ou auteur), par son identifiant exact, son auteur, sa cible, son action ou sa période. Un filtre ne supprime jamais l’historique.">
       <form
         className="toolbar"
+        noValidate
         onSubmit={(evenement) => {
           // Le filtrage est automatique, mais le formulaire reste soumettable
           // au clavier : sans `preventDefault` son action rechargerait la page.
@@ -859,8 +860,8 @@ export function AdminJournal() {
             onChange={(evenement) => poserFiltre("jusqua", evenement.target.value)}
           />
         </div>
-        <button type="submit" className="ui-bouton">
-          Filtrer
+        <button type="submit" className="ui-bouton" disabled={chargement}>
+          {chargement ? "Filtrage…" : "Filtrer"}
         </button>
         <button
           type="button"

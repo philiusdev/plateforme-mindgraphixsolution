@@ -225,6 +225,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
         if (evenement.target === evenement.currentTarget) fermer(null);
       }}>
       <form
+        noValidate
         className={`${styles.boite}${mode === "saisir" ? " auth-login-step auth-login-step--security auth-login-dialog" : ""}`}
         data-mode={mode}
         onSubmit={(evenement) => {
@@ -232,6 +233,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           if (mode === "saisir") {
             if (!/^[\x21-\x7e]{8}$/.test(phrase)) {
               setErreur("Saisissez les 8 caractères de votre code personnel.");
+              champPrincipal.current?.focus();
               return;
             }
             fermer(phrase);
@@ -241,14 +243,17 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             setErreur(anciennePhrase.length === 0
               ? "Saisissez votre code actuel de 8 caractères."
               : "Le code actuel doit contenir exactement 8 caractères sans espace.");
+            champCodeActuel.current?.focus();
             return;
           }
           if (!nouveauValide) {
             setErreur("Le code doit contenir exactement 8 caractères sans espace.");
+            champPrincipal.current?.focus();
             return;
           }
           if (phrase !== confirmation) {
             setErreur("Les deux codes ne correspondent pas.");
+            champPrincipal.current?.focus();
             return;
           }
           fermer(modifier ? { anciennePhrase, nouvellePhrase: phrase } : phrase);
@@ -365,7 +370,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             )}
           </>
         )}
-        {erreur && <p className="notice warning" role="alert">{erreur}</p>}
+        {erreur && <p className="notice warning" role="alert" id="reauth-erreur">{erreur}</p>}
         {mode === "saisir" && (
           <p className={`${styles.noteSecurite} auth-login-note`}>
             Ce code personnel confirme les actions sensibles de l’administration.

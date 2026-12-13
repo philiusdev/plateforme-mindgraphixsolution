@@ -193,6 +193,7 @@ export function PanneauAnnonces({
   const [pagesSites, setPagesSites] = useState(1);
   const [chargementSites, setChargementSites] = useState(false);
   const [erreurSites, setErreurSites] = useState<string | null>(null);
+  const [erreurAnnonce, setErreurAnnonce] = useState<{ champ: "titre" | "corps" | "fin" | "portee"; texte: string } | null>(null);
   const [reessaiSites, setReessaiSites] = useState(0);
   const [cibles, setCibles] = useState<Map<string, SiteCible>>(new Map());
   const [maintenant, setMaintenant] = useState<number | null>(null);
@@ -480,22 +481,41 @@ export function PanneauAnnonces({
   }
 
   function verifierAvantDEnvoyer(): boolean {
+    setErreurAnnonce(null);
+    if (titre.trim().length < 3 || titre.trim().length > 160) {
+      setErreurAnnonce({ champ: "titre", texte: "Le titre doit contenir entre 3 et 160 caractères." });
+      document.getElementById("annonce-titre")?.focus();
+      return false;
+    }
+    if (corps.trim().length < 3 || corps.trim().length > 4000) {
+      setErreurAnnonce({ champ: "corps", texte: "Le message doit contenir entre 3 et 4000 caractères." });
+      document.getElementById("annonce-corps")?.focus();
+      return false;
+    }
     if (fin && versIsoDatetimeLocal(fin) === null) {
-      toast("La date de fin n’est pas valide.", "rouge");
+      setErreurAnnonce({ champ: "fin", texte: "La date de fin n’est pas valide." });
+      document.getElementById("annonce-fin")?.focus();
       return false;
     }
     if (fin && new Date(fin).getTime() <= Date.now()) {
-      toast("La fin de diffusion doit être postérieure à maintenant.", "rouge");
+      setErreurAnnonce({ champ: "fin", texte: "La fin de diffusion doit être postérieure à maintenant." });
+      document.getElementById("annonce-fin")?.focus();
       return false;
     }
     if (edition) {
       if (modifierCibles && portee === "selection" && cibles.size === 0) {
-        toast("Sélectionnez au moins un site, ou choisissez « Tous les sites ».", "rouge");
+        setErreurAnnonce({ champ: "portee", texte: "Sélectionnez au moins un site, ou choisissez « Tous les sites »." });
+        (document.getElementById("annonce-portee") ?? document.getElementById("annonce-titre"))?.focus();
         return false;
       }
       return true;
     }
-    return portee === "all" || cibles.size > 0;
+    if (portee === "selection" && cibles.size === 0) {
+      setErreurAnnonce({ champ: "portee", texte: "Sélectionnez au moins un site, ou choisissez « Tous les sites »." });
+      document.getElementById("annonce-portee")?.focus();
+      return false;
+    }
+    return true;
   }
 
   return (
@@ -551,6 +571,7 @@ export function PanneauAnnonces({
           : "Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."}>
         <form
           className="stack"
+          noValidate
           onSubmit={(evenement) => {
             evenement.preventDefault();
             if (busyTotal || !verifierAvantDEnvoyer()) return;
@@ -570,6 +591,8 @@ export function PanneauAnnonces({
             required
             minLength={3}
             maxLength={160}
+            aria-invalid={erreurAnnonce?.champ === "titre"}
+            aria-describedby={erreurAnnonce?.champ === "titre" ? "annonce-erreur" : undefined}
             value={titre}
             onChange={(evenement) => setTitre(evenement.target.value)}
           />
@@ -580,6 +603,8 @@ export function PanneauAnnonces({
             minLength={3}
             maxLength={4000}
             rows={5}
+            aria-invalid={erreurAnnonce?.champ === "corps"}
+            aria-describedby={erreurAnnonce?.champ === "corps" ? "annonce-erreur" : undefined}
             value={corps}
             onChange={(evenement) => setCorps(evenement.target.value)}
           />
@@ -599,6 +624,8 @@ export function PanneauAnnonces({
           <input
             id="annonce-fin"
             type="datetime-local" lang="fr"
+            aria-invalid={erreurAnnonce?.champ === "fin"}
+            aria-describedby={erreurAnnonce?.champ === "fin" ? "annonce-erreur" : undefined}
             value={fin}
             onChange={(evenement) => setFin(evenement.target.value)}
           />
@@ -626,6 +653,8 @@ export function PanneauAnnonces({
               {edition ? <p className="muted">La sélection choisie remplacera les destinataires actuels.</p> : null}
               <select
                 id="annonce-portee"
+                aria-invalid={erreurAnnonce?.champ === "portee"}
+                aria-describedby={erreurAnnonce?.champ === "portee" ? "annonce-erreur" : undefined}
                 value={portee}
                 disabled={busyTotal}
                 onChange={(evenement) => {
@@ -753,11 +782,12 @@ export function PanneauAnnonces({
               ) : null}
             </>
           )}
+          {erreurAnnonce ? <p className="notice warning" role="alert" id="annonce-erreur">{erreurAnnonce.texte}</p> : null}
           <button
             className="ui-bouton"
-            disabled={busyTotal || (edition ? modifierCibles && portee === "selection" && cibles.size === 0 : portee === "selection" && cibles.size === 0)}
+            disabled={busyTotal}
             type="submit">
-            {edition ? "Vérifier avant d’enregistrer" : "Vérifier avant publication"}
+            {busyTotal ? "Vérification…" : edition ? "Vérifier avant d’enregistrer" : "Vérifier avant publication"}
           </button>
         </form>
       </PanneauConsole> : null}
@@ -767,6 +797,7 @@ export function PanneauAnnonces({
         description="Les annonces récentes et à venir, avec leur période et leur périmètre de diffusion.">
         <form
           className="stack"
+          noValidate
           role="search"
           onSubmit={(evenement) => {
             evenement.preventDefault();

@@ -532,6 +532,7 @@ export function EditeurCode({
   const [resultatActif, setResultatActif] = useState(0);
   const [dialogueNouveauFichier, setDialogueNouveauFichier] = useState(false);
   const [cheminNouveauFichier, setCheminNouveauFichier] = useState("");
+  const [erreurChemin, setErreurChemin] = useState<string | null>(null);
   const [fichierSourceDuplique, setFichierSourceDuplique] = useState<OngletFichier | null>(null);
   const [positionCurseur, setPositionCurseur] = useState({ ligne: 1, colonne: 1 });
   const [largeurExplorateur, setLargeurExplorateur] = useState(280);
@@ -1394,19 +1395,23 @@ export function EditeurCode({
       segments.some((segment) => !segment || segment === "." || segment === "..") ||
       !/^[\w./@-]+$/.test(cible)
     ) {
-      setErreur("Ce chemin de fichier n’est pas valide.");
+      setErreurChemin("Ce chemin de fichier n’est pas valide.");
+      nouveauFichierRef.current?.focus();
       return;
     }
     if (fichiersDepot.includes(cible)) {
-      setErreur("Un fichier portant déjà ce nom existe dans le dépôt.");
+      setErreurChemin("Un fichier portant déjà ce nom existe dans le dépôt.");
+      nouveauFichierRef.current?.focus();
       return;
     }
     if (onglets.some((onglet) => onglet.path === cible)) {
-      setErreur("Ce fichier est déjà ouvert dans un onglet.");
+      setErreurChemin("Ce fichier est déjà ouvert dans un onglet.");
+      nouveauFichierRef.current?.focus();
       return;
     }
     if (onglets.length >= ONGLET_MAX) {
-      setErreur(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      setErreurChemin(`Fermez un onglet avant d’en ouvrir un autre (maximum : ${ONGLET_MAX} fichiers).`);
+      nouveauFichierRef.current?.focus();
       return;
     }
     setErreur(null);
@@ -3062,15 +3067,17 @@ export function EditeurCode({
             role="dialog"
             aria-modal="true"
             aria-labelledby="titre-nouveau-fichier">
-            <form onSubmit={creerFichier}>
+            <form noValidate onSubmit={creerFichier}>
               <h3 id="titre-nouveau-fichier">{fichierSourceDuplique ? "Dupliquer un fichier" : "Nouveau fichier"}</h3>
               <label htmlFor="chemin-nouveau-fichier">Nom ou chemin du fichier</label>
               <input
                 ref={nouveauFichierRef}
                 id="chemin-nouveau-fichier"
                 type="text"
+                aria-invalid={erreurChemin !== null}
+                aria-describedby={erreurChemin !== null ? "nouveau-fichier-erreur" : undefined}
                 value={cheminNouveauFichier}
-                onChange={(event) => setCheminNouveauFichier(event.target.value)}
+                onChange={(event) => { setCheminNouveauFichier(event.target.value); setErreurChemin(null); }}
                 maxLength={1_500}
                 placeholder="src/mon-fichier.tsx"
                 autoComplete="off"
@@ -3081,6 +3088,7 @@ export function EditeurCode({
                   ? "Le contenu actuel sera copié dans un nouveau brouillon; le fichier source ne sera pas modifié."
                   : "Le fichier sera ajouté comme brouillon sur la branche de développement."}
               </p>
+              {erreurChemin ? <p className={styles.erreurDepot} role="alert" id="nouveau-fichier-erreur">{erreurChemin}</p> : null}
               <div className={styles.actionsDialogue}>
                 <button type="button" onClick={() => {
                   setDialogueNouveauFichier(false);

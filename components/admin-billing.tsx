@@ -317,6 +317,8 @@ function SelecteurEspace({
   onChange,
   desactive,
   aScroller,
+  invalide = false,
+  idErreur,
 }: {
   /** Identifiant du libelle, et racine des identifiants de la zone. */
   id: string;
@@ -329,6 +331,9 @@ function SelecteurEspace({
   desactive: boolean;
   /** Amene le formulaire a l'ecran quand le choix vient d'une autre liste. */
   aScroller: boolean;
+  /** Erreur de validation du formulaire parent, reliee au champ de recherche. */
+  invalide?: boolean;
+  idErreur?: string;
 }) {
   const [saisie, setSaisie] = useState("");
   const [recherche, setRecherche] = useState("");
@@ -479,10 +484,13 @@ function SelecteurEspace({
         de clients.
       </p>
       <ChampRecherche
+        id={id}
         valeur={saisie}
         onChange={setSaisie}
         libelle={`Trouver un ${nom}`}
         placeholder="Nom ou identifiant de l’espace"
+        ariaInvalid={invalide}
+        ariaDescribedby={[`${id}-aide`, invalide && idErreur ? idErreur : null].filter(Boolean).join(" ")}
         onClear={() => setSaisie("")}
       />
 
@@ -502,7 +510,7 @@ function SelecteurEspace({
         </p>
       ) : null}
 
-      <p className={`muted ${styles.aide}`} role="status" aria-describedby={`${id}-aide`}>
+      <p className={`muted ${styles.aide}`} id={`${id}-aide`} role="status">
         {panne ??
           (filtrage
             ? resumeEspaces(espaces, chargement)
@@ -657,6 +665,8 @@ export function AdminBillingPanel({
   const [debut, setDebut] = useState(aujourdhui());
   const [fin, setFin] = useState(dansUnMois());
   const [messages, setMessages] = useState<{ id: number; ton: Ton; texte: string }[]>([]);
+  const [erreurAbonnement, setErreurAbonnement] = useState<{ champ: "espace" | "plan"; texte: string } | null>(null);
+  const [erreurFacture, setErreurFacture] = useState<{ champ: "espace" | "plan" | "fin"; texte: string } | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [enCours, setEnCours] = useState(false);
   /** Facture dont la relance est en cours : un second clic ne repart pas. */
@@ -1481,16 +1491,25 @@ export function AdminBillingPanel({
         description="Recherchez un espace par son nom ou son identifiant. La liste est paginée côté serveur : les grands espaces clients restent faciles à parcourir sans charger tous les résultats d’un coup.">
         <form
           className="stack"
+          noValidate
           onSubmit={async (event) => {
             event.preventDefault();
             if (offreObsolete) {
-              avertir("Ce forfait n’est plus au catalogue. Choisissez un forfait actif.");
+              setErreurAbonnement({ champ: "plan", texte: "Ce forfait n’est plus au catalogue. Choisissez un forfait actif." });
+              document.getElementById("billing-plan")?.focus();
               return;
             }
-            if (!espaceChoisi || !planId) {
-              avertir("Choisissez un espace et un forfait.");
+            if (!espaceChoisi) {
+              setErreurAbonnement({ champ: "espace", texte: "Choisissez un espace et un forfait." });
+              document.getElementById("billing-espace")?.focus();
               return;
             }
+            if (!planId) {
+              setErreurAbonnement({ champ: "plan", texte: "Choisissez un espace et un forfait." });
+              document.getElementById("billing-plan")?.focus();
+              return;
+            }
+            setErreurAbonnement(null);
             const ok = await ecrire({
               kind: "billing_subscription",
               tenant_id: espaceChoisi.id,
@@ -1501,6 +1520,9 @@ export function AdminBillingPanel({
             if (ok) {
               setPlanId("");
               setGrace("0");
+            } else {
+              setErreurAbonnement({ champ: "espace", texte: "L’abonnement n’a pas pu être créé. Le motif renvoyé par le serveur est affiché en haut de la console." });
+              document.getElementById("billing-espace")?.focus();
             }
           }}
         >
@@ -1513,10 +1535,12 @@ export function AdminBillingPanel({
             onChange={choisirEspace}
             desactive={busy}
             aScroller={amene}
+            invalide={erreurAbonnement?.champ === "espace"}
+            idErreur="abonnement-erreur"
           />
 
           <label htmlFor="billing-plan">Forfait</label>
-          <select id="billing-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <select id="billing-plan" required value={planId} aria-invalid={erreurAbonnement?.champ === "plan"} aria-describedby={erreurAbonnement?.champ === "plan" ? "abonnement-erreur" : undefined} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">—</option>
             {offres.map((p) => (
               <option key={p.id} value={p.id}>
@@ -1529,16 +1553,19 @@ export function AdminBillingPanel({
           <input
             id="billing-grace"
             type="number"
+            inputMode="numeric"
             min={0}
             max={90}
+            aria-describedby="billing-grace-aide"
             value={grace}
             onChange={(e) => setGrace(e.target.value)}
           />
-          <p className="muted">
+          <p className="muted" id="billing-grace-aide">
             La grâce prolonge l’accès après échéance, au lieu de le couper
             brutalement.
           </p>
-          <Bouton variante="secondary" disabled={busy} type="submit">Créer l’abonnement</Bouton>
+          {erreurAbonnement ? <p className="notice warning" role="alert" id="abonnement-erreur">{erreurAbonnement.texte}</p> : null}
+          <Bouton variante="secondary" chargement={busy} disabled={busy} type="submit">{busy ? "Création…" : "Créer l’abonnement"}</Bouton>
         </form>
       </PanneauConsole>
 
@@ -1547,20 +1574,30 @@ export function AdminBillingPanel({
         description="La facture, son numéro et sa ligne de détail sont écrits par la base, en une transaction. Le serveur renvoie le numéro : s’il est affiché ici, la facture existe.">
         <form
           className="stack"
+          noValidate
           onSubmit={async (event) => {
             event.preventDefault();
             if (offreObsolete) {
-              avertir("Ce forfait n’est plus au catalogue. Choisissez un forfait actif.");
+              setErreurFacture({ champ: "plan", texte: "Ce forfait n’est plus au catalogue. Choisissez un forfait actif." });
+              document.getElementById("invoice-plan")?.focus();
               return;
             }
-            if (!espaceChoisi || !planId) {
-              avertir("Choisissez un espace et un forfait à facturer.");
+            if (!espaceChoisi) {
+              setErreurFacture({ champ: "espace", texte: "Choisissez un espace et un forfait à facturer." });
+              document.getElementById("invoice-espace")?.focus();
+              return;
+            }
+            if (!planId) {
+              setErreurFacture({ champ: "plan", texte: "Choisissez un espace et un forfait à facturer." });
+              document.getElementById("invoice-plan")?.focus();
               return;
             }
             if (fin < debut) {
-              avertir("La fin de période doit suivre le début.");
+              setErreurFacture({ champ: "fin", texte: "La fin de période doit suivre le début." });
+              document.getElementById("invoice-fin")?.focus();
               return;
             }
+            setErreurFacture(null);
             /* L'ecriture passe par `onActionCorps`, pas par `ecrire` : c'est la
                seule des deux qui rende le numero renvoye par `creer_facture()`.
                L'echec est traite de la meme facon que partout ailleurs dans cet
@@ -1574,10 +1611,8 @@ export function AdminBillingPanel({
               due_days: 15,
             });
             if (!reponse.ok) {
-              avertir(
-                "L’émission de la facture n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console.",
-                "rouge",
-              );
+              setErreurFacture({ champ: "espace", texte: "L’émission de la facture n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console." });
+              document.getElementById("invoice-espace")?.focus();
               return;
             }
             const numero = reponse.corps?.number;
@@ -1602,10 +1637,12 @@ export function AdminBillingPanel({
             onChange={choisirEspace}
             desactive={busy}
             aScroller={false}
+            invalide={erreurFacture?.champ === "espace"}
+            idErreur="facture-erreur"
           />
 
           <label htmlFor="invoice-plan">Forfait facturé</label>
-          <select id="invoice-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <select id="invoice-plan" required value={planId} aria-invalid={erreurFacture?.champ === "plan"} aria-describedby={erreurFacture?.champ === "plan" ? "facture-erreur" : undefined} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">—</option>
             {offres.map((p) => (
               <option key={p.id} value={p.id}>
@@ -1623,9 +1660,10 @@ export function AdminBillingPanel({
             onChange={(e) => setDebut(e.target.value)}
           />
           <label htmlFor="invoice-fin">Fin de période</label>
-          <input id="invoice-fin" type="date" lang="fr" required value={fin} onChange={(e) => setFin(e.target.value)} />
+          <input id="invoice-fin" type="date" lang="fr" required aria-invalid={erreurFacture?.champ === "fin"} aria-describedby={erreurFacture?.champ === "fin" ? "facture-erreur" : undefined} value={fin} onChange={(e) => setFin(e.target.value)} />
 
-          <Bouton variante="secondary" disabled={busy} type="submit">Émettre la facture</Bouton>
+          {erreurFacture ? <p className="notice warning" role="alert" id="facture-erreur">{erreurFacture.texte}</p> : null}
+          <Bouton variante="secondary" chargement={busy} disabled={busy} type="submit">{busy ? "Émission…" : "Émettre la facture"}</Bouton>
         </form>
       </PanneauConsole>
       </div> : null}

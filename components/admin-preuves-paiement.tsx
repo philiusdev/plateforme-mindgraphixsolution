@@ -399,6 +399,7 @@ export function PanneauPreuvesPaiement({
     });
     if (saisieIncomplete || !facture || !comptoirFichier || montantCents === null) {
       setErreur(saisieIncomplete ?? "Choisissez la facture à payer et joignez le fichier justificatif.");
+      document.getElementById(!comptoirFactureId ? "comptoir-facture" : montantCents === null ? "comptoir-montant" : comptoirReference.trim().length < 3 || comptoirReference.trim().length > 120 ? "comptoir-reference" : "comptoir-fichier")?.focus();
       setSucces(null);
       return;
     }
@@ -408,11 +409,13 @@ export function PanneauPreuvesPaiement({
       dataBase64 = extraireBase64(await lireFichierEnBase64(comptoirFichier));
     } catch {
       setErreur("Le fichier justificatif n’a pas pu être lu. Choisissez-le à nouveau.");
+      document.getElementById("comptoir-fichier")?.focus();
       setSucces(null);
       return;
     }
     if (!dataBase64) {
       setErreur("Le fichier justificatif est vide.");
+      document.getElementById("comptoir-fichier")?.focus();
       setSucces(null);
       return;
     }
@@ -439,6 +442,7 @@ export function PanneauPreuvesPaiement({
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof corps?.error === "string" ? corps.error : "L’enregistrement au comptoir a échoué.");
+        document.getElementById("comptoir-facture")?.focus();
         return;
       }
       setSucces(`Règlement au comptoir enregistré pour la facture ${facture.number}.`);
@@ -449,10 +453,14 @@ export function PanneauPreuvesPaiement({
       setReload((v) => v + 1);
     } catch {
       setErreur("Connexion impossible. Le règlement au comptoir n’a pas été enregistré.");
+      document.getElementById("comptoir-facture")?.focus();
     } finally {
       setComptoirOccupe(false);
     }
   }
+
+  const montantComptoirCents = montantSaisiCents(comptoirMontant);
+  const referenceComptoirInvalide = comptoirReference.trim().length < 3 || comptoirReference.trim().length > 120;
 
   const enAttente = preuves.filter((p) => p.status === "en_attente").length;
   const titreComptoirLectureSeule = peutGerer
@@ -503,7 +511,7 @@ export function PanneauPreuvesPaiement({
         )}
       </div>
 
-      {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
+      {erreur ? <p className="notice error" role="alert" id="comptoir-erreur">{erreur}</p> : null}
       {succes ? <p className="notice success" role="status">{succes}</p> : null}
 
       {/*
@@ -515,7 +523,7 @@ export function PanneauPreuvesPaiement({
         le droit de facturation, le formulaire reste visible mais inactif,
         avec sa raison.
       */}
-      <form className={styles.comptoir} onSubmit={(evenement) => void enregistrerComptoir(evenement)}>
+      <form className={styles.comptoir} noValidate onSubmit={(evenement) => void enregistrerComptoir(evenement)}>
         <h3>Enregistrer un règlement au comptoir</h3>
         {!peutGerer ? <p className="muted">{titreComptoirLectureSeule}</p> : null}
         <div className={styles.comptoirGrille}>
@@ -559,6 +567,8 @@ export function PanneauPreuvesPaiement({
             <select
               id="comptoir-facture"
               required
+              aria-invalid={erreur !== null && !comptoirFactureId}
+              aria-describedby={erreur !== null && !comptoirFactureId ? "comptoir-erreur" : undefined}
               disabled={!peutGerer || comptoirOccupe || facturesComptoir.length === 0}
               value={comptoirFactureId}
               onChange={(evenement) => {
@@ -586,6 +596,8 @@ export function PanneauPreuvesPaiement({
               min={0}
               step={1}
               inputMode="numeric"
+              aria-invalid={erreur !== null && montantComptoirCents === null}
+              aria-describedby={erreur !== null && montantComptoirCents === null ? "comptoir-erreur" : undefined}
               disabled={!peutGerer || comptoirOccupe}
               value={comptoirMontant}
               onChange={(evenement) => setComptoirMontant(evenement.target.value)}
@@ -599,6 +611,8 @@ export function PanneauPreuvesPaiement({
               required
               minLength={3}
               maxLength={120}
+              aria-invalid={erreur !== null && referenceComptoirInvalide}
+              aria-describedby={erreur !== null && referenceComptoirInvalide ? "comptoir-erreur" : undefined}
               disabled={!peutGerer || comptoirOccupe}
               value={comptoirReference}
               onChange={(evenement) => setComptoirReference(evenement.target.value)}
@@ -609,6 +623,8 @@ export function PanneauPreuvesPaiement({
             <input
               id="comptoir-fichier"
               type="file"
+              aria-invalid={erreur !== null && !comptoirFichier}
+              aria-describedby={erreur !== null && !comptoirFichier ? "comptoir-erreur" : undefined}
               accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
               disabled={!peutGerer || comptoirOccupe}
               onChange={(evenement) => {
@@ -616,6 +632,7 @@ export function PanneauPreuvesPaiement({
                 if (fichier && fichier.size > TAILLE_FICHIER_MAX_OCTETS) {
                   setComptoirFichier(null);
                   setErreur("Le fichier justificatif dépasse 5 Mo.");
+                  document.getElementById("comptoir-fichier")?.focus();
                   evenement.target.value = "";
                   return;
                 }

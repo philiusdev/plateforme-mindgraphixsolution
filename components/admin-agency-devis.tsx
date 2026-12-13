@@ -521,10 +521,12 @@ function DevisDetail({
     const verifie = schemaDecision.safeParse({ accepte, signataire, motif });
     if (!verifie.success) {
       setFauteDecision(verifie.error.issues[0]?.message ?? "Décision incomplète.");
+      document.getElementById(accepte ? `devis-signataire-${devisId}` : `devis-motif-${devisId}`)?.focus();
       return;
     }
     if (accepte && !signataire.trim()) {
       setFauteDecision("Indiquez qui signe le devis.");
+      document.getElementById(`devis-signataire-${devisId}`)?.focus();
       return;
     }
     setFauteDecision(null);
@@ -683,7 +685,7 @@ function DevisDetail({
         ) : null}
 
         {confirmer === "encaisser" && devis.status === "envoye" ? (
-          <div className={styles.decision}>
+          <form className={styles.decision} noValidate onSubmit={(evenement) => { evenement.preventDefault(); void enregistrerDecision(); }}>
             <label>
               <input
                 type="radio"
@@ -694,31 +696,34 @@ function DevisDetail({
               Le client accepte
             </label>
             {accepte ? (
-              <label>
+              <label htmlFor={`devis-signataire-${devisId}`}>
                 Signataire
                 <input
+                  id={`devis-signataire-${devisId}`}
                   type="text"
                   value={signataire}
+                  aria-invalid={fauteDecision !== null}
+                  aria-describedby={fauteDecision ? `devis-faute-${devisId}` : undefined}
                   onChange={(e) => setSignataire(e.target.value)}
                   placeholder="Nom et prénom"
                 />
               </label>
             ) : (
-              <label>
+              <label htmlFor={`devis-motif-${devisId}`}>
                 Motif du refus
-                <input type="text" value={motif} onChange={(e) => setMotif(e.target.value)} />
+                <input id={`devis-motif-${devisId}`} type="text" value={motif} aria-invalid={fauteDecision !== null} aria-describedby={fauteDecision ? `devis-faute-${devisId}` : undefined} onChange={(e) => setMotif(e.target.value)} />
               </label>
             )}
-            {fauteDecision ? <p className="muted">{fauteDecision}</p> : null}
+            {fauteDecision ? <p className="notice warning" role="alert" id={`devis-faute-${devisId}`}>{fauteDecision}</p> : null}
             <div className={styles.actions}>
-              <Bouton type="button" disabled={occupe !== null || !peutGerer} title={titreLectureSeuleAgence} onClick={() => void enregistrerDecision()}>
-                Enregistrer la décision
+              <Bouton type="submit" chargement={occupe === "decision"} disabled={occupe !== null || !peutGerer} title={titreLectureSeuleAgence}>
+                {occupe === "decision" ? "Enregistrement…" : "Enregistrer la décision"}
               </Bouton>
               <Bouton type="button" variante="text" onClick={() => setConfirmer(null)}>
                 Annuler
               </Bouton>
             </div>
-          </div>
+          </form>
         ) : null}
 
         {confirmer === "encaisser" && factureEmise ? (

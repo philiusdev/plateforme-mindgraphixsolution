@@ -581,7 +581,7 @@ function FormulairePrestation({
 
   function erreur(id: string) {
     return erreurs[id] ? (
-      <p className={`notice warning ${styles.note}`} id={`${id}-erreur`}>
+      <p className={`notice warning ${styles.note}`} role="alert" id={`${id}-erreur`}>
         {erreurs[id]}
       </p>
     ) : null;
@@ -590,6 +590,7 @@ function FormulairePrestation({
   return (
     <form
       className="stack"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (!bloqué) onValider();
@@ -609,7 +610,11 @@ function FormulairePrestation({
         // Le code entre dans les liens et dans l'API : le modifier apres coup
         // casserait des adresses deja distribuees.
         readOnly={!nouveau}
-        aria-describedby="aide-code"
+        aria-describedby={[
+          "aide-code",
+          codeInvalide ? "prestation-code-invalide" : null,
+          erreurs.code ? "code-erreur" : null,
+        ].filter(Boolean).join(" ")}
         aria-invalid={Boolean(erreurs.code) || codeInvalide}
         onChange={(event) => onChange({ code: event.target.value })}
       />
@@ -619,7 +624,7 @@ function FormulairePrestation({
           : "Le code n’est plus modifiable : il figure dans des liens déjà envoyés. Supprimez la prestation et recréez-la si le code doit changer."}
       </p>
       {codeInvalide ? (
-        <p className={`notice warning ${styles.note}`}>
+        <p className={`notice warning ${styles.note}`} role="alert" id="prestation-code-invalide">
           Format de code invalide : minuscules, chiffres, tiret et souligné uniquement, en
           commençant par une lettre ou un chiffre.
         </p>
@@ -630,6 +635,7 @@ function FormulairePrestation({
       <input
         id="prestation-titre"
         value={brouillon.title}
+        aria-describedby={erreurs.title ? "title-erreur" : undefined}
         aria-invalid={Boolean(erreurs.title)}
         onChange={(event) => onChange({ title: event.target.value })}
       />
@@ -640,6 +646,8 @@ function FormulairePrestation({
         id="prestation-description"
         rows={3}
         value={brouillon.description}
+        aria-describedby={erreurs.description ? "description-erreur" : undefined}
+        aria-invalid={Boolean(erreurs.description)}
         onChange={(event) => onChange({ description: event.target.value })}
       />
 
@@ -657,7 +665,11 @@ function FormulairePrestation({
         inputMode="numeric"
         value={brouillon.prix}
         disabled={occupe || brouillon.gratuit}
-        aria-describedby="aide-prix"
+        aria-describedby={[
+          "aide-prix",
+          prixIncoherent && !erreurs.prix_cents ? "prestation-prix-incoherent" : null,
+          erreurs.prix_cents ? "prix_cents-erreur" : null,
+        ].filter(Boolean).join(" ")}
         aria-invalid={Boolean(erreurs.prix_cents) || prixIncoherent}
         onChange={(event) => onChange({ prix: event.target.value })}
       />
@@ -667,7 +679,7 @@ function FormulairePrestation({
           : "Montant en francs CFA, sans décimales. Laissez vide pour proposer cette prestation sur devis."}
       </p>
       {prixIncoherent && !erreurs.prix_cents ? (
-        <p className={`notice warning ${styles.note}`}>
+        <p className={`notice warning ${styles.note}`} role="alert" id="prestation-prix-incoherent">
           {prixVide && brouillon.is_site_creation
             ? "La création d’un site exige un prix fixe."
             : prixVide && !brouillon.gratuit
@@ -724,8 +736,12 @@ function FormulairePrestation({
         step={1}
         inputMode="numeric"
         value={brouillon.turnaround}
-        aria-describedby="aide-delai"
-        aria-invalid={Boolean(erreurs.turnaround_hours) || delaiInvalide}
+        aria-describedby={[
+          "aide-delai",
+          delaiInvalide || delaiTropGrand ? "prestation-delai-invalide" : null,
+          erreurs.turnaround_hours ? "turnaround_hours-erreur" : null,
+        ].filter(Boolean).join(" ")}
+        aria-invalid={Boolean(erreurs.turnaround_hours) || delaiInvalide || delaiTropGrand}
         onChange={(event) => onChange({ turnaround: event.target.value })}
       />
       <p className={`muted ${styles.note}`} id="aide-delai">
@@ -733,7 +749,7 @@ function FormulairePrestation({
         le client.
       </p>
       {delaiInvalide || delaiTropGrand ? (
-        <p className={`notice warning ${styles.note}`}>
+        <p className={`notice warning ${styles.note}`} role="alert" id="prestation-delai-invalide">
           Délai invalide : saisissez un nombre entier d’heures, entre 1 et 8 760, ou videz le champ.
         </p>
       ) : null}
@@ -762,7 +778,7 @@ function FormulairePrestation({
         maxLength={120}
         autoComplete="off"
         placeholder="Rechercher par nom ou identifiant"
-        aria-describedby="aide-espace"
+        aria-describedby={erreurs.tenant_id ? "aide-espace tenant_id-erreur" : "aide-espace"}
         aria-invalid={Boolean(erreurs.tenant_id)}
         onChange={(event) => setSaisieEspace(event.target.value)}
       />
@@ -821,7 +837,7 @@ function FormulairePrestation({
         id="prestation-abonnement"
         value={brouillon.billing_plan_id}
         disabled={occupe || brouillon.gratuit || brouillon.is_site_creation || brouillon.is_training || formules.length === 0}
-        aria-describedby="aide-abonnement"
+        aria-describedby={erreurs.billing_plan_id ? "aide-abonnement billing_plan_id-erreur" : "aide-abonnement"}
         aria-invalid={Boolean(erreurs.billing_plan_id)}
         onChange={(event) => onChange({ billing_plan_id: event.target.value })}
       >
@@ -1091,6 +1107,35 @@ export function AdminAgencyConfig({
     }
   }
 
+  // Apres un echec d'ecriture, le focus rejoint le premier champ vise par le
+  // serveur (ordre visuel des trois formulaires de cette carte).
+  useEffect(() => {
+    const cibleParChamp: Record<string, string> = {
+      code: "prestation-code",
+      title: "prestation-titre",
+      description: "prestation-description",
+      prix_cents: "prestation-prix",
+      turnaround_hours: "prestation-delai",
+      tenant_id: "prestation-recherche-espace",
+      billing_plan_id: "prestation-abonnement",
+      name: "agence-nom",
+      whatsapp: "agence-whatsapp",
+      email: "agence-email",
+      website: "agence-site",
+      libelle: "bouton-libelle",
+      message: "bouton-message",
+      position: "bouton-position",
+      urgence: "bouton-urgence",
+    };
+    for (const [champ, cible] of Object.entries(cibleParChamp)) {
+      if (!erreurs[champ]) continue;
+      const element = document.getElementById(cible);
+      element?.focus();
+      element?.scrollIntoView?.({ block: "center" });
+      break;
+    }
+  }, [erreurs]);
+
   /** Apercu : c'est la saisie en cours qui decide, pas la valeur enregistree. */
   const apercu = useMemo(() => {
     if (!bouton || !identite) return null;
@@ -1194,6 +1239,7 @@ export function AdminAgencyConfig({
             </p>
             <form
               className="stack"
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void ecrire(
@@ -1215,11 +1261,12 @@ export function AdminAgencyConfig({
                 value={identite.name}
                 required
                 maxLength={80}
+                aria-describedby={erreurs.name ? "agence-nom-erreur" : undefined}
                 aria-invalid={Boolean(erreurs.name)}
                 onChange={(event) => majIdentite({ name: event.target.value })}
               />
               {erreurs.name ? (
-                <p className={`notice warning ${styles.note}`} id="agence-nom-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="agence-nom-erreur">
                   {erreurs.name}
                 </p>
               ) : null}
@@ -1230,7 +1277,7 @@ export function AdminAgencyConfig({
                 value={identite.whatsapp}
                 inputMode="tel"
                 placeholder="+226 55 12 34 56"
-                aria-describedby="aide-whatsapp"
+                aria-describedby={erreurs.whatsapp ? "aide-whatsapp agence-whatsapp-erreur" : "aide-whatsapp"}
                 aria-invalid={Boolean(erreurs.whatsapp)}
                 onChange={(event) => majIdentite({ whatsapp: event.target.value })}
               />
@@ -1239,7 +1286,7 @@ export function AdminAgencyConfig({
                 numéro, le bouton n’apparaît sur aucun site, même s’il est actif.
               </p>
               {erreurs.whatsapp ? (
-                <p className={`notice warning ${styles.note}`} id="agence-whatsapp-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="agence-whatsapp-erreur">
                   {erreurs.whatsapp}
                 </p>
               ) : null}
@@ -1249,11 +1296,12 @@ export function AdminAgencyConfig({
                 id="agence-email"
                 type="email"
                 value={identite.email}
+                aria-describedby={erreurs.email ? "agence-email-erreur" : undefined}
                 aria-invalid={Boolean(erreurs.email)}
                 onChange={(event) => majIdentite({ email: event.target.value })}
               />
               {erreurs.email ? (
-                <p className={`notice warning ${styles.note}`} id="agence-email-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="agence-email-erreur">
                   {erreurs.email}
                 </p>
               ) : null}
@@ -1263,7 +1311,7 @@ export function AdminAgencyConfig({
                 id="agence-site"
                 value={identite.website}
                 placeholder="https://exemple.bf"
-                aria-describedby="aide-site"
+                aria-describedby={erreurs.website ? "aide-site agence-site-erreur" : "aide-site"}
                 aria-invalid={Boolean(erreurs.website)}
                 onChange={(event) => majIdentite({ website: event.target.value })}
               />
@@ -1271,7 +1319,7 @@ export function AdminAgencyConfig({
                 Ce lien est utilisé dans le crédit des sites clients connectés ; il ne change pas le domaine de déploiement de la vitrine. Les sites peuvent le garder en cache pendant quelques minutes. Le préfixe https est ajouté s’il manque.
               </p>
               {erreurs.website ? (
-                <p className={`notice warning ${styles.note}`} id="agence-site-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="agence-site-erreur">
                   {erreurs.website}
                 </p>
               ) : null}
@@ -1296,6 +1344,7 @@ export function AdminAgencyConfig({
             </p>
             <form
               className="stack"
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void ecrire(
@@ -1322,7 +1371,7 @@ export function AdminAgencyConfig({
                 id="bouton-libelle"
                 value={bouton.libelle}
                 maxLength={60}
-                aria-describedby="aide-libelle"
+                aria-describedby={erreurs.libelle ? "aide-libelle bouton-libelle-erreur" : "aide-libelle"}
                 aria-invalid={Boolean(erreurs.libelle) || (bouton.actif && bouton.libelle.trim() === "")}
                 onChange={(event) => majBouton({ libelle: event.target.value })}
               />
@@ -1334,7 +1383,7 @@ export function AdminAgencyConfig({
                     : `Vide, le bouton s’affiche sous le nom par défaut « ${LIBELLE_BOUTON_DEFAUT} ».`}
               </p>
               {erreurs.libelle ? (
-                <p className={`notice warning ${styles.note}`} id="bouton-libelle-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="bouton-libelle-erreur">
                   {erreurs.libelle}
                 </p>
               ) : null}
@@ -1345,7 +1394,8 @@ export function AdminAgencyConfig({
                 rows={2}
                 maxLength={1000}
                 value={bouton.message}
-                aria-describedby="aide-message"
+                aria-invalid={Boolean(erreurs.message)}
+                aria-describedby={erreurs.message ? "aide-message bouton-message-erreur" : "aide-message"}
                 onChange={(event) => majBouton({ message: event.target.value })}
               />
               <p className={`muted ${styles.note}`} id="aide-message">
@@ -1353,24 +1403,24 @@ export function AdminAgencyConfig({
                 visiteur voit seulement le bouton.
               </p>
               {erreurs.message ? (
-                <p className={`notice warning ${styles.note}`} id="bouton-message-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="bouton-message-erreur">
                   {erreurs.message}
                 </p>
               ) : null}
 
               <label htmlFor="bouton-position">Position</label>
-              <select id="bouton-position" value={bouton.position} disabled={enTraitement} aria-invalid={Boolean(erreurs.position)} onChange={(event) => majBouton({ position: event.target.value as PositionBouton })}>
+              <select id="bouton-position" value={bouton.position} disabled={enTraitement} aria-describedby={erreurs.position ? "bouton-position-erreur" : undefined} aria-invalid={Boolean(erreurs.position)} onChange={(event) => majBouton({ position: event.target.value as PositionBouton })}>
                 <option value="bas_droite">En bas à droite</option>
                 <option value="bas_gauche">En bas à gauche</option>
               </select>
               {erreurs.position ? (
-                <p className={`notice warning ${styles.note}`} id="bouton-position-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="bouton-position-erreur">
                   {erreurs.position}
                 </p>
               ) : null}
 
               <label htmlFor="bouton-urgence">Mise en avant</label>
-              <select id="bouton-urgence" value={bouton.urgence} disabled={enTraitement} aria-describedby="aide-urgence" onChange={(event) => majBouton({ urgence: event.target.value as NiveauUrgenceBouton })}>
+              <select id="bouton-urgence" value={bouton.urgence} disabled={enTraitement} aria-invalid={Boolean(erreurs.urgence)} aria-describedby={erreurs.urgence ? "aide-urgence bouton-urgence-erreur" : "aide-urgence"} onChange={(event) => majBouton({ urgence: event.target.value as NiveauUrgenceBouton })}>
                 <option value="neutre">Sobre — couleur d’accent du site</option>
                 <option value="marque">Mise en avant — couleur d’alerte, contour et point d’exclamation</option>
               </select>
@@ -1380,7 +1430,7 @@ export function AdminAgencyConfig({
                 pas les couleurs.
               </p>
               {erreurs.urgence ? (
-                <p className={`notice warning ${styles.note}`} id="bouton-urgence-erreur">
+                <p className={`notice warning ${styles.note}`} role="alert" id="bouton-urgence-erreur">
                   {erreurs.urgence}
                 </p>
               ) : null}

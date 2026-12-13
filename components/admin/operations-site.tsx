@@ -328,14 +328,17 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
     const key = nouvelleCle.trim();
     if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/.test(key)) {
       setErreurEnv("Clé invalide (lettres, chiffres, _ . - ; commence par une lettre ou _).");
+      document.getElementById("env-cle")?.focus();
       return;
     }
     if (!nouvelleValeur) {
       setErreurEnv("La valeur ne peut pas être vide.");
+      document.getElementById("env-valeur")?.focus();
       return;
     }
     if (ciblesNouvelle.size === 0) {
       setErreurEnv("Choisissez au moins une cible (production, preview ou development).");
+      document.getElementById("env-cle")?.focus();
       return;
     }
     setAjoutEnCours(true);
@@ -357,6 +360,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
       await lireVariables();
     } catch (cause) {
       setErreurEnv(cause instanceof Error ? cause.message : "La création de la variable a échoué.");
+      document.getElementById("env-cle")?.focus();
     } finally {
       setAjoutEnCours(false);
     }
@@ -385,6 +389,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
       await lireVariables();
     } catch (cause) {
       setErreurEnv(cause instanceof Error ? cause.message : "Le remplacement a échoué.");
+      document.getElementById("env-remplacement")?.focus();
     } finally {
       setRemplacementEnCours(false);
     }
@@ -466,6 +471,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
     const name = nouveauDomaine.trim().toLowerCase();
     if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(name)) {
       setErreurDomaines("Nom de domaine invalide (ex. : www.client.com).");
+      document.getElementById("nouveau-domaine")?.focus();
       return;
     }
     setAjoutDomaineEnCours(true);
@@ -491,6 +497,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
       await lireDomaines();
     } catch (cause) {
       setErreurDomaines(cause instanceof Error ? cause.message : "L’ajout du domaine a échoué.");
+      document.getElementById("nouveau-domaine")?.focus();
     } finally {
       setAjoutDomaineEnCours(false);
     }
@@ -658,7 +665,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
           </button>
         </div>
 
-        {erreurEnv ? <p className="notice error" role="alert">{erreurEnv}</p> : null}
+        {erreurEnv ? <p className="notice error" role="alert" id="env-erreur">{erreurEnv}</p> : null}
 
         {envChargees && (
           <>
@@ -707,7 +714,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             )}
 
             {remplacement && (
-              <form className={styles.formulaire} onSubmit={(evenement) => { evenement.preventDefault(); void remplacerVariable(); }}>
+              <form className={styles.formulaire} noValidate onSubmit={(evenement) => { evenement.preventDefault(); void remplacerVariable(); }}>
                 <p className={styles.noteBloc}>Remplacement de <code>{remplacement.key}</code> — la valeur sera chiffrée chez Vercel.</p>
                 <div className={styles.ligneFormulaire}>
                   <label className={styles.label} htmlFor="env-remplacement">Nouvelle valeur</label>
@@ -715,6 +722,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                     id="env-remplacement"
                     type="password"
                     autoComplete="off"
+                    aria-invalid={erreurEnv !== null}
+                    aria-describedby={erreurEnv !== null ? "env-erreur" : undefined}
                     className={styles.saisie}
                     value={remplacement.valeur}
                     onChange={(evenement) => setRemplacement((courant) => courant ? { ...courant, valeur: evenement.target.value } : courant)}
@@ -732,13 +741,15 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             )}
 
             {permissions.secretsManage ? (
-              <form className={styles.formulaire} onSubmit={(evenement) => { evenement.preventDefault(); void ajouterVariable(); }}>
+              <form className={styles.formulaire} noValidate onSubmit={(evenement) => { evenement.preventDefault(); void ajouterVariable(); }}>
                 <p className={styles.noteBloc}>Ajouter une variable (chiffrée, type « encrypted »)</p>
                 <div className={styles.ligneFormulaire}>
                   <label className={styles.label} htmlFor="env-cle">Clé</label>
                   <input
                     id="env-cle"
                     className={styles.saisie}
+                    aria-invalid={erreurEnv !== null && !/^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/.test(nouvelleCle.trim())}
+                    aria-describedby={erreurEnv !== null && !/^[A-Za-z_][A-Za-z0-9_.-]{0,199}$/.test(nouvelleCle.trim()) ? "env-erreur" : undefined}
                     value={nouvelleCle}
                     onChange={(evenement) => setNouvelleCle(evenement.target.value)}
                     placeholder="EXEMPLE_CLE"
@@ -750,6 +761,8 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                     id="env-valeur"
                     type="password"
                     className={styles.saisie}
+                    aria-invalid={erreurEnv !== null && !nouvelleValeur}
+                    aria-describedby={erreurEnv !== null && !nouvelleValeur ? "env-erreur" : undefined}
                     value={nouvelleValeur}
                     onChange={(evenement) => setNouvelleValeur(evenement.target.value)}
                     placeholder="Valeur secrète"
@@ -791,7 +804,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
           </button>
         </div>
 
-        {erreurDomaines ? <p className="notice error" role="alert">{erreurDomaines}</p> : null}
+        {erreurDomaines ? <p className="notice error" role="alert" id="domaines-erreur">{erreurDomaines}</p> : null}
 
         {domainesCharges && (
           <>
@@ -852,13 +865,16 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
             )}
 
             {permissions.sitesManage ? (
-              <form className={styles.formulaire} onSubmit={(evenement) => { evenement.preventDefault(); void ajouterDomaine(); }}>
+              <form className={styles.formulaire} noValidate onSubmit={(evenement) => { evenement.preventDefault(); void ajouterDomaine(); }}>
                 <p className={styles.noteBloc}>Ajouter un domaine</p>
                 <div className={styles.ligneFormulaire}>
                   <label className={styles.label} htmlFor="nouveau-domaine">Domaine</label>
                   <input
                     id="nouveau-domaine"
+                    type="url"
                     className={styles.saisie}
+                    aria-invalid={erreurDomaines !== null && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(nouveauDomaine.trim())}
+                    aria-describedby={erreurDomaines !== null && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(nouveauDomaine.trim()) ? "domaines-erreur" : undefined}
                     value={nouveauDomaine}
                     onChange={(evenement) => setNouveauDomaine(evenement.target.value)}
                     placeholder="www.client.com"

@@ -164,7 +164,7 @@ export function Pagination({
       </p>
 
       {pagesEffectives > 10 ? (
-        <form className="ui-pagination-aller" onSubmit={aller}>
+        <form className="ui-pagination-aller" noValidate onSubmit={aller}>
           <label htmlFor={idAller} className="visually-hidden">
             Aller à la page
           </label>
