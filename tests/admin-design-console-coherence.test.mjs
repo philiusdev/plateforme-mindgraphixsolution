@@ -270,7 +270,10 @@ test("10 : micro — placeholder court, eyebrows, outline inset, rayons de l'edi
   // ecrans releves sans prefixe (accueil, assistant du proprietaire) et
   // sur les sections sante de l'accueil.
   const accueil = lire("../components/admin/accueil.tsx");
-  assert.match(accueil, /<p className="eyebrow">CONSOLE · AUJOURD’HUI<\/p>/);
+  // Eyebrow dynamique depuis la source unique (lot IA) : le rendu affiche
+  // « CONSOLE · AUJOURD'HUI » via libelleOnglet("home") du contrat.
+  assert.match(accueil, /<p className="eyebrow">CONSOLE · \{libelleOnglet\("home"\)\.toUpperCase\(\)\}<\/p>/);
+  assert.match(lire("../components/admin/contrat.ts"), /\{ id: "home", label: "Aujourd’hui",/);
   const assistant = lire("../components/admin/panneau-assistant-proprietaire.tsx");
   assert.match(assistant, /<span className=\{classesConsole\.surtitre\}>CONSOLE · Assistant personnel · Philippe<\/span>/);
   const sante = lire("../components/admin/sante-plateforme.tsx");
