@@ -263,3 +263,20 @@ textarea.controle {
     transition: none;
   }
 }
+
+/* Lot 6 : jetons communs et rayon carte 16px sur les deux cartes de la page. */
+.zone {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+}
+
+.zone .formulaireCarte,
+.zone .listeCarte {
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+}
+
+.zone table {
+  font-variant-numeric: tabular-nums;
+}

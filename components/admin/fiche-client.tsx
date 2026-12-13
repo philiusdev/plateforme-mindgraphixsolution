@@ -542,7 +542,8 @@ export function FicheClient({
 
         {!chargement && !erreur && utilisateur && (
           <>
-            <section id="fiche-client-identite" className={`${styles.panneau} ${styles.heroClient}`} aria-label="Identité">
+            <section id="fiche-client-identite" className={`${styles.panneau} ${styles.heroClient}`} aria-labelledby="fiche-client-identite-titre">
+              <h3 id="fiche-client-identite-titre">Identité</h3>
               <div className={styles.espaceEntete}>
                 <span className={styles.avatarInitiales} aria-hidden="true">
                   {initialesClient(nomAffiche(utilisateur))}
@@ -553,7 +554,12 @@ export function FicheClient({
                   <dt>Adresse e-mail</dt>
                   <dd>
                     {typeof utilisateur.email === "string" && utilisateur.email.trim()
-                      ? <a href={`mailto:${utilisateur.email.trim()}`}>{utilisateur.email.trim()}</a>
+                      ? (
+                        <a className={styles.emailLien} href={`mailto:${utilisateur.email.trim()}`}>
+                          <svg className={styles.iconeEmail} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+                          {utilisateur.email.trim()}
+                        </a>
+                      )
                       : NON_RENSEIGNE}
                   </dd>
                 </div>
@@ -582,9 +588,9 @@ export function FicheClient({
               <a href="#fiche-client-identite">Identité</a>
               <a href="#fiche-client-espaces">Espaces et sites</a>
               {espaceLienChoisi ? <a href="#fiche-client-lien">Lien de connexion</a> : null}
-              <a href="#fiche-client-activite">Activité récente</a>
               <a href="#fiche-client-achats">Achats</a>
               <a href="#fiche-client-demarches">Démarches et tickets</a>
+              <a href="#fiche-client-activite">Activité récente</a>
             </nav>
 
             <section className={styles.panneau} aria-labelledby="fiche-client-espaces">
@@ -666,26 +672,6 @@ export function FicheClient({
               </section>
             ) : null}
 
-            <section className={styles.panneau} aria-labelledby="fiche-client-activite">
-              <h3 id="fiche-client-activite">Activité récente</h3>
-              {activite.length ? (
-                <ul className={`${styles.liste} ${styles.timeline}`}>
-                  {activite.map((entree) => (
-                    <li key={entree.cle} className={styles.ligneSuivi}>
-                      <strong>{entree.libelle}</strong>
-                      <span className={styles.activiteBadges}>
-                        <Badge>{LIBELLES_ACTIVITE[entree.type]}</Badge>
-                        {entree.statut ? <Badge>{libelleStatutActivite(entree.type, entree.statut)}</Badge> : null}
-                      </span>
-                      <small>{dateOuNonRenseignee(entree.date)}</small>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted">Aucune activité récente à afficher.</p>
-              )}
-            </section>
-
             <section className={styles.panneau} aria-labelledby="fiche-client-achats">
               <h3 id="fiche-client-achats">Achats</h3>
               <TableauDonnees
@@ -717,6 +703,25 @@ export function FicheClient({
                 nature="ticket"
                 onOuvrir={onOuvrirDossier ? (id) => onOuvrirDossier("tickets", id) : undefined}
               />
+            </section>
+            <section className={styles.panneau} aria-labelledby="fiche-client-activite">
+              <h3 id="fiche-client-activite">Activité récente</h3>
+              {activite.length ? (
+                <ul className={`${styles.liste} ${styles.timeline}`}>
+                  {activite.map((entree) => (
+                    <li key={entree.cle} className={styles.ligneSuivi}>
+                      <strong>{entree.libelle}</strong>
+                      <span className={styles.activiteBadges}>
+                        <Badge>{LIBELLES_ACTIVITE[entree.type]}</Badge>
+                        {entree.statut ? <Badge>{libelleStatutActivite(entree.type, entree.statut)}</Badge> : null}
+                      </span>
+                      <small>{dateOuNonRenseignee(entree.date)}</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Aucune activité récente à afficher.</p>
+              )}
             </section>
           </>
         )}

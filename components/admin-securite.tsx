@@ -160,7 +160,7 @@ export function AdminSecurite({
     : null;
 
   return (
-    <div className="console-page">
+    <div className={`console-page ${styles.racine}`}>
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Clés et sécurité"

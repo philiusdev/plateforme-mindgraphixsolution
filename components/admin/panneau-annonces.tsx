@@ -47,6 +47,7 @@ import { statutAnnonce } from "./annonces-etat";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
+import styles from "./panneau-annonces.module.css";
 
 type SiteCible = { id: string; name: string; url: string | null; tenant_name: string | null };
 
@@ -499,7 +500,7 @@ export function PanneauAnnonces({
 
   return (
     <SuiviDossiers type="announcement" ids={listeAffichee.map((annonce) => annonce.id)}>
-    <section className="console-page">
+    <section className={`console-page ${styles.racine}`}>
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Annonces"

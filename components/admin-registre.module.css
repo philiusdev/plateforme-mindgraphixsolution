@@ -427,3 +427,17 @@
   font-size: 12.5px;
   vertical-align: middle;
 }
+
+/* Lot 6 : jetons communs, cartes 16px. Aucun compte ni droit change. */
+.ecran {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+}
+
+.ecran > section {
+  border-radius: 16px;
+}
+
+.ecran table {
+  font-variant-numeric: tabular-nums;
+}

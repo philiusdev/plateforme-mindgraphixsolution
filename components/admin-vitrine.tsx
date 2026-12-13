@@ -2471,7 +2471,7 @@ export function AdminVitrine({
   }
 
   return (
-    <div className="console-page">
+    <div className={`console-page ${styles.racine}`}>
       {!peutGerer ? (
         <p className="notice warning" role="note">
           Lecture seule : les modifications de la vitrine exigent le droit de gestion de l’agence.

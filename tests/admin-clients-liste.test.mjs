@@ -63,18 +63,13 @@ test("le panneau lit le contrat plat clients/total/page/pages, recherche et pagi
 });
 
 test("le panneau affiche nom, e-mail, espaces et roles, sites lies, achats, TOTP et anciennete", () => {
-  for (const titre of [
-    'titre: "Client"',
-    'titre: "E-mail"',
-    'titre: "Espaces"',
-    'titre: "Sites liés"',
-    'titre: "Achats"',
-    'titre: "TOTP"',
-    'titre: "Membre depuis"',
-    'titre: "Fiche"',
-  ]) {
-    assert.match(panneau, new RegExp(titre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  }
+  // Annuaire (lot 6) : plus de colonnes de tableau, une ligne cliquable par
+  // client portant les memes champs, avatar d'initiales compris.
+  assert.match(panneau, /className=\{styles\.ligneClient\}/);
+  assert.match(panneau, /className=\{styles\.avatarInitiales\}/);
+  assert.match(panneau, /initialesClient\(nom\)/);
+  assert.match(panneau, /Membre depuis : \{dateOuNonRenseignee\(client\.cree_le\)\}/);
+  assert.match(panneau, /compter\(totalSites, "site lié", "sites liés"\)/);
   // Nom affiche : prenom + nom, repli sur l'e-mail.
   assert.match(panneau, /\[client\.prenom, client\.nom\]/);
   assert.match(panneau, /assemble \|\| client\.email\?\.trim\(\) \|\| NON_RENSEIGNE/);
@@ -88,8 +83,9 @@ test("le panneau affiche nom, e-mail, espaces et roles, sites lies, achats, TOTP
   // Achats et TOTP : etats nommes, aucun zero invente.
   assert.match(panneau, /"Aucun achat"/);
   assert.match(panneau, /Dernier achat le \{dernierTexte\}/);
-  assert.match(panneau, /client\.totp_active === true\) return <Badge ton="vert">Actif<\/Badge>/);
-  assert.match(panneau, /client\.totp_active === false\) return <Badge>Non actif<\/Badge>/);
+  assert.match(panneau, /client\.totp_active === true \? <Badge ton="vert">TOTP actif<\/Badge>/);
+  // « Sans TOTP » ne vient que de badgesClient, calcule sur totp_active === false.
+  assert.match(panneau, /badges\.map\(\(badge\) =>/);
   assert.match(panneau, /const NON_RENSEIGNE = "Non renseigné";/);
 });
 
