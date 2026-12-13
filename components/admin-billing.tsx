@@ -20,6 +20,12 @@ import { PanneauConsole } from "./admin/console-ui";
 import { AdminBillingFormules } from "./admin-billing-formules";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import { construireParametresFactures, normaliserRechercheFactures } from "./admin/recherche-factures";
+import {
+  construireUrlRelanceFacture,
+  messageRefusRelance,
+  messageRelanceEnvoyee,
+} from "./admin/relance-facture";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
 import { decrireStatutAbonnement, formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
@@ -643,6 +649,8 @@ export function AdminBillingPanel({
   const [messages, setMessages] = useState<{ id: number; ton: Ton; texte: string }[]>([]);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [enCours, setEnCours] = useState(false);
+  /** Facture dont la relance est en cours : un second clic ne repart pas. */
+  const [relanceEnCoursId, setRelanceEnCoursId] = useState<string | null>(null);
   // Le selecteur d'espace est ramene devant la personne, pas devant la machine.
   const [amene, setAmene] = useState(false);
 
@@ -884,6 +892,43 @@ export function AdminBillingPanel({
    */
   async function ecrire(body: Record<string, unknown>) {
     return onAction(body);
+  }
+
+  /**
+   * Relance d'une facture impayee, par le relais console.
+   *
+   * Le rejeu step-up demande le code personnel sur le 428 du relais, comme
+   * les preuves de paiement : dialogue ferme sans code, rien n'est affiche
+   * et rien n'est envoye. Un refus du service (deja relancee, adresse
+   * introuvable, service e-mail absent...) montre son motif tel quel ; le
+   * succes n'est annonce qu'avec les destinataires renvoyes par le backend,
+   * puis la page des factures est relue par le mecanisme existant.
+   */
+  async function relancerFacture(facture: Facture) {
+    if (!peutGerer || relanceEnCoursId !== null) return;
+    setRelanceEnCoursId(facture.id);
+    try {
+      const reponse = await fetchAvecReauthentification(construireUrlRelanceFacture(facture.id), {
+        method: "POST",
+      });
+      if (estAnnulationStepUp(reponse)) return;
+      const corps = await reponse.json().catch(() => null);
+      if (!reponse.ok) {
+        avertir(messageRefusRelance(corps, reponse.status), "rouge");
+        return;
+      }
+      const message = messageRelanceEnvoyee(corps);
+      if (!message) {
+        avertir(messageRefusRelance(corps, reponse.status), "rouge");
+        return;
+      }
+      avertir(message, "vert");
+      revaliderFactures();
+    } catch {
+      avertir("Connexion impossible. La relance n’a pas été envoyée.", "rouge");
+    } finally {
+      setRelanceEnCoursId(null);
+    }
   }
 
   /** Remplace un choix d'espace par un autre, et se montre si personne ne le voit. */
@@ -1486,21 +1531,39 @@ export function AdminBillingPanel({
               {
                 cle: "actions",
                 titre: "Actions",
-                rendu: (f) => peutGerer ? (
-                  <Bouton
-                    disabled={busy}
-                    onClick={() =>
-                      setOperation({
-                        genre: "encaisser",
-                        id: f.id,
-                        numero: f.number,
-                        montant: montant(f.amount_cents, f.currency),
-                      })
-                    }
-                  >
-                    Marquer payée
-                  </Bouton>
-                ) : <span className="muted" aria-label="Aucune action disponible">—</span>,
+                rendu: (f) => (
+                  <div className="actions">
+                    <Bouton
+                      disabled={!peutGerer || busy || relanceEnCoursId !== null}
+                      chargement={relanceEnCoursId === f.id}
+                      title={
+                        peutGerer
+                          ? undefined
+                          : "Lecture seule : la relance exige le droit de facturation."
+                      }
+                      onClick={() => void relancerFacture(f)}
+                    >
+                      {relanceEnCoursId === f.id ? "Relance en cours…" : "Relancer"}
+                    </Bouton>
+                    {peutGerer ? (
+                      <Bouton
+                        disabled={busy}
+                        onClick={() =>
+                          setOperation({
+                            genre: "encaisser",
+                            id: f.id,
+                            numero: f.number,
+                            montant: montant(f.amount_cents, f.currency),
+                          })
+                        }
+                      >
+                        Marquer payée
+                      </Bouton>
+                    ) : (
+                      <span className="muted" aria-label="Aucune action disponible">—</span>
+                    )}
+                  </div>
+                ),
               },
             ]}
           />
