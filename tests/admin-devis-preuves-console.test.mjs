@@ -193,6 +193,18 @@ test("comptoir : formulaire branche sur l'endpoint existant, avec step-up et gar
   assert.match(facturation, /<PanneauPreuvesPaiement peutGerer=\{peutGerer\} facturesImpayees=\{factures\} \/>/);
 });
 
+test("devis et factures : les panneaux lisent number/status par nom de champ choisi, sans rejeter les alias numero/statut", () => {
+  const devis = lire("../components/admin-agency-devis.tsx");
+  assert.match(devis, /setDevis\(resultat\.devis as Devis\[\]\)/);
+  assert.match(devis, /l\.number/);
+  assert.match(devis, /devis\.status/);
+  assert.doesNotMatch(devis, /\.strict\(\)/);
+  const preuves = lire("../components/admin-preuves-paiement.tsx");
+  assert.match(preuves, /typeof facture\.number !== "string"/);
+  assert.match(preuves, /number: facture\.number/);
+  assert.doesNotMatch(preuves, /\.strict\(\)/);
+});
+
 test("depot client : la route console relaie vers l'endpoint preuve de mgs sans changer son interface", () => {
   const route = lire("../app/api/v1/billing/paiement-preuve/route.ts");
   assert.match(route, /proxySite\(request, "\/api\/v1\/billing\/preuve"\)/);

@@ -60,6 +60,11 @@ test("un compte manquant reste indisponible et les pages reflètent le total exa
   });
 });
 
+test("centre de securite : le refus accepte ACCES_REFUSE et INTERDIT, le statut 403 seul ne suffit pas a masquer le code", async () => {
+  const composant = await readFile(new URL("../components/admin-securite.tsx", import.meta.url), "utf8");
+  assert.match(composant, /status === 403 \|\| code === "ACCES_REFUSE" \|\| code === "INTERDIT"/);
+});
+
 test("la console relaie le centre de securite sans lire Supabase", async () => {
   const route = await readFile(new URL("../app/api/admin/securite/route.ts", import.meta.url), "utf8");
   assert.match(route, /requirePlatformPermission\(request, "security\.view"\)/);

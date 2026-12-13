@@ -44,7 +44,7 @@ export async function verifierSessionAdministrateur(
   }
 
   const corps = (await reponse.json().catch(() => null)) as
-    | (CorpsSession & { error?: { code?: unknown; message?: unknown } })
+    | (CorpsSession & { error?: unknown; code?: unknown; message?: unknown })
     | null;
 
   // `mgs-vps` renvoie `administrateur` avec ces drapeaux quand un challenge ou
@@ -76,10 +76,26 @@ export async function verifierSessionAdministrateur(
     };
   }
 
-  const code = typeof corps?.error?.code === "string" ? corps.error.code : "SESSION_REFUSEE";
-  const message = typeof corps?.error?.message === "string"
-    ? corps.error.message
-    : "Connexion requise.";
+  // Meme repli que le relais : les freres top-level `code`/`message`
+  // remplacent l'enveloppe imbriquee quand `error` est une chaine.
+  const erreurObjet =
+    corps?.error && typeof corps.error === "object"
+      ? (corps.error as { code?: unknown; message?: unknown })
+      : null;
+  const code =
+    typeof erreurObjet?.code === "string"
+      ? erreurObjet.code
+      : typeof corps?.code === "string"
+        ? corps.code
+        : "SESSION_REFUSEE";
+  const message =
+    typeof erreurObjet?.message === "string"
+      ? erreurObjet.message
+      : typeof corps?.message === "string" && corps.message.trim()
+        ? corps.message
+        : typeof corps?.error === "string" && corps.error.trim()
+          ? corps.error
+          : "Connexion requise.";
 
   if (reponse.status === 401) return { ok: false, status: 401, code, message };
   if (reponse.status === 403) return { ok: false, status: 403, code, message };

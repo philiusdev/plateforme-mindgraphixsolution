@@ -81,6 +81,19 @@ test("verifierSessionAdministrateur conserve le refus sans administrateur", asyn
   }
 });
 
+test("verifierSessionAdministrateur lit les freres plats code/message quand error est une chaine", async () => {
+  const resultat = await verifierAvecCorps(
+    { error: "Refus.", code: "NON_AUTHENTIFIE", message: "Une session valide est requise." },
+    401,
+  );
+  assert.equal(resultat.ok, false);
+  if (!resultat.ok) {
+    assert.equal(resultat.status, 401);
+    assert.equal(resultat.code, "NON_AUTHENTIFIE");
+    assert.equal(resultat.message, "Une session valide est requise.");
+  }
+});
+
 test("le test des drapeaux TOTP precede la branche ok:true dans le helper", () => {
   const source = lire("lib/mgs-api/admin-auth.ts");
   const drapeaux = source.indexOf("corps?.requires_totp === true || corps?.requires_enrollment === true");

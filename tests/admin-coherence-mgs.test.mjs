@@ -96,6 +96,6 @@ test("onglet plateforme fantome retire et carte base de donnees gatee par permis
 
 test("proxyAdmin conserve les details des refus partiels apres le message", () => {
   const proxy = lire("../lib/mgs-api/admin-proxy.ts");
-  assert.match(proxy, /const details = objet\.details !== undefined \? objet\.details : undefined;/);
+  assert.match(proxy, /const detailsBruts = objet\?\.details !== undefined \? objet\.details : freres\.details;/);
   assert.match(proxy, /\.\.\.\(erreur\.details !== undefined \? \{ details: erreur\.details \} : \{\}\)/);
 });

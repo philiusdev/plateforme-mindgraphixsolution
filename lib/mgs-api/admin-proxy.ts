@@ -58,38 +58,60 @@ function messageErreur(corps: unknown): {
   champ?: string;
   details?: unknown;
 } {
-  if (corps && typeof corps === "object" && "error" in corps) {
-    const erreur = (corps as { error?: unknown }).error;
-    if (typeof erreur === "string" && erreur.trim()) return { message: erreur };
-    if (erreur && typeof erreur === "object") {
-      const objet = erreur as {
-        code?: unknown;
-        message?: unknown;
-        details?: { champ?: unknown };
-      };
-      const message =
-        typeof objet.message === "string" && objet.message.trim()
-          ? objet.message
-          : "Le service d’administration a refusé la demande.";
-      const code = typeof objet.code === "string" ? objet.code : undefined;
-      // La console historique designe le champ fautif a la racine (`champ`).
-      // L'API le range dans `error.details.champ` : on le remonte sans changer
-      // le reste du contrat.
-      const champ =
-        typeof objet.details?.champ === "string" && objet.details.champ.trim()
-          ? objet.details.champ
+  if (corps && typeof corps === "object") {
+    // Les freres top-level (`code`/`message`/`details`/`champ`) doublent
+    // l'enveloppe imbriquee ou la remplacent quand `error` est une chaine :
+    // on les lit en repli, l'imbrique reste prioritaire quand il est present.
+    const freres = corps as {
+      error?: unknown;
+      code?: unknown;
+      message?: unknown;
+      details?: unknown;
+      champ?: unknown;
+    };
+    const erreur = freres.error;
+    const objet =
+      erreur && typeof erreur === "object"
+        ? (erreur as { code?: unknown; message?: unknown; details?: unknown })
+        : null;
+    const message =
+      typeof objet?.message === "string" && objet.message.trim()
+        ? objet.message
+        : typeof freres.message === "string" && freres.message.trim()
+          ? freres.message
+          : typeof erreur === "string" && erreur.trim()
+            ? erreur
+            : "Le service d’administration a refusé la demande.";
+    const code =
+      typeof objet?.code === "string"
+        ? objet.code
+        : typeof freres.code === "string"
+          ? freres.code
           : undefined;
-      // Les refus partiels (archivage, suspension) portent un detail
-      // structure (operation, sites concernes) : il est conserve tel quel
-      // pour l'ecran apres le message, jamais les secrets du corps brut.
-      const details = objet.details !== undefined ? objet.details : undefined;
-      return {
-        message,
-        ...(code ? { code } : {}),
-        ...(champ ? { champ } : {}),
-        ...(details !== undefined ? { details } : {}),
-      };
-    }
+    // Les refus partiels (archivage, suspension) portent un detail
+    // structure (operation, sites concernes) : il est conserve tel quel
+    // pour l'ecran apres le message, jamais les secrets du corps brut.
+    const detailsBruts = objet?.details !== undefined ? objet.details : freres.details;
+    const details = detailsBruts !== undefined ? detailsBruts : undefined;
+    // La console historique designe le champ fautif a la racine (`champ`).
+    // L'API le range dans `error.details.champ` : on le remonte sans changer
+    // le reste du contrat.
+    const champDetail =
+      detailsBruts && typeof detailsBruts === "object"
+        ? (detailsBruts as { champ?: unknown }).champ
+        : undefined;
+    const champ =
+      typeof champDetail === "string" && champDetail.trim()
+        ? champDetail
+        : typeof freres.champ === "string" && freres.champ.trim()
+          ? freres.champ
+          : undefined;
+    return {
+      message,
+      ...(code ? { code } : {}),
+      ...(champ ? { champ } : {}),
+      ...(details !== undefined ? { details } : {}),
+    };
   }
   return { message: "Le service d’administration a refusé la demande." };
 }

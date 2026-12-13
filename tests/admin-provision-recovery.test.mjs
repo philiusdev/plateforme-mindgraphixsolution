@@ -16,6 +16,14 @@ test("provision : l'ecran reprend l'identifiant client pris avec des suggestions
   assert.doesNotMatch(route, /slugsLibres|CLIENT_EXISTE|REPOS_ASSEZ_SITE|verifierDisponibiliteNom|getAdminClient|23505/);
 });
 
+test("modal : suggestions et site_id sont relus dans details quand le relais les y range", async () => {
+  const modal = await lire("../components/admin/provisionner-site.tsx");
+  // proxyAdmin rend { error, code, details: { suggestions | site_id } } sur
+  // les refus imbriques de mgs : l'ecran lit details en repli du plat.
+  assert.match(modal, /details\?\.suggestions/);
+  assert.match(modal, /details\?\.site_id/);
+});
+
 test("modal : retentative proposée apres l'echec du provisionnement", async () => {
   const modal = await lire("../components/admin/provisionner-site.tsx");
   // Signature optionnelle pour le rejoue post-erreur.

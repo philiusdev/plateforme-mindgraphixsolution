@@ -74,6 +74,90 @@ test("le proxy conserve la reponse JSON et recopie les cookies", async () => {
   }
 });
 
+async function relayer(corpsReponse, statut) {
+  const restaurer = remplacerFetch(async () => Response.json(corpsReponse, { status: statut }));
+  try {
+    const reponse = await proxyAdmin(
+      new Request("https://console.test/api/admin/test", { method: "GET" }),
+      { chemin: "/v1/admin/test" },
+    );
+    return { status: reponse.status, corps: await reponse.json() };
+  } finally {
+    restaurer();
+  }
+}
+
+test("le proxy lit les freres plats code/message/details (SAISIE_INVALIDE)", async () => {
+  const { status, corps } = await relayer(
+    {
+      error: "Le nom est requis.",
+      code: "SAISIE_INVALIDE",
+      message: "Le nom est requis.",
+      details: { champ: "name" },
+    },
+    400,
+  );
+  assert.equal(status, 400);
+  assert.deepEqual(corps, {
+    error: "Le nom est requis.",
+    code: "SAISIE_INVALIDE",
+    champ: "name",
+    details: { champ: "name" },
+  });
+});
+
+test("le proxy lit les freres plats d'une VALIDATION de schema (details tableau)", async () => {
+  const details = [{ path: ["email"], message: "Adresse invalide." }];
+  const { corps } = await relayer(
+    { error: "La requete ne respecte pas le contrat.", code: "VALIDATION", message: "La requete ne respecte pas le contrat.", details },
+    400,
+  );
+  assert.deepEqual(corps, {
+    error: "La requete ne respecte pas le contrat.",
+    code: "VALIDATION",
+    details,
+  });
+});
+
+test("le proxy complete l'enveloppe imbriquee par les freres top-level absents dans error", async () => {
+  const { corps } = await relayer(
+    {
+      error: { code: "VALIDATION", message: "Adresse invalide." },
+      code: "VALIDATION",
+      message: "Adresse invalide.",
+      details: { champ: "email" },
+    },
+    400,
+  );
+  assert.deepEqual(corps, {
+    error: "Adresse invalide.",
+    code: "VALIDATION",
+    champ: "email",
+    details: { champ: "email" },
+  });
+});
+
+test("le proxy conserve INTERDIT tel quel dans le code relaie au navigateur", async () => {
+  const { corps } = await relayer(
+    { error: { code: "INTERDIT", message: "Droits insuffisants." } },
+    403,
+  );
+  assert.deepEqual(corps, { error: "Droits insuffisants.", code: "INTERDIT" });
+});
+
+test("le proxy laisse passer les alias de succes sans les rejeter ni les retirer", async () => {
+  const corpsSucces = {
+    ok: true,
+    devis: [{ number: "DEV-1", numero: "DEV-1", status: "envoye", statut: "envoye" }],
+    factures: [{ number: "FAC-1", numero: "FAC-1", status: "emise", statut: "emise" }],
+    pagination: { page: 1, taille: 20, total: 1, pages: 1 },
+    espaces_page: { page: 1, taille: 20, total: 3, pages: 1 },
+  };
+  const { status, corps } = await relayer(corpsSucces, 200);
+  assert.equal(status, 200);
+  assert.deepEqual(corps, corpsSucces);
+});
+
 test("le proxy renvoie un corps brut sans le parser", async () => {
   const restaurer = remplacerFetch(async () =>
     new Response("site,statut\nun,ok\n", {

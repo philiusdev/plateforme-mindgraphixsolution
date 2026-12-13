@@ -60,7 +60,7 @@ function messageErreur(code: string | undefined, status: number): string {
     return "Le schéma requis par le centre de sécurité est absent ou incomplet. Vérifiez les migrations avant de réessayer.";
   }
   if (status === 401) return "Votre session a expiré. Reconnectez-vous puis réessayez.";
-  if (status === 403 || code === "ACCES_REFUSE") return "Votre rôle ne permet pas de consulter le centre de sécurité.";
+  if (status === 403 || code === "ACCES_REFUSE" || code === "INTERDIT") return "Votre rôle ne permet pas de consulter le centre de sécurité.";
   return "Les données de sécurité sont momentanément indisponibles.";
 }
 
