@@ -37,11 +37,13 @@ import {
 
 import styles from "../admin-dashboard.module.css";
 import stylesMessagerie from "./panneau-demandes.module.css";
-import { compter, displayDate, displayRelatif, nombre } from "./affichage";
+import { compter, displayDate, displayRelatif, LIBELLES_ROLES, nombre } from "./affichage";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
+  libelleOnglet,
+  surtitreOnglet,
   ETIQUETTE_CATEGORIE_TICKET,
   ETIQUETTE_STATUT_DEVIS,
   ETIQUETTE_STATUT_TICKET,
@@ -630,8 +632,8 @@ export function PanneauDemandes({
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · MESSAGES"
-        titre="Messages"
+        surtitre={surtitreOnglet("support")}
+        titre={libelleOnglet("support")}
         compteur={
           !peutVoirSupport
             ? attenteReponseAgence !== null && attenteReponseAgence > 0
@@ -829,13 +831,13 @@ export function PanneauDemandes({
                   onClear={() => onFiltresDevis({ q: "" })}
                 />
               </div>
-              <button
-                className="ui-bouton-fantome"
+              <Bouton
+                variante="ghost"
                 type="button"
                 disabled={!devisAffiches.length || chargement}
                 onClick={exporterDevis}>
                 Exporter cette page en CSV ({devisAffiches.length})
-              </button>
+              </Bouton>
               <div className={styles.filtresBoite} aria-label="Recherche des espaces destinataires">
                 <ChampRecherche
                   valeur={rechercheEspaces}
@@ -1110,7 +1112,7 @@ export function PanneauDemandes({
               filtrees={filtresTicketsActifs}
               libelleTotal="tickets clients"
             />
-            <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
+            <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles {LIBELLES_ROLES.owner.toLowerCase()}, {LIBELLES_ROLES.administrator.toLowerCase()} et {LIBELLES_ROLES.support.toLowerCase()} actifs.</p>
             {/* En vue tickets seule, « / » vise cette file ; en vue « tout »,
                 la file devis garde la cle et querySelector la trouve en premier. */}
             <div data-champ-recherche={vueEffective === "tickets" ? "demandes" : undefined}>
@@ -1122,13 +1124,13 @@ export function PanneauDemandes({
                 onClear={() => onFiltresTickets({ q: "" })}
               />
             </div>
-            <button
-              className="ui-bouton-fantome"
+            <Bouton
+              variante="ghost"
               type="button"
               disabled={!ticketsAffiches.length || chargement}
               onClick={exporterTickets}>
               Exporter cette page en CSV ({ticketsAffiches.length})
-            </button>
+            </Bouton>
             {erreurTickets ? (
               <div className="notice error" role="alert">
                 <p>{erreurTickets}</p>

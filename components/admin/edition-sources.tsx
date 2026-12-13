@@ -248,7 +248,7 @@ export function EditeurSource({
                 <code>{cheminOuvert}</code>
                 {modifie && <span className={styles.modifie}>modifié</span>}
                 <button type="button" className="ui-bouton-fantome" onClick={() => void ouvrir(cheminOuvert)}>
-                  Recharger
+                  Actualiser
                 </button>
               </div>
               {fichier.avertissement && <p className="notice warning" role="status">{fichier.avertissement}</p>}

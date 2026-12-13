@@ -1046,7 +1046,7 @@ export function AdminBillingPanel({
         description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
           <Bouton
-            className="ui-bouton-fantome"
+            variante="ghost"
             type="button"
             disabled={!factures.length || lectureEnCours}
             onClick={exporterPageFactures}>
@@ -1213,6 +1213,7 @@ export function AdminBillingPanel({
                     </Bouton>
                     {peutGerer ? (
                       <Bouton
+                        variante="secondary"
                         disabled={busy}
                         onClick={() =>
                           setOperation({
@@ -1438,6 +1439,7 @@ export function AdminBillingPanel({
                     <div className="actions">
                       {a.status !== "active" && a.status !== "trialing" && a.status !== "incomplete" ? (
                         <Bouton
+                          variante="secondary"
                           disabled={busy}
                           onClick={() =>
                             void onAction({

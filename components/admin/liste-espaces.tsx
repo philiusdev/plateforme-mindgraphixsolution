@@ -300,15 +300,15 @@ export function ListeEspaces({
                   {libellePrefixeResponsable(responsable.role)} : {libelleResponsable} · {libelleRoleResponsable(responsable.role)}
                 </small>
                 {onVoirFicheResponsable && responsable.user_id ? (
-                  <button
-                    className="text-button"
+                  <Bouton
+                    variante="text"
                     type="button"
                     aria-label={`Voir la fiche du responsable de ${espace.name}`}
                     onClick={() =>
                       onVoirFicheResponsable({ userId: responsable.user_id, libelle: libelleResponsable ?? undefined })
                     }>
                     Fiche du responsable
-                  </button>
+                  </Bouton>
                 ) : null}
               </>
             )}
@@ -402,9 +402,9 @@ export function ListeEspaces({
           titre={filtre ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}
           description={filtre ? "Le nom, l’identifiant ou l’état filtrent la liste côté serveur." : undefined}>
           {filtre ? (
-            <button className="text-button" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
+            <Bouton variante="text" type="button" onClick={() => onFiltres({ saisie: "", etat: "" })}>
               Effacer la recherche et le filtre
-            </button>
+            </Bouton>
           ) : null}
         </EtatVide>
       </TableauDonnees>

@@ -50,7 +50,7 @@ test("inbox unifiee : le canal agence vit dans Messages, charge en dynamique", (
   assert.doesNotMatch(agence, /AdminAgencyRequests/);
   assert.match(inbox, /"Demandes agence"/);
   assert.match(inbox, /"Devis vitrine"/);
-  assert.match(inbox, /titre="Messages"/);
+  assert.match(inbox, /titre=\{libelleOnglet\("support"\)\}/);
 });
 
 test("inbox unifiee : droits par canal, jamais le canal de l'autre droit", () => {
@@ -105,8 +105,8 @@ test("vocabulaire : un libelle par entree, nav = panneau = acces rapide", () => 
   assert.equal(parId.get("support"), "Messages");
   assert.equal(parId.get("billing"), "Argent");
   assert.equal(parId.get("agency"), "Mon agence");
-  assert.match(inbox, /titre="Messages"/);
-  assert.match(lire("../components/admin/panneau-facturation.tsx"), /titre="Argent"/);
+  assert.match(inbox, /titre=\{libelleOnglet\("support"\)\}/);
+  assert.match(lire("../components/admin/panneau-facturation.tsx"), /titre=\{libelleOnglet\("billing"\)\}/);
   assert.match(agence, /titre="Mon agence"/);
   assert.match(accueil, /<strong>Messages<\/strong>/);
   assert.match(accueil, /<strong>Argent<\/strong>/);

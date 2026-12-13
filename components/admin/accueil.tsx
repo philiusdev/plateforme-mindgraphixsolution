@@ -32,7 +32,7 @@ import {
 } from "./console-ui";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 
-import { lireAgregatsDevis, lireCompteurAttenteReponse, lireCompteurMessagesEnAttente, tauxConversionDevis, type Mesures, type Tab } from "./contrat";
+import { libelleOnglet, lireAgregatsDevis, lireCompteurAttenteReponse, lireCompteurMessagesEnAttente, tauxConversionDevis, type Mesures, type Tab } from "./contrat";
 import { libelleAction, libelleCible } from "../admin-journal";
 
 type EntreeJournal = {
@@ -600,11 +600,11 @@ export function AccueilConsole({
   }
 
   return (
-    <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Aujourd’hui">
+    <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label={libelleOnglet("home")}>
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
-            <h2>Aujourd’hui</h2>
+            <h2>{libelleOnglet("home")}</h2>
             <p className={styles.dateJour} suppressHydrationWarning>{dateJour}</p>
             <p>{resumePlateforme}</p>
           </div>
@@ -621,7 +621,7 @@ export function AccueilConsole({
       {mesuresIncompletes(mesures, role) && (
         <p className="notice warning" role="alert">
           Certaines mesures n’ont pas pu être comptées et s’affichent « — ». C’est une lecture
-          impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
+          impossible, pas une plateforme vide : actualisez avant d’en tirer une conclusion.
         </p>
       )}
 

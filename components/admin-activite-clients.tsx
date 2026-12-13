@@ -658,15 +658,15 @@ export function AdminActiviteClients({
             aria-busy={charge}>
             {charge ? "Actualisation…" : "Actualiser"}
           </Bouton>
-          <button
-            className="ui-bouton-fantome"
+          <Bouton
+            variante="ghost"
             type="button"
             disabled={!resultat || resultat.lignes.length === 0 || charge}
             onClick={() => {
               if (resultat) exporterActivite(resultat);
             }}>
             Exporter en CSV ({resultat?.lignes.length ?? 0})
-          </button>
+          </Bouton>
         </>
       }>
       <div className="notice warning" role="note">
@@ -869,9 +869,9 @@ export function AdminActiviteClients({
                   : "Aucun nouveau compte client visible sur la période. Les inscriptions passées sont conservées selon la rétention."
             }>
             {recherche ? (
-              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+              <Bouton variante="text" type="button" onClick={effacerRechercheActivite}>
                 Effacer la recherche
-              </button>
+              </Bouton>
             ) : null}
           </EtatVide>
         )
@@ -925,9 +925,9 @@ export function AdminActiviteClients({
                 : "Aucune commande visible sur la période sélectionnée. Les commandes visibles proviennent du backend MGS partagé."
             }>
             {recherche ? (
-              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+              <Bouton variante="text" type="button" onClick={effacerRechercheActivite}>
                 Effacer la recherche
-              </button>
+              </Bouton>
             ) : null}
           </EtatVide>
         )
@@ -981,9 +981,9 @@ export function AdminActiviteClients({
                   : "Les connexions et changements métier futurs seront consignés après l’application de la migration."
             }>
             {recherche ? (
-              <button type="button" className="text-button" onClick={effacerRechercheActivite}>
+              <Bouton variante="text" type="button" onClick={effacerRechercheActivite}>
                 Effacer la recherche
-              </button>
+              </Bouton>
             ) : null}
           </EtatVide>
         )

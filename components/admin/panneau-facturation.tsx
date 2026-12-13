@@ -22,7 +22,7 @@ import { AdminBillingPanel, montant, type Facturation } from "../admin-billing";
 
 import { compter, nombre } from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
-import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, type Page, type Tenant } from "./contrat";
+import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, libelleOnglet, surtitreOnglet, type FiltresEspaces, type Page, type Tenant } from "./contrat";
 import { BarreEspaces } from "./liste-espaces";
 
 /**
@@ -101,8 +101,8 @@ export function PanneauFacturation({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · ARGENT"
-        titre="Argent"
+        surtitre={surtitreOnglet("billing")}
+        titre={libelleOnglet("billing")}
         compteur={espacesDisponibles ? nombre(pagination.total) : undefined}
         description="Abonnements et revenus suivent la page d’espaces affichée. Les factures d’abonnement impayées, elles, sont comptées sur toute la base et se consultent page par page, en tête de cet écran. Les factures de prestation se suivent dans leur devis, dans « Mon agence »."
       />
@@ -172,6 +172,25 @@ export function PanneauFacturation({
         </p>
       ) : null}
       {/*
+        Les impayees ouvrent l'ecran, apres les KPI : la tache en attente
+        d'abord, comme le « A traiter » de l'accueil. Le panneau d'espaces a
+        facturer vient ensuite ; il ne retarde plus le registre des dettes.
+      */}
+      {facturation ? (
+        <AdminBillingPanel
+          billing={facturation}
+          espaces={espaces.map((espace) => ({ id: espace.id, name: espace.name, slug: espace.slug }))}
+          rechercheEspace={filtres.saisie.trim()}
+          busy={busy}
+          peutGerer={peutGerer}
+          onAction={onAction}
+          onActionCorps={onActionCorps}
+          onReessayer={onReessayer}
+          factureEpingleeId={factureEpinglee?.id ?? null}
+          rechercheFacturesEpinglee={factureEpinglee?.numero ?? null}
+        />
+      ) : null}
+      {/*
         La facturation suit la liste des espaces, comme le registre des
         administrateurs : un abonnement par espace, donc dix mille lignes a dix
         mille espaces. Le panneau n'en affiche qu'une page a la fois, et le
@@ -237,21 +256,6 @@ export function PanneauFacturation({
           </div>
         ) : null}
       </PanneauConsole>
-
-      {facturation ? (
-        <AdminBillingPanel
-          billing={facturation}
-          espaces={espaces.map((espace) => ({ id: espace.id, name: espace.name, slug: espace.slug }))}
-          rechercheEspace={filtres.saisie.trim()}
-          busy={busy}
-          peutGerer={peutGerer}
-          onAction={onAction}
-          onActionCorps={onActionCorps}
-          onReessayer={onReessayer}
-          factureEpingleeId={factureEpinglee?.id ?? null}
-          rechercheFacturesEpinglee={factureEpinglee?.numero ?? null}
-        />
-      ) : null}
     </div>
   );
 }
