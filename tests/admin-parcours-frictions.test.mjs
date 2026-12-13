@@ -44,7 +44,8 @@ test("l'accueil pousse la ligne clients en attente vers la file filtree existant
   assert.match(accueil, /lireCompteurAttenteReponse\(mesures\)/);
   assert.match(accueil, /id: "clients-attente-reponse"/);
   assert.match(accueil, /"client en attente de votre réponse", "clients en attente de votre réponse"/);
-  assert.match(accueil, /onOuvrirAttenteReponse \? onOuvrirAttenteReponse\(\) : onNaviguer\("agency"\)/);
+  assert.match(accueil, /onOuvrirAttenteReponse \? onOuvrirAttenteReponse\(\) : onNaviguer\("support"\)/);
+  assert.match(dashboard, /naviguerVersOnglet\("support", "agence"\)/);
   // Le dashboard incremente le nonce puis navigue : re-cliquer re-filtree.
   assert.match(dashboard, /setDemandeAgenceAttenteNonce\(\(valeur\) => valeur \+ 1\)/);
   assert.match(dashboard, /clientAttendReponseNonce=\{demandeAgenceAttenteNonce\}/);
@@ -54,9 +55,22 @@ test("l'accueil pousse la ligne clients en attente vers la file filtree existant
   assert.match(demandesAgence, /client_attend_reponse: saisies\.clientAttendReponse \? "true" : undefined/);
 });
 
-test("le badge Argent consomme le meme compteur via compteursOnglets", () => {
-  assert.match(navigation, /lireCompteurAttenteReponse\(mesures\)/);
-  assert.match(navigation, /compteurs\.agency = \{/);
+test("les badges Messages et Argent consomment les memes compteurs que l'accueil", () => {
+  // Messages : tickets + devis vitrine + demandes d'agence en attente, une
+  // seule source (`lireCompteurMessagesEnAttente`), jamais le badge agence
+  // separe qui laissait Messages a zero pendant l'attente.
+  assert.match(navigation, /lireCompteurMessagesEnAttente\(mesuresDuRole\)/);
+  assert.match(navigation, /compteurs\.support = \{/);
+  assert.match(navigation, /"message client en attente", "messages clients en attente"/);
+  assert.doesNotMatch(navigation, /compteurs\.agency = \{/);
+  // Argent : le total des factures d'abonnement impayees, passe par le
+  // tableau de bord depuis la section facturation deja lue.
+  assert.match(navigation, /compteurs\.billing = \{/);
+  assert.match(navigation, /"facture d’abonnement impayée", "factures d’abonnement impayées"/);
+  assert.match(dashboard, /compteursOnglets\(\s*mesures,\s*dashboard\.billing\?\.disponible \? dashboard\.billing\.factures_impayees_pagination\.total : null,\s*role,?\s*\)/);
+  // Le badge respecte les droits par canal meme si une mesure arrive mal filtree.
+  assert.match(navigation, /agency_waiting_replies: roleAutorisePermission\(role, "agency\.view"\)/);
+  assert.match(navigation, /open_tickets: roleAutorisePermission\(role, "support\.view"\) \? mesures\.open_tickets : null,/);
   assert.match(navigation, /compteurFamille\(famille\.membres\)/);
   assert.match(contrat, /\{ label: "Argent", defaut: "billing", membres: \["billing", "agency"\] \}/);
 });
@@ -85,8 +99,8 @@ test("transférer sans espace : desactive, titre et aide visible", () => {
 test("apres transfert, le request_id du relais epingle la demande agence creee", () => {
   assert.match(dashboard, /typeof resultat\.corps\?\.request_id === "string" \? resultat\.corps\.request_id : null/);
   assert.match(dashboard, /setDemandeAgenceRechercheId\(demandeCreeeId\);/);
-  assert.match(dashboard, /naviguerVersOnglet\("agency"\);/);
-  assert.match(dashboard, /demandeRechercheId=\{demandeAgenceRechercheId\}/);
+  assert.match(dashboard, /naviguerVersOnglet\("support", "agence"\);/);
+  assert.match(dashboard, /demandeAgenceRechercheId=\{demandeAgenceRechercheId\}/);
 });
 
 /* 4. Créer un devis masque explique. */
@@ -126,9 +140,15 @@ test("relancer une facture demande confirmation comme marquer payee", () => {
   assert.equal((billing.match(/construireUrlRelanceFacture\(facture\.id\)/g) ?? []).length, 1);
 });
 
-test("le selecteur du comptoir est documente comme reste nomme", () => {
-  assert.match(billing, /Reste nomme : le selecteur du comptoir suit la page courante des/);
+test("le selecteur du comptoir cherche dans toutes les impayees, pas seulement la page", () => {
   assert.match(billing, /<PanneauPreuvesPaiement peutGerer=\{peutGerer\} facturesImpayees=\{factures\} \/>/);
+  const preuves = lire("../components/admin-preuves-paiement.tsx");
+  // Meme lecture que la liste des impayees : `factures_q` via le patron
+  // partage `construireParametresFactures`, aucun nouvel endpoint.
+  assert.match(preuves, /construireParametresFactures\(\{ page: 1, taille: 50, recherche \}\)/);
+  assert.match(preuves, /corps\?\.billing\?\.factures_impayees/);
+  assert.match(preuves, /facturesComptoir\.map/);
+  assert.match(preuves, /Rechercher une facture impayée pour le comptoir/);
 });
 
 /* 6. Fiche client actionnable. */

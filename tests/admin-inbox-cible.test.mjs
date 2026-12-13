@@ -21,12 +21,15 @@ test("routage : agency-request et client sont des cibles validees, l'inconnue re
   assert.equal(lireCibleAlerte(undefined), undefined);
 });
 
-test("routage : agency-request ouvre l'onglet agency sur la demande epinglee", () => {
+test("routage : agency-request ouvre Messages, canal agence, sur la demande epinglee", () => {
   assert.match(dashboard, /cible\.famille === "agency-request"/);
   assert.match(dashboard, /setDemandeAgenceRechercheId\(cible\.id\)/);
-  assert.match(dashboard, /naviguerVersOnglet\("agency"\)/);
-  // Meme mecanisme que la recherche globale : aucune seconde voie.
-  assert.match(dashboard, /demandeRechercheId=\{demandeAgenceRechercheId\}/);
+  assert.match(dashboard, /naviguerVersOnglet\("support", "agence"\)/);
+  // Meme mecanisme que la recherche globale : aucune seconde voie. La
+  // demande epinglee est passee a l'inbox, plus au panneau « Mon agence ».
+  assert.match(dashboard, /demandeAgenceRechercheId=\{demandeAgenceRechercheId\}/);
+  const panneauDemandes = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(panneauDemandes, /demandeRechercheId=\{demandeAgenceRechercheId\}/);
 });
 
 test("routage : client ouvre la fiche de l'utilisateur vise, pas un onglet vague", () => {

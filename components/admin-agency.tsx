@@ -5,7 +5,6 @@ import { useState } from "react";
 import type { DemandeConfirmation } from "./admin/etats";
 import { comportementDefilement } from "./admin/motion";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
-import { AdminAgencyRequests } from "./admin-agency-requests";
 import { AdminAgencyDevis } from "./admin-agency-devis";
 import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
@@ -15,18 +14,21 @@ import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 /**
  * Onglet « Mon agence ».
  *
- * Il tient cinq choses de nature differente, dans cet ordre :
+ * Il tient quatre choses de nature differente, dans cet ordre :
  *
- *   1. la file de traitement des demandes, qui est du travail qui attend
- *      l'agent et doit s'ouvrir avant toute mise en page ;
- *   2. les devis, contrats et factures, montes par `AdminAgencyDevis` ;
- *   3. la configuration de l'agence — identite, bouton flottant, catalogue des
+ *   1. les devis, contrats et factures, montes par `AdminAgencyDevis` ;
+ *   2. la configuration de l'agence — identite, bouton flottant, catalogue des
  *      prestations — montree par `AdminAgencyConfig` ;
- *   4. la couverture des formules, montree par `AdminAgencyAbonnements` : le
+ *   3. la couverture des formules, montree par `AdminAgencyAbonnements` : le
  *      seul endroit ou se lit le lien entre une prestation du catalogue et la
  *      formule qui la couvre, et ou se voit qui porte chaque formule ;
- *   5. les offres marketing, qui repondent a une autre table et restent donc
+ *   4. les offres marketing, qui repondent a une autre table et restent donc
  *      leur propre panneau.
+ *
+ * La file des demandes n'y vit plus : elle est le canal « Demandes agence »
+ * de l'inbox unifiee « Messages » (`panneau-demandes.tsx`), ou le client
+ * attend une reponse. Un devis cree depuis cette file arrive ici par
+ * `devisAOuvrirExterne`, qui l'ouvre dans son tiroir comme avant.
  *
  * Meme contrat que la facturation : le navigateur n'ecrit rien par lui-meme pour
  * les reglages. Chaque modification passe par `onAction`, qui appelle
@@ -497,8 +499,7 @@ export function AdminAgencyPanel({
   peutGerer = true,
   peutFacturer = true,
   peutGererSuivi = true,
-  demandeRechercheId = null,
-  clientAttendReponseNonce = 0,
+  devisAOuvrirExterne = null,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
@@ -520,34 +521,29 @@ export function AdminAgencyPanel({
   peutFacturer?: boolean;
   /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
   peutGererSuivi?: boolean;
-  /** Demande d'agence visee depuis la recherche globale : ouverture exacte par id. */
-  demandeRechercheId?: string | null;
-  /** Clic accueil « clients en attente de votre reponse » : rouvre la file filtree. */
-  clientAttendReponseNonce?: number;
+  /**
+   * Devis cree depuis le canal « Demandes agence » de Messages : il s'ouvre
+   * dans le tiroir des devis ci-dessous, la ou son envoi prend le relais.
+   */
+  devisAOuvrirExterne?: string | null;
 }) {
   // Devis cree depuis la file des demandes : il s'ouvre dans le panneau des
   // devis juste en dessous, la ou son envoi deja code prend le relais.
   const [devisCreeId, setDevisCreeId] = useState<string | null>(null);
+  // Meme patron d'etat derive que les autres panneaux : un devis venu d'un
+  // autre onglet (Messages) rejoint le meme etat que celui cree sur place.
+  const [devisExterneVu, setDevisExterneVu] = useState<string | null>(null);
+  if (devisAOuvrirExterne && devisAOuvrirExterne !== devisExterneVu) {
+    setDevisExterneVu(devisAOuvrirExterne);
+    setDevisCreeId(devisAOuvrirExterne);
+  }
 
   return (
     <div className="console-page">
       <EnTeteConsole
         surtitre="CONSOLE · ARGENT"
-        titre="Offres et prix"
-        description="La file de traitement, les devis et factures, la configuration, la couverture des formules et les offres marketing — dans l’ordre où on les traite."
-      />
-
-      {/* Le travail qui attend passe avant la mise en page : une file de
-          traitement en bas d'un onglet de reglages est une file qu'on ne
-          traite pas. Les sections s'empilent ensuite dans l'ordre de lecture,
-          chacune sur toute la largeur : une colonne etroite au milieu d'un
-          onglet large se lit comme un bloc reste en travers. */}
-      <AdminAgencyRequests
-        peutGerer={peutGerer}
-        peutGererSuivi={peutGererSuivi}
-        demandeRechercheId={demandeRechercheId}
-        clientAttendReponseNonce={clientAttendReponseNonce}
-        onDevisCree={setDevisCreeId}
+        titre="Mon agence"
+        description="Les devis et factures de prestation, la configuration, la couverture des formules et les offres marketing. Les demandes des clients se traitent dans « Messages », canal « Demandes agence »."
       />
 
       <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} devisAOuvrir={devisCreeId} />
@@ -572,7 +568,7 @@ export function AdminAgencyPanel({
           description="Le catalogue renvoyé par le serveur n’est pas disponible pour le moment.">
           <div className="notice warning" role="alert">
             <p>
-              La configuration peut être absente ou la lecture a échoué. Le suivi des demandes et la
+              La configuration peut être absente ou la lecture a échoué. Les devis et la
               configuration de l’agence restent accessibles.
             </p>
             <Bouton

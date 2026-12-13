@@ -32,7 +32,7 @@ import {
   type NomIcone,
   type TonKpi,
 } from "./console-ui";
-import { lireCompteurAttenteReponse, type Mesures, type Tab } from "./contrat";
+import { lireCompteurAttenteReponse, lireCompteurMessagesEnAttente, type Mesures, type Tab } from "./contrat";
 import { libelleAction, libelleCible } from "../admin-journal";
 
 type EntreeJournal = {
@@ -256,9 +256,19 @@ export function AccueilConsole({
   const demandesOuvertes = voirSupport ? mesures?.open_leads ?? null : null;
   const ticketsOuverts = voirSupport ? mesures?.open_tickets ?? null : null;
   // Compteur additif du backend (lot parallele) : absent ou non numerique,
-  // `null` et la ligne reste masquee — jamais un zero invente. La ligne ne
-  // vise que la file agence, donc elle exige l'acces a son onglet.
-  const clientsAttenteReponse = acces("agency") ? lireCompteurAttenteReponse(mesures) : null;
+  // `null` et la ligne reste masquee — jamais un zero invente. La ligne vise
+  // le canal « Demandes agence » de l'inbox « Messages » : elle exige donc
+  // `agency.view` (le canal) et l'acces a l'onglet qui le porte.
+  const voirAgence = roleAutorisePermission(role, "agency.view");
+  const clientsAttenteReponse = voirAgence && acces("support")
+    ? lireCompteurAttenteReponse(mesures)
+    : null;
+  // Meme source que le badge de navigation : tickets, devis vitrine et
+  // demandes d'agence en attente, chaque partie seulement si le role a le
+  // droit du canal. Une partie illisible est exclue, jamais comptee a zero.
+  const messagesEnAttente = lireCompteurMessagesEnAttente(
+    mesures && !voirAgence ? { ...mesures, agency_waiting_replies: null } : mesures,
+  );
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
@@ -293,9 +303,14 @@ export function AccueilConsole({
               ? "Tous les sites mesurés répondent."
               : "Aucune alerte mesurée pour le moment.";
 
+  // Deux listes, et non une : les taches reelles (comptees dans « À traiter »)
+  // et les etats de mesure indisponible ou en cours de lecture. Ces seconds
+  // sont des etats, pas des taches : les compter gonflait le compteur du
+  // panneau avec des « mesure indisponible » lues comme du travail a faire.
   const lignesTraitement: LigneTraitement[] = [];
+  const lignesIndisponibles: LigneTraitement[] = [];
   if (voirSites && sitesInjoignables === null) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "sites-indisponibles",
       ton: "neutre",
       icone: "alerte",
@@ -322,7 +337,7 @@ export function AccueilConsole({
     });
   }
   if (voirSites && operationsEchouees === null) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "operations-indisponibles",
       ton: "neutre",
       icone: "alerte",
@@ -365,7 +380,7 @@ export function AccueilConsole({
     });
   }
   if (voirSupport && ticketsOuverts === null) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "tickets-indisponibles",
       ton: "neutre",
       icone: "ticket",
@@ -388,7 +403,7 @@ export function AccueilConsole({
     });
   }
   if (voirSupport && demandesOuvertes === null) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "demandes-indisponibles",
       ton: "neutre",
       icone: "agence",
@@ -416,15 +431,15 @@ export function AccueilConsole({
       ton: "orange",
       icone: "agence",
       texte: compter(clientsAttenteReponse, "client en attente de votre réponse", "clients en attente de votre réponse"),
-      detail: "Des clients attendent une réponse de l’agence.",
+      detail: "Ces demandes se répondent dans « Messages », canal « Demandes agence ».",
       action: {
         libelle: "Voir ces demandes",
-        onClick: () => (onOuvrirAttenteReponse ? onOuvrirAttenteReponse() : onNaviguer("agency")),
+        onClick: () => (onOuvrirAttenteReponse ? onOuvrirAttenteReponse() : onNaviguer("support")),
       },
     });
   }
   if (voirJetons && jetonsIndisponibles) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "jetons-indisponibles",
       ton: "neutre",
       icone: "securite",
@@ -471,7 +486,7 @@ export function AccueilConsole({
     });
   }
   if (voirFacturation && !facturationLue) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "facturation-lecture",
       ton: "neutre",
       icone: "facture",
@@ -480,7 +495,7 @@ export function AccueilConsole({
     });
   }
   if (voirFacturation && facturationLue && !facturation?.disponible) {
-    lignesTraitement.push({
+    lignesIndisponibles.push({
       id: "facturation-non-configuree",
       ton: "neutre",
       icone: "facture",
@@ -494,13 +509,39 @@ export function AccueilConsole({
       id: "factures-impayees",
       ton: "orange",
       icone: "facture",
-      texte: compter(facturesImpayees, "facture impayée", "factures impayées"),
-      detail: "Un règlement ou une relance est attendu.",
+      texte: compter(facturesImpayees, "facture d’abonnement impayée", "factures d’abonnement impayées"),
+      detail: "Un règlement ou une relance est attendu. Les factures de prestation se suivent dans leur devis, dans « Mon agence ».",
       action: {
         libelle: "Voir les factures",
         onClick: () => (onVoirFacturesImpayees ? onVoirFacturesImpayees() : onNaviguer("billing")),
       },
     });
+  }
+
+  // Une ligne rendue pareil dans les deux listes : seule la premiere tache
+  // reelle recoit le bouton principal, jamais une mesure indisponible.
+  function rendreLigneTraitement(ligne: LigneTraitement, principale: boolean) {
+    return (
+      <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
+        <span className={styles.iconePriorite} aria-hidden="true">
+          <IconeConsole nom={ligne.icone} />
+        </span>
+        <div className={styles.textePriorite}>
+          <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
+          <strong>{ligne.texte}</strong>
+          {ligne.detail ? <span>{ligne.detail}</span> : null}
+        </div>
+        {ligne.action ? (
+          <button
+            className={principale ? `${styles.boutonLigne} ${styles.actionPrincipale}` : styles.boutonLigne}
+            type="button"
+            onClick={ligne.action.onClick}
+            disabled={ligne.action.desactive}>
+            {ligne.action.libelle}
+          </button>
+        ) : null}
+      </li>
+    );
   }
 
   return (
@@ -542,27 +583,7 @@ export function AccueilConsole({
 
         {lignesTraitement.length > 0 ? (
           <ul className={styles.listePriorites}>
-            {lignesTraitement.map((ligne, position) => (
-              <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
-                <span className={styles.iconePriorite} aria-hidden="true">
-                  <IconeConsole nom={ligne.icone} />
-                </span>
-                <div className={styles.textePriorite}>
-                  <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
-                  <strong>{ligne.texte}</strong>
-                  {ligne.detail ? <span>{ligne.detail}</span> : null}
-                </div>
-                {ligne.action ? (
-                  <button
-                    className={position === 0 ? `${styles.boutonLigne} ${styles.actionPrincipale}` : styles.boutonLigne}
-                    type="button"
-                    onClick={ligne.action.onClick}
-                    disabled={ligne.action.desactive}>
-                    {ligne.action.libelle}
-                  </button>
-                ) : null}
-              </li>
-            ))}
+            {lignesTraitement.map((ligne, position) => rendreLigneTraitement(ligne, position === 0))}
           </ul>
         ) : mesuresDisponibles ? (
           <div className={styles.corpsPanneau}>
@@ -576,6 +597,18 @@ export function AccueilConsole({
             <Squelette lignes={4} colonnes={3} />
           </div>
         )}
+        {lignesIndisponibles.length > 0 ? (
+          <div className={styles.corpsPanneau}>
+            <h4 id="titre-mesures-indisponibles">Mesures indisponibles</h4>
+            <p className="muted">
+              Ces lectures n’ont pas abouti : elles ne sont pas comptées comme des tâches.
+              Réessayez pour connaître l’état réel.
+            </p>
+            <ul className={styles.listePriorites} aria-labelledby="titre-mesures-indisponibles">
+              {lignesIndisponibles.map((ligne) => rendreLigneTraitement(ligne, false))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <GrilleKpi auto>
@@ -652,7 +685,7 @@ export function AccueilConsole({
                   ? "orange"
                   : "vert"
             }
-            libelle="Factures impayées"
+            libelle="Factures d’abonnement impayées"
             valeur={nombre(facturesImpayees)}
             note={
               facturationIndisponible
@@ -661,7 +694,7 @@ export function AccueilConsole({
                   ? "lecture en cours"
                   : facturesImpayees === null
                     ? "mesure indisponible"
-                    : "règlements en attente"
+                    : "factures de prestation : « Mon agence »"
             }
           />
         ) : null}
@@ -716,12 +749,16 @@ export function AccueilConsole({
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
               ) : null}
-              {voirSupport ? (
+              {voirSupport || voirAgence ? (
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("support")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="ticket" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Messages et demandes</strong>
-                    <small>{compter(ticketsOuverts === null || demandesOuvertes === null ? null : ticketsOuverts + demandesOuvertes, "message en attente", "messages en attente")}</small>
+                    <strong>Messages</strong>
+                    <small>
+                      {messagesEnAttente === null
+                        ? "Mesure indisponible"
+                        : compter(messagesEnAttente, "message client en attente", "messages clients en attente")}
+                    </small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -730,11 +767,13 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("billing")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="facture" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Argent et factures</strong>
+                    <strong>Argent</strong>
                     <small>
                       {facturationIndisponible
                         ? "Indisponible"
-                        : compter(facturesImpayees, "facture impayée", "factures impayées")}
+                        : facturesImpayees === null
+                          ? "Mesure indisponible"
+                          : compter(facturesImpayees, "facture d’abonnement impayée", "factures d’abonnement impayées")}
                     </small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>

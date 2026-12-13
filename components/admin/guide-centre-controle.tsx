@@ -99,7 +99,7 @@ const SCENARIOS = [
     titre: "Traiter un ticket",
     xp: 30,
     etapes: [
-      "Ouvrez « Messages et demandes » et choisissez la file des tickets.",
+      "Ouvrez « Messages » et choisissez le canal des tickets.",
       "Lisez le sujet et le message, puis recherchez dans les pages si le ticket n’est pas dans la première liste.",
       "Mettez à jour le statut, la priorité ou l’attribution selon le traitement convenu.",
       "Archivez un ticket terminé si vous souhaitez le retirer de la file active; la suppression est différente et définitive.",
@@ -119,7 +119,7 @@ const SCENARIOS = [
     titre: "Publier une modification de la vitrine",
     xp: 30,
     etapes: [
-      "Utilisez « Offres et prix » pour vérifier les informations et les offres; utilisez « Votre vitrine » pour les textes et sections du site public.",
+      "Utilisez « Mon agence » pour vérifier les informations et les offres; utilisez « Votre vitrine » pour les textes et sections du site public.",
       "Modifiez uniquement les champs concernés et relisez le contenu avant de publier.",
       "Enregistrez et publiez, puis vérifiez le résultat sur le site public.",
       "Consultez l’historique de la vitrine pour retrouver une version précédente ou comprendre un changement.",
@@ -191,16 +191,16 @@ const RUBRIQUES: {
     ],
     vigilance: "Ces droits concernent un espace client. Ils ne donnent pas accès à l’administration de la plateforme MGS.",
   },
-  { id: "support", onglet: "support", titre: "Messages et demandes", resume: "Traitez les demandes et les tickets d’assistance depuis leurs files respectives.", xp: 25,
+  { id: "support", onglet: "support", titre: "Messages", resume: "Traitez au même endroit les demandes d’agence (réponse dans la conversation), les tickets et les devis du site vitrine (réponse par e-mail).", xp: 25,
     gestes: [
-      "Choisissez la file, examinez le contenu et l’historique avant de changer un statut.",
+      "Choisissez le canal, examinez le contenu et l’historique avant de changer un statut.",
       "Pour un ticket, ajustez la priorité ou l’attribution lorsque cela facilite le suivi.",
       "La recherche locale concerne les éléments de la page affichée; changez de page pour élargir la recherche.",
       "Vous pouvez exporter la page affichée en CSV pour un suivi complémentaire.",
     ],
     vigilance: "Archiver retire un élément de la file active et permet de le restaurer. La suppression le retire définitivement.",
   },
-  { id: "billing", onglet: "billing", titre: "Argent et factures", resume: "Consultez les abonnements, factures et paramètres de facturation des espaces.", xp: 25,
+  { id: "billing", onglet: "billing", titre: "Argent", resume: "Consultez les factures d’abonnement impayées, les encaissements, les abonnements et les forfaits des espaces.", xp: 25,
     gestes: [
       "Recherchez l’espace concerné et vérifiez la facture ou l’abonnement avant de modifier son état.",
       "Utilisez les filtres et les pages pour repérer les éléments à traiter.",
@@ -208,7 +208,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Une action de facturation peut avoir des conséquences financières. Vérifiez le client et le document avant de confirmer.",
   },
-  { id: "agency", onglet: "agency", titre: "Offres et prix", resume: "Gérez les informations de l’agence et les offres présentées aux clients.", xp: 25,
+  { id: "agency", onglet: "agency", titre: "Mon agence", resume: "Gérez les devis et factures de prestation, les informations de l’agence et les offres présentées aux clients. Les demandes des clients se traitent dans « Messages ».", xp: 25,
     gestes: [
       "Relisez les libellés, montants et détails avant d’enregistrer une modification.",
       "Vérifiez ensuite la présentation publiée et la cohérence avec les offres affichées sur la vitrine.",

@@ -22,7 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter } from "./affichage";
-import { lireCompteurAttenteReponse, PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
+import { lireCompteurMessagesEnAttente, PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
@@ -98,6 +98,13 @@ function IconeOnglet({ id }: { id: Tab }) {
  */
 export function ongletsVisibles(facturation: EtatFacturation, role: NiveauAdministration) {
   const autorises = TABS.filter((item) => {
+    // L'inbox unifiee « Messages » porte aussi les demandes d'agence : un
+    // role qui a `agency.view` sans `support.view` (comptable) doit pouvoir
+    // l'ouvrir. Le panneau filtre ensuite chaque canal par son droit propre,
+    // donc aucun canal interdit ne devient visible par cette union.
+    if (item.id === "support") {
+      return roleAutorisePermission(role, "support.view") || roleAutorisePermission(role, "agency.view");
+    }
     const permission = PERMISSION_PAR_ONGLET[item.id];
     return !permission || roleAutorisePermission(role, permission);
   });
@@ -123,8 +130,26 @@ export type CompteurOnglet = { valeur: number; ton: "rouge" | "orange"; libelle:
  * Seuls les etats qui demandent un geste ont un compteur. Un total de sites ou
  * de clients serait un chiffre de plus a lire sans rien a faire.
  */
-export function compteursOnglets(mesures: Mesures | null): Partial<Record<Tab, CompteurOnglet>> {
+export function compteursOnglets(
+  mesures: Mesures | null,
+  facturesImpayeesTotal?: number | null,
+  role?: NiveauAdministration,
+): Partial<Record<Tab, CompteurOnglet>> {
   if (!mesures) return {};
+  // Droits par canal, aussi sur le badge : une mesure que le role ne peut pas
+  // ouvrir (canal cache dans l'inbox) ne doit jamais gonfler son compteur.
+  // Le serveur filtre deja les mesures par role ; ceci est le garde-fou si
+  // un champ arrive malgre tout.
+  const mesuresDuRole: Mesures = role
+    ? {
+        ...mesures,
+        open_tickets: roleAutorisePermission(role, "support.view") ? mesures.open_tickets : null,
+        open_leads: roleAutorisePermission(role, "support.view") ? mesures.open_leads : null,
+        agency_waiting_replies: roleAutorisePermission(role, "agency.view")
+          ? mesures.agency_waiting_replies
+          : null,
+      }
+    : mesures;
   const compteurs: Partial<Record<Tab, CompteurOnglet>> = {};
   const injoignables = mesures.unreachable_sites ?? 0;
   if (injoignables > 0) {
@@ -134,27 +159,27 @@ export function compteursOnglets(mesures: Mesures | null): Partial<Record<Tab, C
       libelle: compter(injoignables, "site injoignable", "sites injoignables"),
     };
   }
-  const tickets = mesures.open_tickets ?? 0;
-  const demandes = mesures.open_leads ?? 0;
-  if (tickets + demandes > 0) {
+  // Meme source que l'accueil (`lireCompteurMessagesEnAttente`) : tickets,
+  // devis vitrine ET demandes d'agence ou le client attend une reponse. Le
+  // badge Messages ne peut donc plus etre a zero avec des messages agence en
+  // attente. Champ absent = partie exclue, jamais un zero invente.
+  const messagesEnAttente = lireCompteurMessagesEnAttente(mesuresDuRole);
+  if (messagesEnAttente !== null && messagesEnAttente > 0) {
     compteurs.support = {
-      valeur: tickets + demandes,
+      valeur: messagesEnAttente,
       ton: "orange",
-      libelle: [
-        tickets > 0 ? compter(tickets, "ticket ouvert", "tickets ouverts") : null,
-        demandes > 0 ? compter(demandes, "demande ouverte", "demandes ouvertes") : null,
-      ].filter(Boolean).join(", "),
+      libelle: compter(messagesEnAttente, "message client en attente", "messages clients en attente"),
     };
   }
-  // Meme compteur que la ligne d'accueil : champ absent = aucun badge, jamais
-  // un zero affiche. La famille Argent (`billing` + `agency`) le somme via
-  // `compteurFamille`, sans systeme de badge nouveau.
-  const attenteReponse = lireCompteurAttenteReponse(mesures);
-  if (attenteReponse !== null && attenteReponse > 0) {
-    compteurs.agency = {
-      valeur: attenteReponse,
+  // Perimetre dit : ce sont les factures d'abonnement. Les factures de
+  // prestation vivent dans le tiroir devis de « Mon agence », hors de ce
+  // compteur — le libelle ne promet donc jamais « toutes les factures ».
+  if (typeof facturesImpayeesTotal === "number" && Number.isFinite(facturesImpayeesTotal) && facturesImpayeesTotal > 0) {
+    const total = Math.trunc(facturesImpayeesTotal);
+    compteurs.billing = {
+      valeur: total,
       ton: "orange",
-      libelle: compter(attenteReponse, "client en attente de votre réponse", "clients en attente de votre réponse"),
+      libelle: compter(total, "facture d’abonnement impayée", "factures d’abonnement impayées"),
     };
   }
   return compteurs;

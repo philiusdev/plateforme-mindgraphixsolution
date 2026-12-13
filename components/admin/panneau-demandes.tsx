@@ -1,17 +1,29 @@
 /**
- * Onglet « Demandes » : les devis du site vitrine et les tickets clients.
+ * Onglet « Messages » : l'inbox unifiee des trois canaux clients.
  *
  * ---------------------------------------------------------------------------
  * LA SITUATION, ET CE QU'ON PEUT EN FAIRE
  * ---------------------------------------------------------------------------
- * Les deux files sont paginees cote serveur avec un total exact, et leurs
- * filtres aussi : « Devis » filtre sur le statut, « Tickets » sur le statut,
- * la priorite et le responsable, et la recherche des deux portent sur TOUTE
- * la file (nom, coordonnees, contenu), pas sur la page affichee. Seul
+ * Les demandes d'agence (conversation avec reponse inline, `AdminAgencyRequests`
+ * charge en dynamique), les devis du site vitrine et les tickets clients
+ * vivent au meme endroit, avec une bascule explicite par canal. Chaque canal
+ * reste garde par son droit propre : sans `agency.view`, les demandes
+ * d'agence n'existent pas ici ; sans `support.view`, seuls ces demandes sont
+ * montrees (les sections leads/tickets ne sont meme pas demandees).
+ *
+ * Les deux files support sont paginees cote serveur avec un total exact, et
+ * leurs filtres aussi : « Devis » filtre sur le statut, « Tickets » sur le
+ * statut, la priorite et le responsable, et la recherche des deux portent sur
+ * TOUTE la file (nom, coordonnees, contenu), pas sur la page affichee. Seul
  * « Site client » reste un filtre de confort sur la page, et il le dit.
+ *
+ * Pour les devis et les tickets, la reponse reste externe (messagerie) : elle
+ * est assumee visiblement, bouton « Ecrire au client » portant l'adresse —
+ * plus de `mailto:` nu cache sur un nom.
  */
 
 import { Bouton, ChampRecherche, ChargementConsole, EtatVide, Pagination, Squelette } from "@/components/ui";
+import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -43,6 +55,24 @@ import {
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
+
+/**
+ * Le canal « Demandes agence », charge a la demande comme les panneaux.
+ *
+ * Il ne doit pas arriver dans le chunk de l'inbox support : il ne se monte
+ * que lorsque l'onglet Messages s'ouvre, et seulement pour les roles qui ont
+ * `agency.view` (le rendu conditionnel plus bas decide).
+ */
+const AdminAgencyRequests = dynamic(
+  () => import("../admin-agency-requests").then((module) => module.AdminAgencyRequests),
+  {
+    ssr: false,
+    loading: () => <ChargementConsole variante="panneau" titre="Ouverture des demandes d’agence…" />,
+  },
+);
+
+/** La vue de l'inbox : les trois canaux, ou tous empiles. */
+type VueInbox = "tout" | "demandes" | "tickets" | "agence";
 
 function ResumeFile({
   total,
@@ -130,6 +160,12 @@ export function PanneauDemandes({
   onEffacerSelectionRecherche,
   onReessayerDevis,
   onReessayerTickets,
+  demandeAgenceRechercheId = null,
+  clientAttendReponseNonce = 0,
+  attenteReponseAgence = null,
+  peutGererAgence,
+  peutGererSuivi,
+  onDevisAgenceCree,
 }: {
   role: NiveauAdministration;
   devis?: Lead[];
@@ -168,18 +204,46 @@ export function PanneauDemandes({
    * d'ensemble ouvre les tickets, pas les deux files melangees ; un clic dans
    * la navigation revient a « tout ».
    */
-  vueInitiale?: "tout" | "demandes" | "tickets";
+  vueInitiale?: VueInbox;
   selectionRecherche?: SelectionDemandesRecherche | null;
   onEffacerSelectionRecherche?: () => void;
   onReessayerDevis: () => void;
   onReessayerTickets: () => void;
+  /**
+   * Demande d'agence visee depuis la cloche, l'accueil ou la recherche
+   * globale : elle est relue par id et son fil de messages s'ouvre en place,
+   * dans le canal « Demandes agence » de cette inbox.
+   */
+  demandeAgenceRechercheId?: string | null;
+  /** Clic accueil « messages clients en attente » : rouvre le canal agence filtre sur l'attente de reponse. */
+  clientAttendReponseNonce?: number;
+  /** Mesure serveur `agency_waiting_replies` : `null` = champ absent, rien ne s'affiche. */
+  attenteReponseAgence?: number | null;
+  /** Faux = lecture seule du canal agence : defaut derive du role (`agency.manage`). */
+  peutGererAgence?: boolean;
+  /** Faux = suivi de dossier du canal agence en lecture seule : defaut derive du role. */
+  peutGererSuivi?: boolean;
+  /** Devis cree depuis une demande d'agence : le parent l'ouvre dans « Mon agence ». */
+  onDevisAgenceCree?: (devisId: string) => void;
 }) {
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
   // Le transfert vers l'agence exige `agency.manage` (route
   // `/api/admin/leads/convert`), pas seulement `support.manage` : sans ce
   // garde, un role support voyait le bouton et recevait un 403 systematique.
   const peutTransfererAgence = roleAutorisePermission(role, "agency.manage");
-  const [vue, setVue] = useState<"tout" | "demandes" | "tickets">(vueInitiale);
+  // Droits par canal de l'inbox unifiee : la presence d'un canal ne depend
+  // jamais du droit des autres. Sans `agency.view`, les demandes d'agence ne
+  // sont ni listees ni chargees ; sans `support.view`, seuls ces demandes —
+  // le role comptable arrive ici par `agency.view`, voir `ongletsVisibles`.
+  const peutVoirSupport = roleAutorisePermission(role, "support.view");
+  const peutVoirAgence = roleAutorisePermission(role, "agency.view");
+  const peutGererAgenceEffectif = peutGererAgence ?? roleAutorisePermission(role, "agency.manage");
+  const peutGererSuiviEffectif = peutGererSuivi ?? roleAutorisePermission(role, "dossier_tracking.manage");
+  const [vue, setVue] = useState<VueInbox>(vueInitiale);
+  // Sans `support.view`, la seule vue ouvrable est le canal agence, meme si
+  // la navigation a demande « tout » : les cartes support ne doivent jamais
+  // apparaitre pour ce role.
+  const vueEffective: VueInbox = !peutVoirSupport ? "agence" : vue;
   // Une commande « Ouvrir les tickets » recue alors que l'onglet est deja
   // ouvert change la file affichee : l'etat suit la demande, pendant le rendu,
   // comme le recommande React pour un etat derive d'une propriete.
@@ -448,9 +512,17 @@ export function PanneauDemandes({
     <section className="console-page">
       <EnTeteConsole
         surtitre="CONSOLE · MESSAGES"
-        titre="Messages et demandes"
-        compteur={filtresDevisActifs || filtresTicketsActifs ? "filtrées" : devisPagination.total + ticketsPagination.total}
-        description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
+        titre="Messages"
+        compteur={
+          !peutVoirSupport
+            ? attenteReponseAgence !== null && attenteReponseAgence > 0
+              ? compter(attenteReponseAgence, "message client en attente", "messages clients en attente")
+              : undefined
+            : filtresDevisActifs || filtresTicketsActifs
+              ? "filtrées"
+              : devisPagination.total + ticketsPagination.total
+        }
+        description="Les demandes des clients au même endroit : les demandes d’agence, avec la réponse dans la conversation ; les tickets et les devis du site vitrine, dont la réponse se fait par e-mail — l’adresse du client est affichée sur chaque ligne. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
       />
       {selectionRecherche ? (
         <p className="notice success" role="status">
@@ -462,54 +534,92 @@ export function PanneauDemandes({
         </p>
       ) : null}
       <GrilleKpi>
-        <KpiConsole
-          icone="ticket"
-          ton="bleu"
-          libelle="Demandes de devis"
-          valeur={nombre(devisPagination.total)}
-          note={filtresDevisActifs ? "filtre actif" : openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
-        />
-        <KpiConsole
-          icone="alerte"
-          ton="orange"
-          libelle="Tickets"
-          valeur={nombre(ticketsPagination.total)}
-          note={filtresTicketsActifs ? "filtre actif" : openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
-        />
-        <KpiConsole
-          icone="check"
-          ton="vert"
-          libelle="Sur cette page"
-          valeur={devisAffiches.length + ticketsAffiches.length}
-          note="demandes et tickets affichés"
-        />
+        {peutVoirSupport ? (
+          <KpiConsole
+            icone="ticket"
+            ton="bleu"
+            libelle="Demandes de devis"
+            valeur={nombre(devisPagination.total)}
+            note={filtresDevisActifs ? "filtre actif" : openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
+          />
+        ) : null}
+        {peutVoirSupport ? (
+          <KpiConsole
+            icone="alerte"
+            ton="orange"
+            libelle="Tickets"
+            valeur={nombre(ticketsPagination.total)}
+            note={filtresTicketsActifs ? "filtre actif" : openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
+          />
+        ) : null}
+        {peutVoirAgence && attenteReponseAgence !== null ? (
+          <KpiConsole
+            icone="horloge"
+            ton={attenteReponseAgence > 0 ? "orange" : "vert"}
+            libelle="Clients en attente de réponse"
+            valeur={nombre(attenteReponseAgence)}
+            note="demandes d’agence sans réponse de votre part"
+          />
+        ) : null}
+        {peutVoirSupport ? (
+          <KpiConsole
+            icone="check"
+            ton="vert"
+            libelle="Sur cette page"
+            valeur={devisAffiches.length + ticketsAffiches.length}
+            note="demandes et tickets affichés"
+          />
+        ) : null}
         <KpiConsole
           icone="horloge"
-          ton={openLeads !== null && openTickets !== null && openLeads + openTickets > 0 ? "orange" : "vert"}
-          libelle="File active"
-          valeur={
-            openLeads === null || openTickets === null
-              ? "—"
-              : nombre(openLeads + openTickets)
+          ton={
+            (peutVoirSupport && openLeads !== null && openLeads > 0)
+            || (peutVoirSupport && openTickets !== null && openTickets > 0)
+            || (peutVoirAgence && attenteReponseAgence !== null && attenteReponseAgence > 0)
+              ? "orange"
+              : "vert"
           }
-          note="demandes et tickets à traiter"
+          libelle="Messages clients en attente"
+          valeur={(() => {
+            // Meme definition que le badge de navigation et l'accueil : une
+            // mesure absente est exclue, jamais comptee comme zero.
+            const parties = [
+              ...(peutVoirSupport && openLeads !== null ? [openLeads] : []),
+              ...(peutVoirSupport && openTickets !== null ? [openTickets] : []),
+              ...(peutVoirAgence && attenteReponseAgence !== null ? [attenteReponseAgence] : []),
+            ];
+            return parties.length ? nombre(parties.reduce((total, partie) => total + partie, 0)) : "—";
+          })()}
+          note="tickets, devis vitrine et demandes d’agence confondus"
         />
       </GrilleKpi>
       {/* La recherche vit dans chaque file, pas dans la barre du haut :
           chacune interroge sa propre file, et un champ partage chercherait
           partout sans dire ou. */}
       <BarreFiltres>
-        <div className="tabs" role="group" aria-label="Files affichées">
+        <div className="tabs" role="group" aria-label="Canaux affichés">
           {([
-            ["tout", "Tout"],
-            ["demandes", "Devis"],
-            ["tickets", "Tickets"],
-          ] as const).map(([identifiant, libelle]) => (
+            ...(peutVoirSupport && peutVoirAgence ? [["tout", "Tout"] as const] : []),
+            ...(peutVoirAgence
+              ? [[
+                  "agence",
+                  attenteReponseAgence !== null && attenteReponseAgence > 0
+                    ? `Demandes agence (${attenteReponseAgence} en attente)`
+                    : "Demandes agence",
+                ] as const]
+              : []),
+            ...(peutVoirSupport
+              ? [
+                  ["demandes", "Devis vitrine"] as const,
+                  ["tickets", "Tickets"] as const,
+                ]
+              : []),
+          ]).map(([identifiant, libelle]) => (
             <button
               key={identifiant}
               type="button"
-              className={vue === identifiant ? "active" : ""}
-              aria-pressed={vue === identifiant}
+              className={vueEffective === identifiant ? "active" : ""}
+              aria-pressed={vueEffective === identifiant}
               onClick={() => setVue(identifiant)}>
               {libelle}
             </button>
@@ -517,11 +627,24 @@ export function PanneauDemandes({
         </div>
       </BarreFiltres>
 
-      {/* Patron onglets : les deux files restent montees (saisies conservees)
-          et le segment masque celle qui n'est pas choisie via `hidden` ; en
-          vue « tout », elles s'empilent pleine largeur au lieu du cote a cote. */}
+      {/* Patron onglets : les canaux restent montes (saisies conservees) et le
+          segment masque celui qui n'est pas choisi via `hidden` ; en vue
+          « tout », ils s'empilent pleine largeur au lieu du cote a cote. Le
+          canal agence n'est monte que pour les roles qui ont `agency.view`. */}
       <div className="panel-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <div hidden={vue === "tickets"}>
+      {peutVoirAgence ? (
+      <div hidden={vueEffective === "demandes" || vueEffective === "tickets"}>
+        <AdminAgencyRequests
+          peutGerer={peutGererAgenceEffectif}
+          peutGererSuivi={peutGererSuiviEffectif}
+          demandeRechercheId={demandeAgenceRechercheId}
+          clientAttendReponseNonce={clientAttendReponseNonce}
+          onDevisCree={onDevisAgenceCree}
+        />
+      </div>
+      ) : null}
+      {peutVoirSupport ? (
+      <div hidden={vueEffective === "tickets" || vueEffective === "agence"}>
       <CarteFile
         titre="Devis du site vitrine"
         fenetre={
@@ -650,9 +773,16 @@ export function PanneauDemandes({
               {devis.archived_at && <span className="badge">Archivée</span>}
             </div>
             {devis.email ? (
-              <a href={`mailto:${devis.email}`}>{devis.email}</a>
+              <p>
+                <a
+                  className="ui-bouton-fantome"
+                  href={`mailto:${devis.email}?subject=${encodeURIComponent("Votre demande de devis")}`}
+                >
+                  Écrire au client : {devis.email}
+                </a>
+              </p>
             ) : (
-              <span className="muted">email non indiqué</span>
+              <span className="muted">Aucune adresse e-mail indiquée : la réponse ne peut pas partir par e-mail.</span>
             )}
             {devis.phone && (
               <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
@@ -803,8 +933,10 @@ export function PanneauDemandes({
         ) : null}
       </CarteFile>
       </div>
+      ) : null}
 
-      <div hidden={vue === "demandes"}>
+      {peutVoirSupport ? (
+      <div hidden={vueEffective === "demandes" || vueEffective === "agence"}>
       <CarteFile
         titre="Tickets clients"
         fenetre={
@@ -819,7 +951,7 @@ export function PanneauDemandes({
             <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles owner, administrator et support actifs.</p>
             {/* En vue tickets seule, « / » vise cette file ; en vue « tout »,
                 la file devis garde la cle et querySelector la trouve en premier. */}
-            <div data-champ-recherche={vue === "tickets" ? "demandes" : undefined}>
+            <div data-champ-recherche={vueEffective === "tickets" ? "demandes" : undefined}>
               <ChampRecherche
                 valeur={filtresTickets.q}
                 onChange={(valeur) => onFiltresTickets({ q: bornerRecherche(valeur) })}
@@ -928,7 +1060,15 @@ export function PanneauDemandes({
               {ticket.archived_at && <span className="badge">Archivé</span>}
             </div>
             <p>{ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category}</p>
-            <a href={`mailto:${ticket.requester_email}`}>{ticket.requester_name}</a>
+            <p>
+              {ticket.requester_name}{" "}
+              <a
+                className="ui-bouton-fantome"
+                href={`mailto:${ticket.requester_email}?subject=${encodeURIComponent(`Re : ${ticket.subject}`)}`}
+              >
+                Écrire au client : {ticket.requester_email}
+              </a>
+            </p>
             <p>{ticket.message}</p>
             <small>
               {displayDate(ticket.created_at)}
@@ -1086,6 +1226,7 @@ export function PanneauDemandes({
         ) : null}
       </CarteFile>
       </div>
+      ) : null}
       </div>
     </section>
     </SuiviDossiers>

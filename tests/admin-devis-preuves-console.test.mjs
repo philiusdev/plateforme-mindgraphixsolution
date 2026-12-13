@@ -142,10 +142,17 @@ test("file des demandes : « Créer un devis » ouvre le formulaire en lignes, l
   assert.match(demandes, /onDevisCree\?\.\(devisCree\.id\)/);
 });
 
-test("panneau agence : le devis cree s'ouvre dans le panneau devis existant", () => {
+test("panneau agence : le devis cree depuis Messages s'ouvre dans le panneau devis existant", () => {
+  // Le canal agence vit dans Messages ; son callback monte au tableau de
+  // bord, qui vise « Mon agence » avec le devis a ouvrir.
+  const inbox = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(inbox, /onDevisCree=\{onDevisAgenceCree\}/);
+  const dashboard = lire("../components/admin-dashboard.tsx");
+  assert.match(dashboard, /onDevisAgenceCree=\{\(devisId\) => \{[\s\S]*?setDevisAgenceAOuvrir\(devisId\);[\s\S]*?naviguerVersOnglet\("agency"\);/);
+  assert.match(dashboard, /devisAOuvrirExterne=\{devisAgenceAOuvrir\}/);
   const agence = lire("../components/admin-agency.tsx");
-  assert.match(agence, /onDevisCree=\{setDevisCreeId\}/);
   assert.match(agence, /devisAOuvrir=\{devisCreeId\}/);
+  assert.match(agence, /setDevisCreeId\(devisAOuvrirExterne\)/);
   const devis = lire("../components/admin-agency-devis.tsx");
   assert.match(devis, /devisAOuvrir/);
   assert.match(devis, /setOuvert\(devisAOuvrir\)/);
@@ -166,7 +173,11 @@ test("preuves : les depots clients pour factures agence sont nommes dans la list
 test("comptoir : formulaire branche sur l'endpoint existant, avec step-up et garde billing.manage", () => {
   const preuves = lire("../components/admin-preuves-paiement.tsx");
   assert.match(preuves, /Enregistrer un règlement au comptoir/);
-  assert.match(preuves, /facturesImpayees\.map/);
+  // Le selecteur propose la page affichee ET les resultats de la recherche
+  // serveur des impayees (meme lecture `factures_q` que la liste).
+  assert.match(preuves, /facturesComptoir\.map/);
+  assert.match(preuves, /construireParametresFactures\(\{ page: 1, taille: 50, recherche \}\)/);
+  assert.match(preuves, /Rechercher une facture impayée pour le comptoir/);
   assert.match(preuves, /type="file"/);
   assert.match(preuves, /fetchAvecReauthentification\("\/api\/admin\/agency\/facturation\/preuves\/comptoir"/);
   assert.match(preuves, /construireCorpsComptoir\(/);

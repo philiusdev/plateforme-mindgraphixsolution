@@ -207,6 +207,32 @@ export function lireCompteurAttenteReponse(mesures: Mesures | null | undefined):
   return Math.trunc(valeur);
 }
 
+/**
+ * LA source des « messages clients en attente », pour l'accueil, les badges
+ * de navigation et le total mobile.
+ *
+ * Somme des trois mesures serveur deja exposees : tickets ouverts, demandes
+ * de devis ouvertes et demandes d'agence ou le client attend une reponse
+ * (`agency_waiting_replies`, lu defensivement). Une mesure absente, nulle ou
+ * non numerique est EXCLUE de la somme — elle ne vaut jamais zero : si les
+ * trois sont exclues, le resultat est `null` et aucun compteur ne s'affiche.
+ * Avant ce lot, le badge Messages ignorait les demandes d'agence et pouvait
+ * donc afficher zero pendant que des clients attendaient une reponse.
+ */
+export function lireCompteurMessagesEnAttente(mesures: Mesures | null | undefined): number | null {
+  if (!mesures) return null;
+  const parties: number[] = [];
+  for (const valeur of [mesures.open_tickets, mesures.open_leads]) {
+    if (typeof valeur === "number" && Number.isFinite(valeur) && valeur >= 0) {
+      parties.push(Math.trunc(valeur));
+    }
+  }
+  const attenteReponse = lireCompteurAttenteReponse(mesures);
+  if (attenteReponse !== null) parties.push(attenteReponse);
+  if (parties.length === 0) return null;
+  return parties.reduce((total, partie) => total + partie, 0);
+}
+
 /* ========================================================================= *
  * LES ENVELOPPES
  * ========================================================================= */
@@ -326,9 +352,9 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "development", label: "Code et mise en ligne", group: "Sites" },
   { id: "commerce", label: "Boutiques", group: "Clients" },
   { id: "admins", label: "Accès des clients", group: "Clients" },
-  { id: "support", label: "Messages et demandes", group: "Messages" },
-  { id: "billing", label: "Argent et factures", group: "Argent" },
-  { id: "agency", label: "Offres et prix", group: "Argent" },
+  { id: "support", label: "Messages", group: "Messages" },
+  { id: "billing", label: "Argent", group: "Argent" },
+  { id: "agency", label: "Mon agence", group: "Argent" },
   { id: "vitrine", label: "Votre vitrine", group: "Réglages" },
   { id: "announcements", label: "Annonces", group: "Réglages" },
   { id: "client_activity", label: "Activité des boutiques", group: "Réglages" },

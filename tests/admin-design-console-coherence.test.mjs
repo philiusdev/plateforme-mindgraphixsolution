@@ -22,12 +22,12 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
     ["../components/admin/panneau-annonces.tsx", "CONSOLE · RÉGLAGES", "Annonces"],
     ["../components/admin/panneau-clients.tsx", "CONSOLE · CLIENTS", "Clients"],
     ["../components/admin/panneau-commerce.tsx", "CONSOLE · CLIENTS", "Boutiques"],
-    ["../components/admin/panneau-demandes.tsx", "CONSOLE · MESSAGES", "Messages et demandes"],
+    ["../components/admin/panneau-demandes.tsx", "CONSOLE · MESSAGES", "Messages"],
     ["../components/admin/panneau-developpement.tsx", "CONSOLE · SITES", "Code et mise en ligne"],
-    ["../components/admin/panneau-facturation.tsx", "CONSOLE · ARGENT", "Argent et factures"],
+    ["../components/admin/panneau-facturation.tsx", "CONSOLE · ARGENT", "Argent"],
     ["../components/admin/panneau-propositions.tsx", "CONSOLE · RÉGLAGES", "Suggestions"],
     ["../components/admin-activite-clients.tsx", "CONSOLE · RÉGLAGES", "Activité des boutiques"],
-    ["../components/admin-agency.tsx", "CONSOLE · ARGENT", "Offres et prix"],
+    ["../components/admin-agency.tsx", "CONSOLE · ARGENT", "Mon agence"],
     ["../components/admin-journal.tsx", "CONSOLE · RÉGLAGES", "Journal des actions"],
     ["../components/admin-securite.tsx", "CONSOLE · RÉGLAGES", "Clés et sécurité"],
     ["../components/admin-vitrine.tsx", "CONSOLE · RÉGLAGES", "Votre vitrine"],
@@ -45,16 +45,20 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
   assert.doesNotMatch(sites, /Sites &amp; déploiements/);
 });
 
-test("2 : Argent — impayees en premier bloc, une seule primaire, Actualiser locaux supprimes", () => {
+test("2 : Argent — impayees en premier bloc, puis encaissement, abonnements/forfaits, emettr/souscrire, une seule primaire", () => {
   const billing = lire("../components/admin-billing.tsx");
   const impayees = billing.indexOf('id="factures-impayees"');
   const abonnements = billing.indexOf('titre={rechercheEspace');
   const messages = billing.indexOf("<FileMessages");
-  assert.ok(messages > 0 && impayees > messages && impayees < abonnements, "impayees avant Abonnements");
-  // Ordre relatif des autres panneaux conserve.
+  assert.ok(messages > 0 && impayees > messages, "impayees apres les messages de page");
+  // Ordre par tache : impayees, encaissement/preuves, abonnements, forfaits,
+  // puis emettre/souscrire en dernier.
   const preuves = billing.indexOf("<PanneauPreuvesPaiement");
   const formules = billing.indexOf("<AdminBillingFormules");
-  assert.ok(abonnements < preuves && preuves < formules, "ordre relatif conserve");
+  const souscrire = billing.indexOf('titre="Souscrire un espace"');
+  const emettre = billing.indexOf('titre="Émettre une facture"');
+  assert.ok(impayees < preuves && preuves < abonnements, "impayees, puis encaissement, puis abonnements");
+  assert.ok(abonnements < formules && formules < souscrire && souscrire < emettre, "forfaits avant emettre/souscrire");
   // Une seule pleine : le reglement (preuves) la garde, les deux creations passent en secondary.
   assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Créer l’abonnement<\/Bouton>/);
   assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Émettre la facture<\/Bouton>/);
@@ -68,10 +72,13 @@ test("2 : Argent — impayees en premier bloc, une seule primaire, Actualiser lo
   assert.match(formulesSource, /await relire\(\)/);
 });
 
-test("3 : Messages — segment tout/devis/tickets masque via hidden, actions en Bouton text/danger", () => {
+test("3 : Messages — segment tout/agence/devis/tickets masque via hidden, actions en Bouton text/danger", () => {
   const demandes = lire("../components/admin/panneau-demandes.tsx");
-  assert.match(demandes, /<div hidden=\{vue === "tickets"\}>/);
-  assert.match(demandes, /<div hidden=\{vue === "demandes"\}>/);
+  assert.match(demandes, /<div hidden=\{vueEffective === "tickets" \|\| vueEffective === "agence"\}>/);
+  assert.match(demandes, /<div hidden=\{vueEffective === "demandes" \|\| vueEffective === "agence"\}>/);
+  assert.match(demandes, /<div hidden=\{vueEffective === "demandes" \|\| vueEffective === "tickets"\}>/);
+  // Le canal agence est charge en dynamique, jamais dans le chunk de l'inbox.
+  assert.match(demandes, /const AdminAgencyRequests = dynamic\(/);
   assert.doesNotMatch(demandes, /vue === "tout" \? undefined : \{ gridTemplateColumns/);
   assert.match(demandes, /gridTemplateColumns: "minmax\(0, 1fr\)"/);
   // Archivage / suppression : Bouton text et danger existants, handlers inchanges.

@@ -8,7 +8,8 @@ const LIBELLES_STATUT_PREUVE: Record<string, string> = {
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Bouton, EtatVide, Squelette } from "@/components/ui";
+import { Bouton, ChampRecherche, EtatVide, Squelette } from "@/components/ui";
+import { construireParametresFactures, normaliserRechercheFactures } from "./admin/recherche-factures";
 import {
   construireCorpsComptoir,
   erreurSaisieComptoir,
@@ -139,7 +140,12 @@ export function PanneauPreuvesPaiement({
   facturesImpayees = [],
 }: {
   peutGerer: boolean;
-  /** Factures impayees affichees dans l'onglet Facturation : le selecteur du comptoir ne propose qu'elles. */
+  /**
+   * Factures impayees de la page affichee dans l'onglet Argent : elles ouvrent
+   * le selecteur du comptoir. La recherche du comptoir interroge en plus
+   * toutes les impayees (`factures_q`, meme lecture que la liste), donc une
+   * facture hors page courante reste encaissable sans changer de page.
+   */
   facturesImpayees?: FactureImpayeeComptoir[];
 }) {
   const [statut, setStatut] = useState<Statut>("en_attente");
@@ -157,6 +163,88 @@ export function PanneauPreuvesPaiement({
   const [comptoirReference, setComptoirReference] = useState("");
   const [comptoirFichier, setComptoirFichier] = useState<File | null>(null);
   const [comptoirOccupe, setComptoirOccupe] = useState(false);
+  // Recherche serveur des impayees pour le comptoir : meme lecture que la
+  // liste « Factures d'abonnement impayées » (`factures_q`), deboncee comme
+  // elle. Les resultats s'ajoutent a la page affichee, jamais l'inverse.
+  const [rechercheComptoir, setRechercheComptoir] = useState("");
+  const [resultatsComptoir, setResultatsComptoir] = useState<FactureImpayeeComptoir[]>([]);
+  const [rechercheComptoirEnCours, setRechercheComptoirEnCours] = useState(false);
+  const [panneRechercheComptoir, setPanneRechercheComptoir] = useState<string | null>(null);
+  const sequenceComptoir = useRef(0);
+
+  useEffect(() => {
+    const recherche = normaliserRechercheFactures(rechercheComptoir);
+    const minuteur = setTimeout(() => {
+      if (!recherche) {
+        sequenceComptoir.current += 1;
+        setResultatsComptoir([]);
+        setPanneRechercheComptoir(null);
+        setRechercheComptoirEnCours(false);
+        return;
+      }
+      const maSequence = ++sequenceComptoir.current;
+      setRechercheComptoirEnCours(true);
+      const parametres = construireParametresFactures({ page: 1, taille: 50, recherche });
+      void (async () => {
+        try {
+          const reponse = await fetch(`/api/admin?${parametres.toString()}`, { cache: "no-store" });
+          const corps = await reponse.json().catch(() => null);
+          if (maSequence !== sequenceComptoir.current) return;
+          if (!reponse.ok) {
+            setResultatsComptoir([]);
+            setPanneRechercheComptoir(
+              typeof corps?.error === "string" && corps.error.trim()
+                ? corps.error
+                : `La recherche des factures impayées n’a pas abouti (code ${reponse.status}).`,
+            );
+            return;
+          }
+          const lignes = Array.isArray(corps?.billing?.factures_impayees)
+            ? (corps.billing.factures_impayees as unknown[])
+            : [];
+          setResultatsComptoir(
+            lignes.flatMap((ligne) => {
+              if (!ligne || typeof ligne !== "object") return [];
+              const facture = ligne as Record<string, unknown>;
+              if (
+                typeof facture.id !== "string"
+                || typeof facture.number !== "string"
+                || typeof facture.amount_cents !== "number"
+                || !Number.isFinite(facture.amount_cents)
+              ) return [];
+              const tenant = facture.tenant && typeof facture.tenant === "object"
+                ? (facture.tenant as Record<string, unknown>)
+                : null;
+              return [{
+                id: facture.id,
+                number: facture.number,
+                amount_cents: facture.amount_cents,
+                currency: typeof facture.currency === "string" ? facture.currency : undefined,
+                tenant: { name: typeof tenant?.name === "string" ? tenant.name : undefined },
+              }];
+            }),
+          );
+          setPanneRechercheComptoir(null);
+        } catch {
+          if (maSequence !== sequenceComptoir.current) return;
+          setResultatsComptoir([]);
+          setPanneRechercheComptoir("La recherche des factures impayées n’a pas pu être lue. Vérifiez la connexion, puis réessayez.");
+        } finally {
+          if (maSequence === sequenceComptoir.current) setRechercheComptoirEnCours(false);
+        }
+      })();
+    }, 300);
+    return () => clearTimeout(minuteur);
+  }, [rechercheComptoir]);
+
+  // Page affichee d'abord si la recherche ne la contient pas deja vue, puis
+  // resultats serveur : un id ne se propose jamais deux fois.
+  const idsComptoirVus = new Set<string>();
+  const facturesComptoir = [...resultatsComptoir, ...facturesImpayees].filter((facture) => {
+    if (idsComptoirVus.has(facture.id)) return false;
+    idsComptoirVus.add(facture.id);
+    return true;
+  });
 
   const sequence = useRef(0);
 
@@ -257,7 +345,7 @@ export function PanneauPreuvesPaiement({
   async function enregistrerComptoir(evenement: React.FormEvent<HTMLFormElement>) {
     evenement.preventDefault();
     if (!peutGerer || comptoirOccupe) return;
-    const facture = facturesImpayees.find((f) => f.id === comptoirFactureId) ?? null;
+    const facture = facturesComptoir.find((f) => f.id === comptoirFactureId) ?? null;
     const montantCents = montantSaisiCents(comptoirMontant);
     const saisieIncomplete = erreurSaisieComptoir({
       factureId: comptoirFactureId,
@@ -386,20 +474,36 @@ export function PanneauPreuvesPaiement({
         {!peutGerer ? <p className="muted">{titreComptoirLectureSeule}</p> : null}
         <div className={styles.comptoirGrille}>
           <div className={styles.champComptoir}>
+            <ChampRecherche
+              valeur={rechercheComptoir}
+              onChange={setRechercheComptoir}
+              libelle="Rechercher une facture impayée pour le comptoir"
+              placeholder="Numéro ou nom de l’espace…"
+              onClear={() => setRechercheComptoir("")}
+            />
+            <small className="muted" role="status">
+              {rechercheComptoirEnCours
+                ? "Recherche des factures impayées…"
+                : panneRechercheComptoir ?? (normaliserRechercheFactures(rechercheComptoir)
+                    ? `${resultatsComptoir.length} facture${resultatsComptoir.length > 1 ? "s" : ""} impayée${resultatsComptoir.length > 1 ? "s" : ""} trouvée${resultatsComptoir.length > 1 ? "s" : ""} dans toute la base`
+                    : "Cherchez par numéro ou par espace pour trouver une facture hors de la page affichée.")}
+            </small>
+          </div>
+          <div className={styles.champComptoir}>
             <label htmlFor="comptoir-facture">Facture à payer</label>
             <select
               id="comptoir-facture"
               required
-              disabled={!peutGerer || comptoirOccupe || facturesImpayees.length === 0}
+              disabled={!peutGerer || comptoirOccupe || facturesComptoir.length === 0}
               value={comptoirFactureId}
               onChange={(evenement) => {
-                const facture = facturesImpayees.find((f) => f.id === evenement.target.value) ?? null;
+                const facture = facturesComptoir.find((f) => f.id === evenement.target.value) ?? null;
                 setComptoirFactureId(evenement.target.value);
                 setComptoirMontant(facture ? String(facture.amount_cents / 100) : "");
               }}
             >
-              <option value="">{facturesImpayees.length === 0 ? "Aucune facture impayée affichée" : "Choisir une facture impayée…"}</option>
-              {facturesImpayees.map((facture) => (
+              <option value="">{facturesComptoir.length === 0 ? "Aucune facture impayée à proposer" : "Choisir une facture impayée…"}</option>
+              {facturesComptoir.map((facture) => (
                 <option key={facture.id} value={facture.id}>
                   {facture.number} — {euro(facture.amount_cents, facture.currency)}
                   {facture.tenant?.name ? ` · ${facture.tenant.name}` : ""} (
@@ -461,8 +565,9 @@ export function PanneauPreuvesPaiement({
           </div>
         </div>
         <p className="muted">
-          Le sélecteur ne propose que les factures impayées affichées dans le panneau « Factures impayées » de
-          cet onglet. Le montant doit égaler celui de la facture : le serveur refuse tout autre montant.
+          Le sélecteur propose les factures impayées affichées dans le panneau « Factures d’abonnement
+          impayées » de cet onglet, plus celles que la recherche trouve dans toute la base. Le montant doit
+          égaler celui de la facture : le serveur refuse tout autre montant.
         </p>
         <Bouton type="submit" disabled={!peutGerer || comptoirOccupe} title={titreComptoirLectureSeule}>
           {comptoirOccupe ? "Enregistrement…" : "Enregistrer le règlement"}
