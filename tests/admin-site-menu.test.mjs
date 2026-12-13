@@ -46,11 +46,13 @@ test("les actions d’une ligne gardent une cible tactile adaptée", () => {
   assert.match(stylesMobiles, /\.boutonMenuActions\s*\{\s*min-width:\s*var\(--cible-tactile\);/);
 });
 
-test("les largeurs du tableau gardent les actions hors de la colonne Site", () => {
-  assert.match(styles, /\.tableau\s*\{[^}]*min-width:\s*1100px;[^}]*table-layout:\s*fixed;/);
-  // La colonne accueille aussi l'action corrective proposee par la ligne.
-  assert.match(styles, /\.colActions\s*\{\s*width:\s*330px;/);
-  assert.doesNotMatch(styles, /\.celluleActions\s*\{[^}]*position:\s*sticky/s);
+test("la grille de cartes garde les actions dans la carte, hors de l'identite", () => {
+  // Remplace les largeurs de colonnes du tableau : chaque carte est une
+  // colonne de grille autonome, l'action corrective y est en pleine largeur.
+  assert.match(styles, /\.grilleCartes\s*\{[^}]*display:\s*grid;/s);
+  assert.match(styles, /\.carteSite\s*\{[^}]*display:\s*flex;/s);
+  assert.match(styles, /\.boutonProposition\s*\{[^}]*width:\s*100%;/s);
+  assert.doesNotMatch(styles, /position:\s*sticky/s);
 });
 
 test("les sous-onglets et filtres de Sites utilisent les tokens de thème", () => {

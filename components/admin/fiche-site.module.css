@@ -1,4 +1,19 @@
+/* Jetons communs de la console, lus avec repli sur les jetons actuels tant
+   que le lot tokens n'est pas fusionne : `--console-*` gagne des qu'il existe. */
 .contenu {
+  --fiche-fond: var(--console-fond, var(--fond));
+  --fiche-surface: var(--console-surface, var(--carte));
+  --fiche-surface-2: var(--console-surface-2, var(--surface-2));
+  --fiche-encre: var(--console-encre, var(--ink));
+  --fiche-doux: var(--console-doux, var(--ink-doux));
+  --fiche-bord: var(--console-bord, var(--carte-border));
+  --fiche-accent: var(--console-accent, var(--primary));
+  --fiche-accent-texte: var(--console-accent-texte, var(--sur-accent));
+  --fiche-succes: var(--console-succes, var(--success));
+  --fiche-danger: var(--console-danger, var(--danger));
+  --fiche-warning: var(--warning);
+
+  font-family: var(--police-modele, var(--font-sans));
   display: grid;
   align-content: start;
   gap: var(--espace-4);
@@ -74,9 +89,9 @@
   gap: var(--ui-space-3);
   min-width: 0;
   padding: var(--ui-space-4);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  border: 1px solid var(--fiche-bord);
+  border-radius: 16px;
+  background: var(--fiche-surface);
   box-shadow: var(--carte-ombre);
 }
 
@@ -99,9 +114,9 @@
   gap: var(--espace-3);
   min-width: 0;
   padding: var(--espace-4);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--surface-2);
+  border: 1px solid var(--fiche-bord);
+  border-radius: 16px;
+  background: var(--fiche-surface-2);
 }
 
 .monogrammeSite {
@@ -110,10 +125,10 @@
   height: 48px;
   place-items: center;
   border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  background: var(--carte);
-  color: var(--ink-doux);
-  font-size: var(--ui-text-section-heading);
+  border-radius: 12px;
+  background: var(--fiche-surface);
+  color: var(--fiche-encre);
+  font-size: 20px;
   font-weight: 600;
 }
 
@@ -131,10 +146,23 @@
 }
 
 .identiteSite > strong {
-  color: var(--ink);
-  font-size: var(--ui-text-heading);
-  font-weight: 600;
+  color: var(--fiche-encre);
+  font-size: 19px;
+  font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+/* Domaine affiche dans l'en-tete projet : meme adresse que le lien
+   « Visiter le site », en texte, sans le style uppercase du fil d'Ariane. */
+.identiteSite > span.domaineSite {
+  overflow: hidden;
+  color: var(--fiche-doux);
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Fil d'Ariane visuel leger : l'espace client en libelle discret, sous le nom. */
@@ -144,6 +172,42 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* Pilules teintees, texte en encre pleine (> 13:1 sur les deux themes),
+   point colore par le ton : meme contrat que les cartes de la liste. */
+.contenu :global(.ui-badge) {
+  border-radius: 999px;
+  background: var(--fiche-surface-2);
+  color: var(--fiche-encre);
+  font-weight: 600;
+}
+
+.contenu :global(.ui-badge--vert) {
+  border-color: color-mix(in srgb, var(--fiche-succes) 38%, var(--fiche-bord));
+  background: color-mix(in srgb, var(--fiche-succes) 12%, var(--fiche-surface));
+}
+
+.contenu :global(.ui-badge--vert)::before {
+  background: var(--fiche-succes);
+}
+
+.contenu :global(.ui-badge--orange) {
+  border-color: color-mix(in srgb, var(--fiche-warning) 38%, var(--fiche-bord));
+  background: color-mix(in srgb, var(--fiche-warning) 12%, var(--fiche-surface));
+}
+
+.contenu :global(.ui-badge--orange)::before {
+  background: var(--fiche-warning);
+}
+
+.contenu :global(.ui-badge--rouge) {
+  border-color: color-mix(in srgb, var(--fiche-danger) 38%, var(--fiche-bord));
+  background: color-mix(in srgb, var(--fiche-danger) 12%, var(--fiche-surface));
+}
+
+.contenu :global(.ui-badge--rouge)::before {
+  background: var(--fiche-danger);
 }
 
 .badgesSite {
@@ -172,8 +236,8 @@
   min-height: var(--cible-tactile);
   padding-inline: var(--ui-space-2);
   border: 1px solid var(--line-fort);
-  border-radius: var(--ui-radius);
-  background: var(--carte);
+  border-radius: 12px;
+  background: var(--fiche-surface);
   color: var(--ink);
   font-size: var(--ui-text-small);
   font-weight: 600;
@@ -223,8 +287,10 @@
 .panneauActions {
   display: grid;
   gap: var(--espace-2);
-  padding-top: var(--espace-3);
-  border-top: 1px solid var(--carte-border);
+  padding: var(--espace-4);
+  border: 1px solid var(--fiche-bord);
+  border-radius: 16px;
+  background: var(--fiche-surface-2);
 }
 
 .panneauActions h4,
@@ -301,9 +367,9 @@
   display: grid;
   gap: var(--espace-2);
   padding: var(--espace-3);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  border: 1px solid var(--fiche-bord);
+  border-radius: 16px;
+  background: var(--fiche-surface-2);
 }
 
 .liste small {
@@ -343,9 +409,9 @@
   gap: var(--espace-2);
   min-width: 0;
   padding: var(--espace-3);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--surface-2);
+  border: 1px solid var(--fiche-bord);
+  border-radius: 16px;
+  background: var(--fiche-surface-2);
 }
 
 .integrationEntete {
@@ -425,10 +491,26 @@
   display: grid;
   gap: var(--ui-space-1);
   min-width: 0;
-  padding: var(--espace-2) var(--espace-3);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
-  background: var(--carte);
+  padding: 10px 4px 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-left: 2px solid var(--line-fort);
+  border-radius: 0;
+  background: transparent;
+}
+
+.integrationListe li:first-child {
+  border-top: 0;
+}
+
+.deploiementRef {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fiche-encre);
+  font-size: var(--ui-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .integrationListe a {
@@ -470,8 +552,8 @@
   gap: var(--ui-space-1);
   padding: var(--ui-space-2) var(--ui-space-3);
   border: 1px solid var(--carte-border);
-  border-radius: var(--ui-radius);
-  background: var(--carte);
+  border-radius: 12px;
+  background: var(--fiche-surface);
 }
 
 .panneau .compteursSite dt {
@@ -572,8 +654,8 @@
   gap: var(--espace-2);
   padding: var(--espace-3);
   border: 1px solid var(--line-fort);
-  border-radius: var(--ui-radius);
-  background: var(--surface-2);
+  border-radius: 16px;
+  background: var(--fiche-surface);
 }
 
 .suggestionDetectee p {

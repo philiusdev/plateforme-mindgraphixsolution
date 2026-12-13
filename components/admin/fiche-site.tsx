@@ -768,6 +768,9 @@ export function FicheSite({
                 </div>
                 <strong>{detail.name}</strong>
                 <span>{detail.tenant?.name ?? "Espace client inconnu"}</span>
+                {detail.url ? (
+                  <span className={styles.domaineSite}>{detail.url.replace(/^https?:\/\//, "")}</span>
+                ) : null}
               </div>
               {urlSite && !detail.archived_at && (
                 <a className={styles.lienSite} href={urlSite} target="_blank" rel="noreferrer noopener">
@@ -1476,7 +1479,7 @@ export function FicheSite({
                       <ul className={styles.integrationListe}>
                         {derniersDeploiements.map((deploiement) => (
                           <li key={deploiement.id}>
-                            <strong>
+                            <strong className={styles.deploiementRef}>
                               {deploiement.branch ?? "branche inconnue"} · {deploiement.commit ?? "commit inconnu"}
                               {deploiement.url && <> · {deploiement.url.replace(/^https?:\/\//, "")}</>}
                             </strong>
