@@ -123,7 +123,7 @@ test("l'echelle typographique est celle de components/ui/tokens.css", () => {
 });
 
 test("la page garde le meme protocole que la page d'accueil de la console", () => {
-  // Meme porte que `app/page.tsx` : la session est verifiee aupres de
+  // Meme porte que `app/(console)/page.tsx` : la session est verifiee aupres de
   // mgs-vps, qui est la seule autorite sur le role du registre.
   assert.match(page, /verifierSessionAdministrateur\(/);
   assert.match(page, /entetesDepuisCookies\(cookieStore\.getAll\(\)\)/);

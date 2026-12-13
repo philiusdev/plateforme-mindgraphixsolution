@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 
+// Aucun import de feuille ici : les classes de cette page (`.dashboard`,
+// `.panneau--seule`, `.panel-contenu`, `.ui-bouton`) vivent dans les
+// feuilles partagees du layout racine. Importer `app/console.css` depuis
+// ce fichier la chargerait sur toutes les pages du segment racine,
+// connexion anonyme comprise.
+
 export default function Introuvable() {
   return (
     <main className="dashboard" id="contenu" role="main">

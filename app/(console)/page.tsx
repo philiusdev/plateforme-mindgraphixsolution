@@ -2,6 +2,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AdminDashboard } from "@/components/admin-dashboard";
+// La feuille du tableau de bord est importee par le layout de ce segment
+// (`app/(console)/layout.tsx`), pas par le layout racine : la connexion
+// anonyme ne la recoit plus. Sans session, la page redirige avant tout rendu.
 import {
   NOM_COOKIE_ACTIVITE,
   activiteRecente,

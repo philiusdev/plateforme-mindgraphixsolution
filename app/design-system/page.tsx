@@ -3,6 +3,11 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+// Les demos rendent les briques du tableau de bord (cartes, tableaux,
+// pagination, tiroirs) : cette page charge la feuille dediee, retiree du
+// layout racine pour alleger la connexion anonyme.
+import "../console.css";
+
 import {
   Alerte,
   Badge,
@@ -55,7 +60,7 @@ export const metadata: Metadata = {
 type VerdictAcces = "connexion" | "refuse" | "ok";
 
 /**
- * Meme porte que la page d'accueil de la console (`app/page.tsx`), renforcee
+ * Meme porte que la page d'accueil de la console (`app/(console)/page.tsx`), renforcee
  * d'un niveau : la reference visuelle est reservee au proprietaire.
  *
  * `platform_admins.manage` n'est accordee qu'au role `owner`
@@ -67,7 +72,7 @@ async function verdictAcces(): Promise<VerdictAcces> {
   const cookieStore = await cookies();
   if (!cookieStore.getAll().length) return "connexion";
 
-  // Meme porte que `app/page.tsx` : l'API mgs est la seule autorite sur la
+  // Meme porte que `app/(console)/page.tsx` : l'API mgs est la seule autorite sur la
   // session, le second facteur et le role du registre.
   const session = await verifierSessionAdministrateur(
     entetesDepuisCookies(cookieStore.getAll()),

@@ -26,7 +26,10 @@ const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary
 const dashboard = readFileSync(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
 const ficheSite = readFileSync(new URL("../components/admin/fiche-site.tsx", import.meta.url), "utf8");
 const stylesSites = readFileSync(new URL("../components/admin/panneau-sites.module.css", import.meta.url), "utf8");
-const cockpitDesign = readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8");
+const cockpitDesign =
+  readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8") +
+  // Les regles dialogue dashboard vivent dans console.css depuis la scission.
+  readFileSync(new URL("../app/console.css", import.meta.url), "utf8");
 
 test("archiver puis restaurer conserve une transition reversible et idempotente", () => {
   const archive = transitionArchiveSite("archiver", null, "2026-10-30T12:00:00.000Z");

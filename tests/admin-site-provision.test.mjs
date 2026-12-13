@@ -30,10 +30,10 @@ const stylesProvision = readFileSync(
   new URL("../components/admin/provisionner-modal.module.css", import.meta.url),
   "utf8",
 );
-const stylesCockpit = readFileSync(
-  new URL("../app/cockpit-design.css", import.meta.url),
-  "utf8",
-);
+const stylesCockpit =
+  readFileSync(new URL("../app/cockpit-design.css", import.meta.url), "utf8") +
+  // Les selecteurs dashboard vivent dans console.css depuis la scission.
+  readFileSync(new URL("../app/console.css", import.meta.url), "utf8");
 const routeAdmin = readFileSync(
   new URL("../app/api/admin/route.ts", import.meta.url),
   "utf8",

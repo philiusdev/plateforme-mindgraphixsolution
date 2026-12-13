@@ -49,7 +49,9 @@ test("declutter : rythme partage des panneaux, indicateurs en retrait, connexion
   assert.match(sitesCss, /\.kpiValeur\s*\{[^}]*font-size:\s*20px/s);
   assert.match(sitesCss, /\.filtres\s*\{[^}]*padding:\s*var\(--espace-3\) var\(--espace-4\)/s);
 
-  const cockpit = lire("../app/cockpit-design.css");
+  // Le declutter dashboard vit dans app/console.css depuis la scission qui
+  // allege la connexion anonyme : lecture concatenee, assertions inchangees.
+  const cockpit = lire("../app/cockpit-design.css") + lire("../app/console.css");
   assert.match(cockpit, /main\.dashboard \.panneau \.record\s*\{\s*padding-block:\s*var\(--espace-4\)/);
   assert.match(cockpit, /main\.dashboard \.panneau \.record \.actions :is\(button, a\)\s*\{\s*min-height:\s*var\(--cible-tactile\)/);
 });
