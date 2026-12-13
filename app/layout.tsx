@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 
 import "./globals.css";
-import { ToastProvider } from "@/components/ui";
+// Import direct, pas le barrel `components/ui` : depuis le layout racine,
+// le barrel embarquerait toutes les briques UI (drawer, tableau, popover, etc.)
+// dans le chunk de chaque page, y compris la connexion anonyme.
+import { ToastProvider } from "@/components/ui/toast-provider";
 import "@/components/ui/tokens.css";
 import "./cockpit-design.css";
 

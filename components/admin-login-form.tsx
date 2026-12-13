@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { Bouton, ChargementConsole } from "@/components/ui";
+// Imports directs, pas le barrel `components/ui` : la connexion ne charge
+// que le bouton et l'etat de chargement, pas toutes les briques de la console.
+import { Bouton } from "@/components/ui/bouton";
+import { ChargementConsole } from "@/components/ui/chargement-console";
 
 /** Codes courts produits par `/connexion/termine` vers des messages lisibles. */
 const MESSAGES: Record<string, string> = {
