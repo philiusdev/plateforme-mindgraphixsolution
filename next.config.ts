@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
           // utilise aucune.
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+            value: "camera=(), microphone=(), geolocation=()",
           },
           // Force le HTTPS pendant deux ans, sous peine de retrait pour les
           // navigateurs qui respectent `includeSubDomains`. Sans effet en
