@@ -8,10 +8,13 @@ test("l’en-tête conserve la navigation simple de la référence sans télém�
   const dashboard = await lire("../components/admin-dashboard.tsx");
 
   assert.match(dashboard, /import \{ Bouton, FilAriane \} from "@\/components\/ui"/);
+  // Le fil d'Ariane est construit avant le retour : famille quand un
+  // sous-onglet est ouvert, centre de controle sinon, onglet courant toujours.
   assert.match(
     dashboard,
-    /elements=\{\[\s*\{ libelle: "Centre de contrôle" \},\s*\{ libelle: libelleOnglet \},\s*\]\}/,
+    /const filAriane =[\s\S]*?\{ libelle: "Centre de contrôle" \}, \{ libelle: libelleOnglet \}/,
   );
+  assert.match(dashboard, /<FilAriane elements=\{filAriane\} \/>/);
   assert.match(dashboard, /AdminRecherche/);
   assert.match(dashboard, /boutonReductionNavigation/);
   assert.doesNotMatch(dashboard, /TelemetrieCockpit|statutPlateforme|etatActualisation|piedNavigation|groupeOnglet/);

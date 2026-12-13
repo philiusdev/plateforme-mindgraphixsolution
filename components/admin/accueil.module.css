@@ -6,6 +6,7 @@
 
 .accueil {
   min-width: 0;
+  font-family: var(--police-modele, var(--font-sans));
 }
 
 /* ---------- Hero d'etat ---------- */
@@ -14,10 +15,18 @@
   display: grid;
   gap: var(--ui-space-3);
   padding: var(--ui-space-4) var(--ui-space-5);
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
   box-shadow: none;
+}
+
+.dateJour {
+  margin: 0;
+  color: var(--console-doux, var(--muted));
+  font-size: var(--ui-text-small);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 
 .heroContenu {
@@ -89,9 +98,9 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
   box-shadow: none;
 }
 
@@ -253,29 +262,68 @@
   overscroll-behavior: contain;
 }
 
-.corpsActivite :global(.ui-timeline) {
+/* Flux d'activite facon page d'activite : un point, un titre, l'acteur et
+   la cible dessous, l'horodatage relatif aligne a droite. Aucun statut
+   n'est affiche : le journal lu ici n'en porte pas pour ces entrees. */
+.listeActivite {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ligneActivite {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--ui-space-3);
+  padding: var(--ui-space-3) 0;
+  border-bottom: 1px solid var(--console-bord, var(--line));
 }
 
-.corpsActivite :global(.ui-timeline-content) {
-  gap: var(--ui-space-1);
+.ligneActivite:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
-.corpsActivite :global(.ui-timeline-content strong) {
-  color: var(--ink);
+.ligneActivite:first-child {
+  padding-top: 0;
+}
+
+.pointActivite {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-accent, var(--primary)) 55%, var(--console-surface, var(--surface)));
+}
+
+.texteActivite {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.texteActivite strong {
+  color: var(--console-encre, var(--ink));
   font-size: var(--ui-text-small);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.corpsActivite :global(.ui-timeline-content time) {
-  font-size: var(--ui-text-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.corpsActivite :global(.ui-timeline-content > div) {
-  color: var(--muted);
+.texteActivite span {
+  color: var(--console-doux, var(--muted));
   font-size: var(--ui-text-small);
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tempsActivite {
+  flex: none;
+  color: var(--console-doux, var(--muted));
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .chargeActivite {
@@ -325,7 +373,8 @@
    autres restent en secondaire, le geste reste le meme. */
 .actionPrincipale {
   border-color: transparent;
-  background: var(--primary);
+  border-radius: 999px;
+  background: var(--console-accent, var(--primary));
   color: var(--sur-accent);
 }
 

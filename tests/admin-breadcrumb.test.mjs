@@ -12,7 +12,11 @@ const filAriane = readFileSync(
 );
 
 test("le bandeau affiche le contexte et l'onglet courant dans le fil d'Ariane", () => {
-  assert.match(tableauDeBord, /<FilAriane[\s\S]*?libelle: "Centre de contrôle"[\s\S]*?libelle: libelleOnglet/);
+  // Sous-onglet ouvert : la famille nomme le premier niveau ; sinon le
+  // centre de controle reste le contexte. L'onglet courant ferme toujours.
+  assert.match(tableauDeBord, /familleCourante\.defaut !== onglet[\s\S]*?\{ libelle: familleCourante\.label \}[\s\S]*?\{ libelle: libelleOnglet \}/);
+  assert.match(tableauDeBord, /\{ libelle: "Centre de contrôle" \}, \{ libelle: libelleOnglet \}/);
+  assert.match(tableauDeBord, /<FilAriane elements=\{filAriane\} \/>/);
   assert.match(filAriane, /aria-label="Fil d'Ariane"/);
   assert.match(filAriane, /aria-current="page"/);
 });

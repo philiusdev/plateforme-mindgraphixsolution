@@ -34,7 +34,7 @@ test("declutter : un titre, une action pleine par ecran touche", () => {
   assert.match(accueil, /onClick=\{ligne\.action\.onClick\}/);
 
   const stylesAccueil = lire("../components/admin/accueil.module.css");
-  assert.match(stylesAccueil, /\.actionPrincipale\s*\{[^}]*background:\s*var\(--primary\)/s);
+  assert.match(stylesAccueil, /\.actionPrincipale\s*\{[^}]*background:\s*var\(--console-accent,\s*var\(--primary\)\)/s);
   assert.match(stylesAccueil, /\.heroActions > button\s*\{[^}]*background:\s*transparent/s);
 
   const journal = lire("../components/admin-journal.tsx");
