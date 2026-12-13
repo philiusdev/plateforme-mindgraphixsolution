@@ -126,10 +126,12 @@
   background: var(--carte);
 }
 
-.entetePanneau strong {
+.entetePanneau strong,
+.entetePanneau h2 {
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
+  margin: 0;
   font-size: var(--ui-text-body);
   font-weight: 600;
   letter-spacing: 0;
@@ -419,6 +421,10 @@
   gap: var(--ui-space-2);
   padding: var(--ui-space-2) var(--ui-space-2) var(--ui-space-2) var(--ui-space-3);
   border-radius: var(--rayon);
+  /* La liste rendue d'un bloc peut depasser l'ecran du panneau : le navigateur
+     saute le rendu des lignes hors champ au lieu de les peindre toutes. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }
 
 /* Une ligne non lue se distingue d'un coup d'oeil, couche d'accent comprise :

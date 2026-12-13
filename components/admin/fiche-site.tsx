@@ -23,12 +23,7 @@ import { ETIQUETTE_PRIORITE_TICKET } from "./panneau-demandes";
 import { estCauseJetonVercelInvalide, libelleCauseStatutSite } from "./causes-sites";
 import { CauseFournisseur } from "./cause-fournisseur";
 import { libelleCible, libelleStatutDeploiement } from "./integrations";
-import { OperationsSite, type PremierDeploiement } from "./operations-site";
-import { PanneauSiteAnalytics } from "./panneau-site-analytics";
-import { PanneauSiteMonitoring } from "./panneau-site-monitoring";
-import { PanneauSiteBoutique } from "./panneau-site-boutique";
-import { PanneauSitePaiements } from "./panneau-site-paiements";
-import { PanneauResumeExecutif } from "./panneau-resume-executif";
+import type { PremierDeploiement } from "./operations-site";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import {
   adressePubliqueInvalide,
@@ -51,7 +46,7 @@ import {
   type DemandeConfirmation,
   type OptionsSuppressionSite,
 } from "./etats";
-import { JournauxDeploiement, type CibleLogs } from "./panneau-developpement";
+import type { CibleLogs } from "./panneau-developpement";
 import {
   dateDeploiement,
   dateIso,
@@ -68,6 +63,45 @@ import styles from "./fiche-site.module.css";
 const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
   { ssr: false, loading: () => <div role="status">Chargement de l’éditeur…</div> },
+);
+
+/**
+ * Sous-panneaux de la fiche en chargement a la demande.
+ *
+ * Chaque panneau n'est rendu que dans sa section (`section === ...` ci-dessous,
+ * `cibleLogs` pour les journaux) : l'import statique chargeait donc boutique,
+ * analytics, monitoring, paiements, operations et tout le module developpement
+ * des l'ouverture de la fiche, alors que l'overview — la section par defaut —
+ * n'en affiche aucun. Meme repli que l'editeur ci-dessus.
+ */
+const chargementPanneauFiche = () => <p className="muted" role="status">Chargement…</p>;
+const OperationsSite = dynamic(
+  () => import("./operations-site").then((module) => module.OperationsSite),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const PanneauSiteAnalytics = dynamic(
+  () => import("./panneau-site-analytics").then((module) => module.PanneauSiteAnalytics),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const PanneauSiteMonitoring = dynamic(
+  () => import("./panneau-site-monitoring").then((module) => module.PanneauSiteMonitoring),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const PanneauSiteBoutique = dynamic(
+  () => import("./panneau-site-boutique").then((module) => module.PanneauSiteBoutique),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const PanneauSitePaiements = dynamic(
+  () => import("./panneau-site-paiements").then((module) => module.PanneauSitePaiements),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const PanneauResumeExecutif = dynamic(
+  () => import("./panneau-resume-executif").then((module) => module.PanneauResumeExecutif),
+  { ssr: false, loading: chargementPanneauFiche },
+);
+const JournauxDeploiement = dynamic(
+  () => import("./panneau-developpement").then((module) => module.JournauxDeploiement),
+  { ssr: false, loading: chargementPanneauFiche },
 );
 
 type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "boutique" | "technical" | "development";

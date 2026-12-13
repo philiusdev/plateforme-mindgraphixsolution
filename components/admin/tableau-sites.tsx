@@ -49,7 +49,7 @@ import {
 } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
 import { FicheClient, type CibleFicheClient } from "./fiche-client";
-import { FicheSite, type SectionFicheSite } from "./fiche-site";
+import type { SectionFicheSite } from "./fiche-site";
 import {
   adressePubliqueInvalide,
   chargerSuggestionsSite,
@@ -71,7 +71,28 @@ import { libelleStatutDeploiement } from "./integrations";
 import { nonRenseigneAccorde } from "./console-pro";
 import { demanderPremierDeploiement, demanderRedeploiement } from "./operations-site";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
-import { ProvisionnerSite } from "./provisionner-site";
+import dynamic from "next/dynamic";
+
+/**
+ * Fiche site et provisionnement en chargement a la demande.
+ *
+ * La fiche n'est utile qu'a la premiere ouverture d'un site et le
+ * provisionnement qu'au premier clic de creation : en statique, leurs deux
+ * modules (plus les sous-panneaux de la fiche) arrivaient avec la liste.
+ * Le montage est verrouille des la premiere ouverture (voir les etats
+ * `ficheSiteMonte` et `provisionnerMonte`) pour conserver exactement le
+ * comportement actuel apres ce premier ouverture : les deux composants
+ * restent montes, avec leur etat, jusqu'a la fermeture de l'onglet Sites.
+ */
+const chargementPanneauSites = () => <p className="muted" role="status">Chargement…</p>;
+const FicheSite = dynamic(
+  () => import("./fiche-site").then((module) => module.FicheSite),
+  { ssr: false, loading: chargementPanneauSites },
+);
+const ProvisionnerSite = dynamic(
+  () => import("./provisionner-site").then((module) => module.ProvisionnerSite),
+  { ssr: false, loading: chargementPanneauSites },
+);
 
 const ETATS_SITE_DISPONIBILITE = [
   { valeur: "joignable", libelle: "Répond" },
@@ -470,6 +491,15 @@ export function PanneauSites({
     ? sites.find((ligne) => ligne.id === siteRechercheId) ?? null
     : null;
   const ficheSiteActive = siteFiche ?? siteRecherche;
+  // Verrou de premier montage des panneaux en chargement a la demande
+  // (voir l'en-tete des `dynamic` ci-dessus) : faux tant qu'aucune fiche ni
+  // aucun provisionnement n'a ete demande, vrai ensuite pour de bon.
+  const [ficheSiteMonte, setFicheSiteMonte] = useState(false);
+  const [provisionnerMonte, setProvisionnerMonte] = useState(false);
+  // Ajustement pendant le rendu (le meme patron que la section demandee de
+  // la fiche) : le verrou passe au premier usage, sans effet ni rendu double.
+  if (ficheSiteActive && !ficheSiteMonte) setFicheSiteMonte(true);
+  if (provisionnerOuvert && !provisionnerMonte) setProvisionnerMonte(true);
   const [edition, setEdition] = useState<{
     site: Site;
     champ: "nom" | "adresse" | "expiration" | "depot" | "projet";
@@ -2363,30 +2393,34 @@ export function PanneauSites({
           </div>
         )}
 
-        <ProvisionnerSite
-          ouvert={provisionnerOuvert}
-          onFermer={() => setProvisionnerOuvert(false)}
-          onProvisioned={() => onFiltres({ page: 1 })}
-          confirmer={confirmer}
-        />
+        {provisionnerMonte && (
+          <ProvisionnerSite
+            ouvert={provisionnerOuvert}
+            onFermer={() => setProvisionnerOuvert(false)}
+            onProvisioned={() => onFiltres({ page: 1 })}
+            confirmer={confirmer}
+          />
+        )}
 
         <FicheClient client={ficheClientResponsable} onClose={() => setFicheClientResponsable(null)} />
 
-        <FicheSite
-          key={ficheSiteActive?.id ?? "aucune-fiche"}
-          site={ficheSiteActive}
-          sectionInitiale={sectionFicheDemandee}
-          onLiaisonMiseAJour={rafraichirApresLiaison}
-          onClose={fermerFiche}
-          onNavigate={onNavigate}
-          role={role}
-          confirmer={confirmer}
-          onRenouvelerCles={renouvelerDepuisFiche}
-          onEditerExpirationDomaine={ouvrirEditionExpirationDepuisFiche}
-          onChangerArchive={onChangerArchive}
-          onSupprimerSite={onSupprimerSite}
-          onSupprimerEspace={onSupprimerEspace}
-        />
+        {ficheSiteMonte && (
+          <FicheSite
+            key={ficheSiteActive?.id ?? "aucune-fiche"}
+            site={ficheSiteActive}
+            sectionInitiale={sectionFicheDemandee}
+            onLiaisonMiseAJour={rafraichirApresLiaison}
+            onClose={fermerFiche}
+            onNavigate={onNavigate}
+            role={role}
+            confirmer={confirmer}
+            onRenouvelerCles={renouvelerDepuisFiche}
+            onEditerExpirationDomaine={ouvrirEditionExpirationDepuisFiche}
+            onChangerArchive={onChangerArchive}
+            onSupprimerSite={onSupprimerSite}
+            onSupprimerEspace={onSupprimerEspace}
+          />
+        )}
 
         {/* Dialogue d'edition : portail React sous le step-up (jamais en top layer). */}
         {edition && typeof document !== "undefined" && createPortal(

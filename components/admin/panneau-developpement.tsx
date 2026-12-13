@@ -18,15 +18,33 @@ import {
 import { BaseDeDonneesProduction } from "./base-de-donnees-production";
 import { VueSysteme, VueTaches } from "./vue-taches-systeme";
 import { CauseFournisseur } from "./cause-fournisseur";
-import { ComptesFournisseurs } from "./comptes-fournisseurs";
 const EditeurCode = dynamic(
   () => import("./editeur-code").then((module) => module.EditeurCode),
   { ssr: false, loading: () => <p className="muted">Chargement de l’éditeur…</p> },
 );
+/**
+ * Comptes, inventaire et provisionnement en chargement a la demande.
+ *
+ * Chacun n'est rendu que dans sa sous-vue (`afficherComptes...`,
+ * `afficherInventaire...`, `creationSiteOuverte` ci-dessous) : en statique,
+ * la vue par defaut — la recherche de sites — payait leurs trois modules des
+ * l'ouverture de l'onglet Developpement.
+ */
+const chargementPanneauDeveloppement = () => <p className="muted" role="status">Chargement…</p>;
+const ComptesFournisseurs = dynamic(
+  () => import("./comptes-fournisseurs").then((module) => module.ComptesFournisseurs),
+  { ssr: false, loading: chargementPanneauDeveloppement },
+);
+const InventaireFournisseurs = dynamic(
+  () => import("./inventaire-fournisseurs").then((module) => module.InventaireFournisseurs),
+  { ssr: false, loading: chargementPanneauDeveloppement },
+);
+const ProvisionnerSite = dynamic(
+  () => import("./provisionner-site").then((module) => module.ProvisionnerSite),
+  { ssr: false, loading: chargementPanneauDeveloppement },
+);
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { LIBELLES_CI, tonCi } from "@/lib/github-ci";
-import { InventaireFournisseurs } from "./inventaire-fournisseurs";
-import { ProvisionnerSite } from "./provisionner-site";
 import {
   dateDeploiement,
   dateIso,
