@@ -30,7 +30,9 @@ import {
   type NomIcone,
   type TonKpi,
 } from "./console-ui";
-import { lireCompteurAttenteReponse, lireCompteurMessagesEnAttente, type Mesures, type Tab } from "./contrat";
+import { formaterMontant } from "@/lib/agency-shared-contract";
+
+import { lireAgregatsDevis, lireCompteurAttenteReponse, lireCompteurMessagesEnAttente, tauxConversionDevis, type Mesures, type Tab } from "./contrat";
 import { libelleAction, libelleCible } from "../admin-journal";
 
 type EntreeJournal = {
@@ -292,6 +294,19 @@ export function AccueilConsole({
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
+  // Agregats devis et factures de prestation du lot backend parallele, lus
+  // defensivement : champ absent ou null = mesure masquee, jamais un zero
+  // invente. Les factures de prestation echues relevent de `billing.view`,
+  // les compteurs de devis de `agency.view` — les deux sont deja filtres
+  // cote serveur, ces gardes sont le filet si un champ arrive malgre tout.
+  const agregatsDevis = lireAgregatsDevis(voirFacturation || voirAgence ? mesures : null);
+  const facturesPrestationEchues = voirFacturation ? agregatsDevis.agency_invoices_unpaid_overdue_count : null;
+  const montantPrestationEchuCents = voirFacturation ? agregatsDevis.agency_invoices_unpaid_overdue_cents : null;
+  const revenuPrestationsCents = voirFacturation ? agregatsDevis.agency_paid_revenue_cents : null;
+  const devisEnvoyesAgregat = voirAgence ? agregatsDevis.quotes_envoye_count : null;
+  const devisAcceptesAgregat = voirAgence ? agregatsDevis.quotes_accepte_count : null;
+  const devisRefusesAgregat = voirAgence ? agregatsDevis.quotes_refuse_count : null;
+  const tauxConversion = tauxConversionDevis(devisAcceptesAgregat, devisEnvoyesAgregat, devisRefusesAgregat);
   // Les jetons fournisseurs : echeance a 90 jours depuis la derniere verification reussie.
   const jetonsDepasses = (jetonsSurveilles ?? []).filter((jeton) => jeton.anciennete.statut === "depassee");
   const jetonsProches = (jetonsSurveilles ?? []).filter((jeton) => jeton.anciennete.statut === "proche");
@@ -537,6 +552,26 @@ export function AccueilConsole({
       },
     });
   }
+  if (voirFacturation && facturesPrestationEchues !== null && facturesPrestationEchues > 0) {
+    lignesTraitement.push({
+      id: "factures-prestation-echues",
+      ton: "orange",
+      icone: "facture",
+      texte:
+        `${compter(facturesPrestationEchues, "facture de prestation échue", "factures de prestation échues")}`
+        + (montantPrestationEchuCents !== null && montantPrestationEchuCents > 0
+          ? ` — ${formaterMontant(montantPrestationEchuCents)} dus`
+          : ""),
+      detail: "Des factures de prestation impayées et échues attendent un règlement. Elles ne sont pas comptées dans les factures d’abonnement impayées ci-dessus.",
+      // Aucun ancrage propre aux factures de prestation n'existe dans
+      // l'onglet Argent : l'ancre `factures-impayees` y vise les factures
+      // d'abonnement. Pas de faux lien — l'action ouvre l'onglet tel quel.
+      action: {
+        libelle: "Voir dans Argent",
+        onClick: () => onNaviguer("billing"),
+      },
+    });
+  }
 
   // Une ligne rendue pareil dans les deux listes : seule la premiere tache
   // reelle recoit le bouton principal, jamais une mesure indisponible.
@@ -721,6 +756,55 @@ export function AccueilConsole({
                     ? "mesure indisponible"
                     : "factures de prestation : « Mon agence »"
             }
+          />
+        ) : null}
+        {voirFacturation && revenuPrestationsCents !== null ? (
+          <KpiConsole
+            icone="facture"
+            ton="vert"
+            libelle="Chiffre d’affaires des prestations payées"
+            valeur={formaterMontant(revenuPrestationsCents)}
+            note={
+              agregatsDevis.agency_invoices_paid_count !== null
+                ? compter(agregatsDevis.agency_invoices_paid_count, "facture de prestation payée", "factures de prestation payées")
+                : "factures de prestation payées"
+            }
+          />
+        ) : null}
+        {voirAgence && devisEnvoyesAgregat !== null ? (
+          <KpiConsole
+            icone="agence"
+            ton="bleu"
+            libelle="Devis envoyés"
+            valeur={nombre(devisEnvoyesAgregat)}
+            note="devis de prestation"
+          />
+        ) : null}
+        {voirAgence && devisAcceptesAgregat !== null ? (
+          <KpiConsole
+            icone="agence"
+            ton="vert"
+            libelle="Devis acceptés"
+            valeur={nombre(devisAcceptesAgregat)}
+            note="devis de prestation"
+          />
+        ) : null}
+        {voirAgence && devisRefusesAgregat !== null ? (
+          <KpiConsole
+            icone="agence"
+            ton="neutre"
+            libelle="Devis refusés"
+            valeur={nombre(devisRefusesAgregat)}
+            note="devis de prestation"
+          />
+        ) : null}
+        {voirAgence && (devisEnvoyesAgregat !== null || devisAcceptesAgregat !== null || devisRefusesAgregat !== null) ? (
+          <KpiConsole
+            icone="agence"
+            ton="neutre"
+            libelle="Taux de conversion des devis"
+            valeur={tauxConversion === null ? "—" : `${Math.round(tauxConversion * 100)} %`}
+            note="acceptés sur envoyés, acceptés et refusés"
           />
         ) : null}
       </GrilleKpi>

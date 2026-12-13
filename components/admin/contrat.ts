@@ -184,6 +184,13 @@ export type Commerce = { tenant_id: string; slug: string; name: string; products
  * `agency_waiting_replies` est un champ ADDITIF du lot backend parallele :
  * optionnel tant que l'ancien backend ne le renvoie pas. Son absence se lit
  * « non mesure » (`null`, ligne masquee), jamais un zero invente.
+ *
+ * Les huit agregats devis et factures de prestation ci-dessous suivent la
+ * meme regle : champs ADDITIFS du lot backend parallele, optionnels tant que
+ * l'ancien backend ne les renvoie pas. Les montants et compteurs de factures
+ * de prestation sont filtres par `billing.view` cote serveur, les compteurs
+ * de devis par `agency.view` ; un champ absent ou null vaut « non mesure »
+ * (`null` apres lecture defensive), jamais un zero invente.
  */
 export type Mesures = {
   active_tenants: number | null; total_sites: number | null; live_sites: number | null;
@@ -191,6 +198,14 @@ export type Mesures = {
   open_leads: number | null; open_tickets: number | null;
   failed_operations: number | null;
   agency_waiting_replies?: number | null;
+  agency_paid_revenue_cents?: number | null;
+  agency_invoices_paid_count?: number | null;
+  agency_invoices_unpaid_overdue_count?: number | null;
+  agency_invoices_unpaid_overdue_cents?: number | null;
+  quotes_brouillon_count?: number | null;
+  quotes_envoye_count?: number | null;
+  quotes_accepte_count?: number | null;
+  quotes_refuse_count?: number | null;
 };
 
 /**
@@ -231,6 +246,65 @@ export function lireCompteurMessagesEnAttente(mesures: Mesures | null | undefine
   if (attenteReponse !== null) parties.push(attenteReponse);
   if (parties.length === 0) return null;
   return parties.reduce((total, partie) => total + partie, 0);
+}
+
+/** Les agregats devis et factures de prestation lus defensivement : `null` par champ tant que le backend ne le renvoie pas. */
+export type AgregatsDevis = {
+  agency_paid_revenue_cents: number | null;
+  agency_invoices_paid_count: number | null;
+  agency_invoices_unpaid_overdue_count: number | null;
+  agency_invoices_unpaid_overdue_cents: number | null;
+  quotes_brouillon_count: number | null;
+  quotes_envoye_count: number | null;
+  quotes_accepte_count: number | null;
+  quotes_refuse_count: number | null;
+};
+
+function mesureAgregat(valeur: unknown): number | null {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur) || valeur < 0) return null;
+  return Math.trunc(valeur);
+}
+
+/**
+ * Les huit agregats du lot backend parallele, lus champ par champ.
+ *
+ * Champ absent, null, non numerique, non fini ou negatif : `null` pour ce
+ * seul champ — l'appelant masque la ligne, le badge ou la carte, sans erreur
+ * ni zero invente. Nombre fini positif ou nul : tronque. Un backend ancien
+ * donne donc huit `null` et laisse les ecrans strictement inchanges.
+ */
+export function lireAgregatsDevis(mesures: Mesures | null | undefined): AgregatsDevis {
+  const source = (mesures ?? {}) as Partial<Record<keyof AgregatsDevis, unknown>>;
+  return {
+    agency_paid_revenue_cents: mesureAgregat(source.agency_paid_revenue_cents),
+    agency_invoices_paid_count: mesureAgregat(source.agency_invoices_paid_count),
+    agency_invoices_unpaid_overdue_count: mesureAgregat(source.agency_invoices_unpaid_overdue_count),
+    agency_invoices_unpaid_overdue_cents: mesureAgregat(source.agency_invoices_unpaid_overdue_cents),
+    quotes_brouillon_count: mesureAgregat(source.quotes_brouillon_count),
+    quotes_envoye_count: mesureAgregat(source.quotes_envoye_count),
+    quotes_accepte_count: mesureAgregat(source.quotes_accepte_count),
+    quotes_refuse_count: mesureAgregat(source.quotes_refuse_count),
+  };
+}
+
+/**
+ * Le taux de conversion des devis, calcule a l'affichage et jamais recu tout
+ * calcule : acceptes sur (envoyes + acceptes + refuses).
+ *
+ * Une partie non mesuree ou un denominateur nul donnent `null` — l'appelant
+ * masque le taux ou affiche « — », jamais un pourcentage invente.
+ */
+export function tauxConversionDevis(
+  accepte: number | null | undefined,
+  envoye: number | null | undefined,
+  refuse: number | null | undefined,
+): number | null {
+  const parties = [mesureAgregat(accepte), mesureAgregat(envoye), mesureAgregat(refuse)];
+  if (parties.some((partie) => partie === null)) return null;
+  const [accepteValide, envoyeValide, refuseValide] = parties as [number, number, number];
+  const denominateur = envoyeValide + accepteValide + refuseValide;
+  if (denominateur === 0) return null;
+  return accepteValide / denominateur;
 }
 
 /* ========================================================================= *
