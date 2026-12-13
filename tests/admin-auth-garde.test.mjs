@@ -113,7 +113,7 @@ test("la deconnexion supprime explicitement le cookie d'activite de la console",
 /* ------------------------------------------------------------------ */
 
 test("la racine propage le refus second facteur et l'activite refusee", () => {
-  const page = lire("app/page.tsx");
+  const page = lire("app/(console)/page.tsx");
   assert.match(page, /refusSecondFacteurMe\(lecture\)/);
   assert.match(page, /redirect\("\/connexion\?erreur=second-facteur-requis"\)/);
   assert.match(page, /redirect\(admin\.activiteRefusee \? "\/connexion\?erreur=session-expiree" : "\/connexion"\)/);

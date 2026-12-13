@@ -85,7 +85,7 @@ export type ResultatGarde =
  * rien affirmer sur l'adresse. Plutot qu'un faux role, refus explicite :
  * `false`, jamais un acces accorde sur une lecture absente. Les pages qui
  * appellent encore cette fonction doivent passer par
- * `verifierSessionAdministrateur`, comme `app/page.tsx`.
+ * `verifierSessionAdministrateur`, comme `app/(console)/page.tsx`.
  */
 export async function estAdministrateurPlateforme(
   _clientIgnore: unknown,

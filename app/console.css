@@ -1,0 +1,1225 @@
+/* ==========================================================================
+   Regles reservees au tableau de bord authentifie, extraites de
+   `app/globals.css`, `components/ui/tokens.css` et
+   `app/cockpit-design.css`. Importee uniquement par le segment
+   authentifie de la racine et par le design-system : `/connexion`
+   anonyme, la 404 et l'erreur ne la chargent plus (leur coque autonome
+   reste partagee dans les feuilles du layout racine). Les sections
+   gardent l'ordre d'origine globals puis tokens puis cockpit, comme
+   dans le layout racine, pour ne pas inverser la cascade sur le
+   tableau de bord.
+   ========================================================================== */
+
+/* Champs selectores et interrupteur : apparence partagee, libelle toujours associe. */
+.ui-select-field { display: inline-flex; align-items: center; gap: var(--ui-space-2); min-width: 0; }
+.ui-select-libelle { color: var(--muted); font-size: var(--ui-text-small); }
+.ui-select-field .ui-select {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--ui-text-label);
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+.ui-select-field .ui-select:hover { border-color: var(--line-fort); }
+.ui-select-field .ui-select:focus-visible { border-color: var(--focus); }
+
+.ui-interrupteur { display: inline-flex; align-items: center; gap: var(--ui-space-2); min-width: 0; }
+.ui-interrupteur-libelle { color: var(--ink); font-size: var(--ui-text-label); }
+.ui-interrupteur .ui-interrupteur-controle {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 var(--ui-target);
+  place-items: center;
+  width: var(--ui-target);
+  height: var(--ui-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: inherit;
+}
+.ui-interrupteur .ui-interrupteur-controle::before,
+.ui-interrupteur .ui-interrupteur-controle::after {
+  position: absolute;
+  top: 12px;
+  left: 4px;
+  content: "";
+}
+.ui-interrupteur .ui-interrupteur-controle::before {
+  width: 36px;
+  height: 20px;
+  border-radius: var(--puce);
+  background: var(--surface-3);
+  transition: background var(--ui-motion-fast) var(--ease);
+}
+.ui-interrupteur .ui-interrupteur-controle::after {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-fort);
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform var(--ui-motion-fast) var(--ease), background var(--ui-motion-fast) var(--ease);
+}
+.ui-interrupteur .ui-interrupteur-controle[aria-checked="true"]::before { background: var(--primary); }
+.ui-interrupteur .ui-interrupteur-controle[aria-checked="true"]::after {
+  transform: translateX(16px);
+  background: var(--sur-accent);
+}
+.ui-interrupteur .ui-interrupteur-controle:hover:not(:disabled) { border-color: transparent; background: transparent; color: inherit; }
+.ui-interrupteur .ui-interrupteur-controle:disabled { cursor: not-allowed; opacity: 0.55; }
+/* ---------- Carte ---------- */
+
+.ui-carte {
+  display: grid; gap: var(--ui-space-3);
+  border: 1px solid var(--carte-border); border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+.ui-carte-entete {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-bottom: 1px solid var(--carte-border);
+}
+.ui-carte-titre {
+  margin: 0;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--muted);
+}
+.ui-carte-contenu {
+  padding: var(--ui-space-4);
+}
+
+/* ---------- Alerte ---------- */
+
+.ui-alerte {
+  display: grid; gap: var(--ui-space-1);
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: var(--surface); padding: var(--ui-space-3);
+}
+.ui-alerte-titre {
+  margin: 0;
+  font-size: 13px; font-weight: 600;
+}
+.ui-alerte-contenu {
+  font-size: 13px; line-height: 1.5; color: var(--ink-doux);
+}
+.ui-alerte--vert { border-left: 3px solid var(--success); }
+.ui-alerte--vert .ui-alerte-titre { color: var(--success); }
+.ui-alerte--orange { border-left: 3px solid var(--warning); }
+.ui-alerte--orange .ui-alerte-titre { color: var(--warning); }
+.ui-alerte--rouge { border-left: 3px solid var(--danger); }
+.ui-alerte--rouge .ui-alerte-titre { color: var(--danger); }
+.ui-alerte--bleu { border-left: 3px solid var(--info); }
+.ui-alerte--bleu .ui-alerte-titre { color: var(--info); }
+.ui-alerte--neutre { border-left: 3px solid var(--primary); }
+.ui-alerte--neutre .ui-alerte-titre { color: var(--primary-texte); }
+
+/* ---------- Puce ---------- */
+
+.ui-puce {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-doux);
+}
+.ui-puce-retirer {
+  border: none; background: transparent; cursor: pointer;
+  padding: 0; line-height: 1; color: var(--muted);
+}
+.ui-puce-retirer:hover { color: var(--ink); }
+
+/* ---------- Champ ---------- */
+
+.ui-champ {
+  display: flex; flex-direction: column; gap: var(--ui-space-1);
+}
+.ui-champ-label {
+  font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--muted);
+}
+.ui-champ-erreur {
+  font-size: 11.5px; color: var(--danger);
+}
+.ui-champ-aide {
+  font-size: 11.5px; color: var(--muted);
+}
+
+/* ---------- Ossature du tableau de bord ---------- */
+
+/* La coque occupe tout l'ecran : la navigation est une colonne pleine
+   hauteur, et la zone de contenu gere elle-meme ses marges. Une grille sans
+   gouttiere evite le liseré de fond qui separait la barre laterale du contenu
+   dans l'ancienne version. */
+.entete-console {
+  min-width: 0;
+  padding-bottom: 0;
+}
+
+.entete-console--ombre {
+  box-shadow: none;
+}
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 48px; padding-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.topbar h1 {
+  margin: 0;
+  font: 600 20px / 1.2 var(--font-sans);
+  letter-spacing: -0.025em;
+}
+.topbar-titre { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+/* L'anneau de focus des onglets est visible meme sur l'onglet actif, dont le
+   fond clair rendrait un anneau sombre invisible. */
+.tabs button:focus-visible {
+  outline: 2px solid var(--primary-vif);
+  outline-offset: 2px;
+}
+.tabs button.active:focus-visible { outline-color: var(--ink); }
+
+
+/* ---------- Indicateurs ---------- */
+
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.metrics.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Une rangee de mesures dont le nombre varie : deux, cinq ou davantage. */
+.metrics.auto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.commerce-card {
+  padding: 18px 20px; border: 1px solid var(--carte-border); border-radius: 12px;
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+  transition: border-color var(--transition) var(--ease);
+}
+.commerce-card:hover { border-color: var(--line-fort); }
+
+/* ---------- Onglets ---------- */
+
+/* Style Vercel : une barre de navigation avec un sous-lignement fin couleur
+   primary sous l'onglet actif. Aucun fond sur les onglets inactifs. Le
+   defilement horizontal reste un detail d'ecran. */
+.tabs {
+  display: flex; gap: 2px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding: 0 0 1px;
+  border-bottom: 1px solid var(--carte-border);
+}
+.tabs button {
+  flex: 0 0 auto; min-height: 38px; padding: 10px 14px;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--ink-doux);
+  font-size: 13px; font-weight: 500; letter-spacing: -0.01em; text-transform: none;
+  white-space: nowrap;
+  transition: border-color var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button.active {
+  border-bottom-color: var(--primary);
+  color: var(--ink);
+  font-weight: 600;
+  background: transparent;
+}
+
+/* Carte de base : le fond `--carte`, un filet d'un cran plus clair et une
+   ombre tres basse. L'elevation se lit au contraste du fond, pas a l'epaisseur
+   de la bordure ; le survol ne fait que rechauffer le filet. */
+.panel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
+}
+
+.panel h2 {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 0 8px;
+  font: 600 15px / 1.35 var(--font-sans); letter-spacing: -0.015em; color: var(--ink);
+}
+.panel h3 { font: 600 13.5px / 1.35 var(--font-sans); letter-spacing: -0.01em; color: var(--ink); }
+
+/* L'en-tete d'un panneau porte son titre, sa phrase d'introduction et ses
+   actions. Le filet le separe du contenu sans ajouter une carte dans la carte. */
+.panel-heading {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+  gap: 18px; margin: 0 0 22px; padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.panel-heading h2 { margin: 0; font: 600 16px / 1.3 var(--font-sans); letter-spacing: -0.02em; color: var(--ink); }
+.panel-heading p { max-width: 76ch; margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.panel-heading > *:first-child { min-width: 0; }
+
+/* Un titre nu suivi d'une phrase d'introduction forme le meme bloc : le filet
+   passe sous la phrase, pas entre elle et son titre. */
+.panel > h2 + p.muted {
+  margin-bottom: 16px; padding-bottom: 14px;
+  border-bottom: 1px solid var(--carte-border);
+}
+
+/* Un ecran d'onglet : plusieurs panneaux, toujours au meme rythme. */
+.console-page { display: grid; gap: 16px; min-width: 0; }
+
+/* Deux panneaux de meme poids cote a cote ; `pleine-largeur` les traverse. */
+.panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.panel-grid > .pleine-largeur { grid-column: 1 / -1; }
+
+/* Une section a l'interieur d'un panneau : formulaire, filtres, sous-liste. */
+.panel-subsection {
+  display: grid; gap: 12px; min-width: 0; margin-top: 16px; padding-top: 16px;
+  border-top: 1px solid var(--carte-border);
+}
+.panel-subsection:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Une barre de recherche et de filtres posee dans un panneau. Sa surface est
+   un cran sous la carte qui la porte : elle se lit comme un outil, pas comme
+   un second panneau. */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--carte-border); border-radius: calc(var(--carte-rayon) - 2px);
+  background: var(--surface-2);
+}
+.toolbar > * { min-width: 0; }
+.toolbar :focus-visible,
+.panel-subsection :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ---------- Tableaux ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+}
+table { width: 100%; border-collapse: collapse; text-align: left; }
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface-2);
+  box-shadow: 0 1px 0 var(--carte-border);
+}
+th, td { padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; }
+td strong { color: var(--ink); font-weight: 600; }
+tbody tr { transition: background var(--transition) var(--ease); }
+tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 52%, transparent); }
+tbody tr:last-child td { border-bottom: 0; }
+
+
+
+td small, .tenant-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
+
+/* ---------- Pastilles ---------- */
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--puce);
+  background: var(--surface-2); color: var(--muted);
+  font-size: 11.5px; font-weight: 500;
+}
+.badge.good::before, .badge.danger::before {
+  width: 6px; height: 6px; flex: none; border-radius: 50%; content: "";
+}
+.badge.good::before { background: var(--success); }
+.badge.danger::before { background: var(--danger); }
+.muted-badge { background: var(--surface-2); color: var(--muted); }
+
+/* ---------- Accès aux clients ---------- */
+
+.tenant-list { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.tenant-list h3 { margin: 0 0 4px; font: 700 15px / 1.2 var(--font-sans); letter-spacing: -0.025em; }
+.tenant-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid var(--line); }
+.tenant-row:first-of-type { border-top: 0; }
+.tenant-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Cartes et grilles ---------- */
+
+.commerce-grid, .support-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+/* Une carte qui porte tout l'onglet — la carte d'identite, la liste des offres —
+   occupe la largeur entiere : la couper en deux moities la rendrait illisible. */
+.pleine-largeur { grid-column: 1 / -1; }
+.commerce-card { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte); box-shadow: var(--carte-ombre); }
+.commerce-card h3, .commerce-card dt { margin: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
+.commerce-card p:last-child { margin-bottom: 0; }
+.commerce-card dd { margin: 4px 0 0; color: var(--ink); font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
+.commerce-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.commerce-stats span { color: var(--muted); font-size: 12px; }
+.commerce-stats strong { display: block; color: var(--ink); font-size: 22px; line-height: 1.1; letter-spacing: -0.03em; }
+
+/* Deux volets sur les ecrans larges — une liste et le detail qu'elle ouvre —
+   empiles des que la largeur ne permet plus de les lire cote a cote. */
+.master-detail { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 1100px) {
+  .master-detail { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); align-items: start; }
+}
+
+/* ---------- Carte d'identite de l'agence ---------- */
+
+/* Une coordonnee, son libelle, et soit le lien direct, soit l'etat vide qui
+   invite a la saisir. Meme rythme que `.record`, avec une entete en pastille. */
+.identite { display: grid; margin-top: 18px; }
+.identite-lien { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.identite-lien:first-child { border-top: 0; }
+.identite-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.identite-tete > span:first-child {
+  color: var(--muted); font-size: 12px; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.identite-lien a { font-size: 15px; }
+.identite-lien em { color: var(--muted); font-size: 12.5px; font-style: normal; line-height: 1.5; }
+
+/* Deux pastilles cote a cote : la position d'affichage et l'etat de l'offre. */
+.badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- Enregistrements (devis, tickets, offres) ---------- */
+
+.record { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--carte-border); overflow-wrap: anywhere; }
+.record:first-of-type { padding-top: 0; border-top: 0; }
+.record:last-of-type { padding-bottom: 0; }
+.record-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.record-title strong { color: var(--ink); font-size: 13.5px; }
+.record p { margin: 0; color: var(--ink-doux); font-size: 12.5px; line-height: 1.55; }
+.record-phone { justify-self: start; font-variant-numeric: tabular-nums; }
+.record small { color: var(--muted); font-size: 12px; }
+.record .stack { margin-top: 8px; }
+/* Les enregistrements de la facturation sont sur une seule ligne : le libellé à
+   gauche, le montant et les actions à droite. */
+.record-list { display: grid; }
+.record > .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* Interrupteur de reglage : la facturation conditionne l'acces aux donnees, on
+   veut que l'etat soit lisible d'un coup d'oeil, pas dans une boite a cocher. */
+.switch { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+.switch input:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.dashboard-footer { padding: 18px 0 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; letter-spacing: 0; text-transform: none; }
+.dashboard-footer a { color: var(--primary-texte); text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-footer a:hover { color: var(--primary-texte); }
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+  .support-grid, .commerce-grid, .panel-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+  .metrics,
+  .metrics.trois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  main { padding: 20px 14px; }
+  .metrics,
+  .metrics.trois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topbar { align-items: flex-start; flex-direction: column; }
+  .metric { padding: 15px; }
+  .metric strong { font-size: 27px; }
+  .panel { padding: 15px; }
+  .tenant-row { grid-template-columns: 1fr auto; }
+  .tenant-row .badge { grid-column: 2; grid-row: 1; justify-self: end; }
+  .tenant-row button { grid-column: 2; }
+}
+
+/* ==========================================================================
+   Briques d'interface — `components/ui/`
+   --------------------------------------------------------------------------
+   Ces regles ne reprennent QUE des jetons deja declares plus haut : aucune
+   couleur, aucune famille de police, aucune ombre n'est introduite ici. Les
+   composants qui les consomment sont dans `components/ui/`, et ce bloc n'existe
+   que pour eux.
+   ========================================================================== */
+
+/* ---------- Texte reserve aux lecteurs d'ecran ---------- */
+
+/* Ne pas utiliser `display: none` : le texte retirerait de l'arbre
+   d'accessibilite. Le clipping a 1 px le conserve sans le montrer. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+/* ---------- Tableau ---------- */
+
+.ui-tableau { min-width: 0; }
+.ui-tableau-vide { display: grid; }
+
+.ui-gauche { text-align: left; }
+.ui-droite { text-align: right; }
+.ui-centre { text-align: center; }
+
+/* Le bouton d'en-tete remplit la cellule : la marge negative annule le padding
+   du `th`, sinon la zone cliquable serait un rectangle au milieu de la ligne
+   et le tri semblerait rater une fois sur deux. */
+.ui-th-tri {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: -6px; padding: 6px;
+  border: 0; border-radius: var(--rayon); background: transparent;
+  color: inherit; font: inherit; font-weight: inherit;
+  letter-spacing: inherit; text-transform: inherit;
+  transition: color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+.ui-th-tri:hover { background: var(--surface-2); color: var(--ink); }
+.ui-th-tri-fleche { color: var(--primary-texte); font-size: 9px; line-height: 1; }
+
+/* ---------- Pagination ---------- */
+
+.ui-pagination {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+}
+.ui-pagination-liste { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ui-pagination-btn {
+  min-width: 34px; min-height: 34px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 700;
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+/* Les fleches « precedente / suivante » ne portent qu'un glyphe : ce sont des
+   boutons icones, la cible reste >= 44px. Les numeros restent textuels. */
+.ui-pagination-btn--fleche { min-width: var(--cible-tactile); min-height: var(--cible-tactile); }
+.ui-pagination-btn:hover:not(:disabled) { border-color: var(--line-fort); color: var(--ink); }
+/* L'anneau de focus reste visible meme sur la page courante, dont le fond clair
+   avalerait un anneau sombre : meme correction que `.tabs button.active`. */
+.ui-pagination-btn[aria-current="page"] { border-color: var(--primary); background: var(--primary); color: var(--sur-accent); }
+.ui-pagination-btn[aria-current="page"]:focus-visible { outline-color: var(--ink); }
+.ui-pagination-trou { padding: 0 2px; color: var(--muted); }
+.ui-pagination-total { margin: 0; color: var(--muted); font-size: 12px; }
+.ui-pagination-aller, .ui-pagination-taille { display: flex; align-items: center; gap: 6px; }
+.ui-pagination-aller input, .ui-pagination-taille select {
+  min-height: 34px; padding: 4px 8px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon);
+  background: var(--fond); color: var(--ink); font-size: 12.5px;
+}
+.ui-pagination-aller input { width: 66px; }
+.ui-pagination-taille select { cursor: pointer; }
+.ui-pagination-aller input:focus-visible, .ui-pagination-taille select:focus-visible { border-color: var(--primary); }
+.ui-pagination select option { background: var(--surface); color: var(--ink); }
+
+/* ---------- Recherche ---------- */
+
+/* Champ et bouton d'effacement en superposition : le `padding` droit reserve la
+   place du bouton sans sortir le champ du flux. */
+.ui-recherche { position: relative; display: flex; }
+.ui-recherche input {
+  width: 100%; min-height: 36px;
+  padding: 8px 54px 8px 11px;
+  border: 1px solid var(--line); border-radius: var(--rayon);
+  background: var(--surface); color: var(--ink); font-size: 13px;
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+.ui-recherche input::placeholder { color: var(--muted); }
+.ui-recherche input:focus-visible { border-color: var(--line-fort); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+/* Le navigateur ajoute sa propre croix dans un `type="search"` : deux boutons
+   d'effacement pour la meme action, dont un que le style du site ne maitrise
+   pas. On garde le notre, il a un nom accessible. */
+.ui-recherche input::-webkit-search-cancel-button, .ui-recherche input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.ui-recherche-effacer {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  display: grid; place-items: center; width: var(--cible-tactile); height: var(--cible-tactile); padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+  font-size: 16px; line-height: 1;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.ui-recherche-effacer:hover { background: var(--surface-2); color: var(--primary-texte); }
+
+/* ---------- Etat vide ---------- */
+
+.ui-vide {
+  display: grid; justify-items: center; gap: 8px;
+  padding: 30px 20px; text-align: center;
+  border: 1px dashed var(--line); border-radius: var(--rayon-lg);
+  background: var(--surface-2);
+}
+.ui-vide-titre { margin: 0; font-size: 15px; font-weight: 700; }
+.ui-vide-icone { color: var(--muted); opacity: 0.7; display: grid; place-items: center; }
+.ui-vide-description { margin: 0; max-width: 48ch; line-height: 1.6; }
+.ui-vide-action { padding-top: 8px; }
+
+/* ---------- Pastilles ---------- */
+
+/* Pastilles neutres : fond de surface, texte muted, et une pastille
+   d'etat de 6 px seule coloree selon le ton. Le libelle porte le sens ;
+   la couleur ne fait que le confirmer. `width: fit-content` : dans une
+   grille ou une colonne flex, une pastille s'etirerait sur toute la
+   largeur de sa cellule et se lirait comme une barre d'alerte. */
+.ui-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  width: fit-content; max-width: 100%;
+  padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--puce);
+  background: var(--surface-2); color: var(--muted);
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0;
+  text-transform: none; white-space: nowrap;
+}
+.ui-badge::before {
+  width: 6px; height: 6px; flex: none; border-radius: 50%;
+  background: var(--muted); content: "";
+}
+.ui-badge--vert::before { background: var(--success); }
+.ui-badge--orange::before { background: var(--warning); }
+.ui-badge--rouge::before { background: var(--danger); }
+.ui-badge--bleu::before { background: var(--info); }
+
+/* ---------- Bandeaux ---------- */
+
+.ui-bandeaux { display: grid; gap: 8px; margin-bottom: 14px; }
+.ui-bandeau {
+  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  padding: 11px 12px;
+  border: 1px solid var(--line-fort); border-left: 3px solid var(--muted);
+  border-radius: var(--rayon); background: var(--surface-2);
+  color: var(--ink-doux); line-height: 1.5;
+}
+/* Le ton est porte trois fois : le filet a gauche, la pastille, et le fond
+   teinte. Jamais par la couleur seule — c'est la regle qui tient quand la
+   pastille est renoncee par un theme en contraste eleve. */
+.ui-bandeau--vert { border-left-color: var(--success); background: color-mix(in srgb, var(--success) 10%, var(--surface)); }
+.ui-bandeau--orange { border-left-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); }
+.ui-bandeau--rouge { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
+.ui-bandeau--bleu { border-left-color: var(--info); background: color-mix(in srgb, var(--info) 10%, var(--surface)); }
+.ui-bandeau > .ui-bandeau-texte { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.ui-bandeau-fermer {
+  flex: none; width: var(--cible-tactile); height: var(--cible-tactile); padding: 0;
+  border: 0; border-radius: var(--rayon); background: transparent;
+  color: var(--muted); font-size: 15px; line-height: 1;
+  transition: background var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+.ui-bandeau-fermer:hover { background: var(--surface-3); color: var(--ink); }
+
+/* Le temps qui reste avant le depart du message, et qui s'arrete au survol
+   comme le minuteur. Il prend la couleur du filet de gauche. */
+.ui-bandeau { position: relative; overflow: hidden; }
+.ui-bandeau-delai {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: currentColor; opacity: 0.35;
+  transform-origin: left center;
+  animation: bandeau-delai var(--ui-bandeau-duree, 4s) linear forwards;
+}
+.ui-bandeau--vert .ui-bandeau-delai { color: var(--success); }
+.ui-bandeau--orange .ui-bandeau-delai { color: var(--warning); }
+.ui-bandeau--bleu .ui-bandeau-delai { color: var(--info); }
+.ui-bandeau-delai[data-pause] { animation-play-state: paused; }
+@keyframes bandeau-delai { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Dans la pile flottante, un message tient sur une ligne : pastille, texte,
+   croix. La regle generale laisse passer la croix a la ligne quand le texte
+   depasse 240 px, ce qui donnait une seconde rangee pour un seul bouton. */
+.ui-toast-region .ui-bandeaux { margin-bottom: 0; }
+.ui-toast-region .ui-bandeau {
+  flex-wrap: nowrap; align-items: center;
+  box-shadow: var(--ombre-forte);
+}
+.ui-toast-region .ui-bandeau > .ui-bandeau-texte { flex: 1 1 auto; }
+
+/* ---------- Confirmation ---------- */
+
+/* Voile et boite sont rendus dans le flux, sans portail : la boite est en
+   `position: fixed`, elle echappe donc au `overflow` d'un panneau. Le z-index
+   depasse celui du bandeau de console (20). */
+.ui-voile {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; padding: 20px;
+  background: var(--voile);
+}
+.ui-boite {
+  width: min(100%, 460px);
+  display: grid; gap: 10px;
+  padding: 22px 20px;
+  border: 1px solid var(--line-fort); border-radius: var(--rayon-lg);
+  background: var(--surface); box-shadow: var(--ombre-forte);
+}
+.ui-boite:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.ui-boite-titre { margin: 0; font: 700 18px / 1.2 var(--font-sans); letter-spacing: -0.035em; }
+/* Le titre d'une suppression porte la couleur de l'action, pas une couleur
+   d'alerte : l'alerte, c'est la confirmation d'un ton « rouge ». */
+.ui-voile:has(.ui-bouton-danger) .ui-boite-titre { color: var(--danger); }
+.ui-boite-description { margin: 0; line-height: 1.6; }
+.ui-boite-options { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.ui-boite-options legend { padding: 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ui-boite-option { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 13px; line-height: 1.45; cursor: pointer; }
+.ui-boite-option input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--primary); }
+.ui-boite-option:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.ui-boite-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+.ui-boite-actions > button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Statistique ---------- */
+
+.ui-stat {
+  position: relative; overflow: hidden;
+  display: grid; gap: 6px; align-content: start; padding: 18px 20px;
+  border: 1px solid var(--carte-border); border-radius: var(--carte-rayon); background: var(--carte);
+  transition: border-color var(--transition) var(--ease); box-shadow: var(--carte-ombre);
+}
+.ui-stat:hover { border-color: var(--line-fort); }
+.ui-stat-libelle { margin: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ui-stat-valeur { margin: 2px 0 0; color: var(--ink); font-size: var(--ui-text-kpi); font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ui-stat-action { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--primary-texte); font: inherit; font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; }
+.ui-stat-action:hover { color: var(--primary-texte); text-decoration: underline; text-underline-offset: 3px; }
+.ui-stat-action:focus-visible { outline: 2px solid var(--ui-focus-ring); outline-offset: 3px; border-radius: 2px; }
+.ui-stat[data-ton="vert"] .ui-stat-valeur { color: var(--success); }
+.ui-stat[data-ton="orange"] .ui-stat-valeur { color: var(--warning); }
+.ui-stat[data-ton="rouge"] .ui-stat-valeur { color: var(--danger); }
+.ui-stat[data-ton="bleu"] .ui-stat-valeur { color: var(--info); }
+@media print {
+  .navigationConsole,
+  .topbar button,
+  .ui-toast-region,
+  .ui-voile { display: none !important; }
+  main.dashboard { display: block; }
+  .zoneConsole { grid-column: auto; }
+  body { background: #fff; color: #000; }
+  .panel, .ui-stat { break-inside: avoid; box-shadow: none; }
+  table { font-size: 10pt; }
+  a { text-decoration: none; color: inherit; }
+}
+.ui-stat-precision { margin: 0; color: var(--muted); font-size: 12px; }
+/* ---------- Finitions de la console ---------- */
+
+.console-page > .panel,
+.console-page > article.panel {
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  border: 1px solid var(--carte-border);
+  box-shadow: var(--carte-ombre);
+}
+
+.panel .panel-heading h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.panel .panel-heading p {
+  color: var(--ink-doux);
+  margin-top: 4px;
+}
+
+/* Les onglets de filtre d'une liste (Tous, En service, Ne repond pas...) se
+   posent entre l'en-tete du panneau et la recherche, avec le meme filet. */
+.panel > .tabs { margin-bottom: 14px; }
+
+.table-wrap table th {
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.table-wrap table td {
+  padding: 10px 14px;
+  vertical-align: middle;
+}
+
+/* Un controle pose dans une cellule (type de site, par exemple) suit les
+   memes champs que les formulaires : meme hauteur, meme filet, meme focus. */
+.table-wrap table td select {
+  min-height: 32px;
+  padding: 4px 28px 4px 10px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.table-wrap table td select:hover:not(:disabled) { border-color: var(--muted); }
+.table-wrap table td select:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.table-wrap table td select:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.table-wrap table td a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-fort); text-underline-offset: 3px; }
+.table-wrap table td a:hover { color: var(--primary-texte); text-decoration-color: var(--primary-texte); }
+
+.table-wrap table tr:hover td {
+  background: var(--surface-2);
+}
+
+.table-wrap table tr:last-child td {
+  border-bottom: none;
+}
+
+@media (max-width: 760px) {
+  body:has(main.dashboard) :is(
+    button,
+    [role="button"],
+    [role="tab"],
+    summary,
+    a.button-secondary,
+    a.ui-bouton,
+    a.ui-bouton-fantome,
+    a.ui-bouton-danger
+  ) {
+    min-width: var(--cible-tactile);
+    min-height: var(--cible-tactile);
+  }
+
+  body:has(main.dashboard) label:has(> input[type="checkbox"]),
+  body:has(main.dashboard) label:has(> input[type="radio"]) {
+    min-height: var(--cible-tactile);
+  }
+
+  body:has(main.dashboard) label:not([class]):has(> input[type="checkbox"]),
+  body:has(main.dashboard) label:not([class]):has(> input[type="radio"]) {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+  }
+
+  body:has(main.dashboard) :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea
+  ) {
+    min-height: var(--cible-tactile);
+  }
+}
+
+.ui-breadcrumb {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-label);
+}
+
+.ui-breadcrumb ol {
+  display: flex;
+  min-width: 0;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.ui-breadcrumb li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ui-space-2);
+  white-space: nowrap;
+}
+
+.ui-breadcrumb li:last-child {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.ui-breadcrumb [aria-current="page"] {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+
+.ui-tabs-list {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 0 1px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-tabs-list button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color var(--ui-motion-fast) ease, color var(--ui-motion-fast) ease, background var(--ui-motion-fast) ease;
+}
+
+.ui-tabs-list button:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.ui-tabs-list button[aria-selected="true"] {
+  border-bottom-color: var(--primary);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ui-tabs-panel {
+  padding: var(--ui-space-4) 0 0;
+  min-width: 0;
+  background: var(--carte);
+  border-radius: var(--carte-rayon);
+}
+
+.ui-stat-valeur {
+  font-size: var(--ui-text-kpi);
+}
+
+.ui-tabs-panel:focus-visible,
+.ui-drawer:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  background: var(--ui-overlay);
+}
+
+.ui-drawer-overlay[data-presentation="centre"] {
+  align-items: center;
+  justify-content: center;
+  padding: var(--ui-space-4);
+}
+
+.ui-drawer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, var(--ui-drawer-width));
+  height: 100%;
+  overflow: auto;
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
+}
+
+/* Mode centre : la conversation s'ouvre en grande surface assise,
+   large et lisible, au lieu d'un tiroir colle au bord. */
+.ui-drawer[data-presentation="centre"] {
+  width: min(100%, 860px);
+  max-height: min(92vh, 900px);
+  height: auto;
+  min-height: 380px;
+  border: 1px solid var(--line-fort);
+  border-radius: var(--rayon-lg, 12px);
+}
+
+@media (max-width: 760px) {
+  .ui-drawer[data-presentation="centre"] {
+    max-height: 100dvh;
+    min-height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+}
+
+.ui-drawer[data-size="wide"] {
+  width: min(100%, 64rem);
+}
+
+.ui-drawer[data-size="full"] {
+  width: 100%;
+}
+
+.ui-drawer-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ui-drawer-header > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ui-drawer-header h2,
+.ui-drawer-header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-drawer-header p {
+  margin-top: var(--ui-space-2);
+  color: var(--muted);
+}
+
+.ui-drawer-content {
+  min-width: 0;
+  overflow: auto;
+  padding: var(--ui-space-4);
+}
+
+.ui-timeline {
+  display: grid;
+  gap: var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ui-space-3);
+}
+
+.ui-timeline-marker {
+  width: var(--ui-space-3);
+  height: var(--ui-space-3);
+  margin-top: var(--ui-space-1);
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+.ui-timeline-item[data-ton="vert"] .ui-timeline-marker { background: var(--success); }
+.ui-timeline-item[data-ton="orange"] .ui-timeline-marker { background: var(--warning); }
+.ui-timeline-item[data-ton="rouge"] .ui-timeline-marker { background: var(--danger); }
+.ui-timeline-item[data-ton="bleu"] .ui-timeline-marker { background: var(--info); }
+
+.ui-timeline-content {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.ui-timeline-content time {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+}
+
+.ui-card-list {
+  display: none;
+}
+
+.ui-data-card {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-large);
+  background: var(--surface);
+}
+
+.ui-data-card h3 {
+  margin: 0;
+  font-size: var(--ui-text-heading);
+}
+
+.ui-data-field {
+  display: grid;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.ui-data-field > span {
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  font-weight: 500;
+}
+
+@media (max-width: 600px) {
+  .ui-tableau--cartes > .table-wrap {
+    display: none;
+  }
+
+  .ui-tableau--cartes > .ui-card-list {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tabs *,
+  .ui-drawer-overlay *,
+  .ui-timeline * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Quand la liaison est perdue, seul le cadre de reference passe au rouge. */
+main.dashboard[data-liaison="hors-ligne"] {
+  --hud-cadre: var(--hud-rouge);
+}
+
+/* Progression de defilement : un filet de 2 px en accent, sans lueur. */
+.cockpit-progression {
+  position: fixed;
+  z-index: 70;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.cockpit-progression > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+/* --------------------------------------------------------------------------
+   Console : libelles, tableaux et controles sobres.
+   -------------------------------------------------------------------------- */
+
+main.dashboard .eyebrow {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+main.dashboard table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Les boutons de choix gardent leur rayon courant ; l'accent de fond reste
+   reserve au bouton primaire de `globals.css`. */
+main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [data-ui="choice"]) {
+  border-radius: var(--rayon);
+}
+
+main.dashboard :is(button, [role="tab"], [role="option"])[aria-pressed="true"],
+main.dashboard :is(button, [role="tab"], [role="option"])[aria-selected="true"] {
+  border-color: var(--line-fort);
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+
+main.dashboard :is(button, [role="tab"], [role="option"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+main.dashboard input[type="radio"] {
+  accent-color: var(--primary);
+}
+
+/* Selecteur natif sans apparence systeme : le chevron est dessine en
+   couleurs du theme, le focus reste l'anneau accent. */
+main.dashboard select,
+dialog select {
+  min-height: 36px;
+  padding: 6px 36px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 15px) calc(50% - 1px) / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 10px) calc(50% - 1px) / 5px 5px no-repeat,
+    var(--surface-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+main.dashboard select:hover:not(:disabled),
+dialog select:hover:not(:disabled) {
+  border-color: var(--line-fort);
+}
+
+main.dashboard select:focus-visible,
+dialog select:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+main.dashboard select:disabled,
+dialog select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+main.dashboard select option,
+dialog select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+@media (max-width: 700px) {
+  main.dashboard select,
+  dialog select { min-height: var(--cible-tactile); }
+}
+
+/* Palette de commandes : le champ de recherche est une ligne de saisie. */
+main.dashboard [class*="_boite"] > input[type="search"] {
+  border: 0;
+  border-bottom: 1px solid var(--line-fort);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+main.dashboard [class*="_boite"] > input[type="search"]:focus-visible {
+  border-bottom-color: var(--primary);
+  box-shadow: inset 0 -1px 0 var(--primary);
+}
+
+[class*="_boite"] [class*="_itemActif"] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Dialogue, tiroir et confirmation : surfaces unies, ombre d'overlay.
+   -------------------------------------------------------------------------- */
+
+body [class*="_boite"],
+body [class*="_modalBoite"],
+.ui-drawer,
+.ui-dialog,
+[class*="_panneau"][role="dialog"] {
+  border: 1px solid var(--line-fort);
+  background: var(--carte);
+  box-shadow: var(--ombre-forte);
+}
+
+.ui-voile .ui-boite {
+  border-color: var(--line-fort);
+  background: var(--surface);
+  box-shadow: var(--ombre-forte);
+}
+
+.ui-voile .ui-boite::before {
+  content: none;
+}
+/* Declutter des panneaux authentifies : rythme unique entre panneaux
+   voisins, lignes aerees (titre en premier, metadonnees en retrait via les
+   regles existantes de `.record small`), aucun jeton nouveau. Le scope
+   `main.dashboard` laisse la connexion intacte. */
+main.dashboard .panneau .record {
+  padding-block: var(--espace-4);
+}
+
+main.dashboard .panneau :is(h2, h3) {
+  text-wrap: balance;
+}
+
+@media (max-width: 700px) {
+  main.dashboard .panneau .record .actions :is(button, a) {
+    min-height: var(--cible-tactile);
+  }
+}

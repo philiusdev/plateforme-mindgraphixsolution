@@ -2,6 +2,10 @@
 
 import { useEffect } from "react";
 
+// Meme borne que la 404 : aucun import de `app/console.css` depuis ce
+// fichier, sinon elle partirait sur la connexion anonyme. Les classes de
+// l'ecran d'erreur vivent dans les feuilles partagees du layout racine.
+
 /**
  * Filet de securite du tableau de bord.
  *

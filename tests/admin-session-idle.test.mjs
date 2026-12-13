@@ -201,7 +201,7 @@ test("la garde et l'ecran interrogent la meme autorite", async () => {
   assert.match(client, /requires_totp/);
   assert.match(client, /requires_enrollment/);
 
-  const page = await lire("../app/page.tsx");
+  const page = await lire("../app/(console)/page.tsx");
   assert.match(page, /verifierSessionAdministrateur/);
   assert.match(page, /entetesDepuisCookies/);
   assert.match(page, /activiteRecente\(activite, resultat\.email\)/);

@@ -10,10 +10,10 @@ const styles = readFileSync(
   new URL("../components/admin-dashboard.module.css", import.meta.url),
   "utf8",
 );
-const stylesGlobaux = readFileSync(
-  new URL("../app/globals.css", import.meta.url),
-  "utf8",
-);
+const stylesGlobaux =
+  readFileSync(new URL("../app/globals.css", import.meta.url), "utf8") +
+  // La coque dashboard vit dans console.css depuis la scission de la connexion.
+  readFileSync(new URL("../app/console.css", import.meta.url), "utf8");
 
 test("la navigation de bureau se replie avec un bouton nomme et un etat lisible", () => {
   assert.match(tableauDeBord, /data-navigation-repliee=\{navigationRepliee \? "true" : undefined\}/);

@@ -256,7 +256,7 @@ test("la page de connexion ne porte plus la carte espace client, le formulaire a
 });
 
 test("la racine lit /v1/me avant la classification admin et redirige un membre vers la vitrine", () => {
-  const page = lire("app/page.tsx");
+  const page = lire("app/(console)/page.tsx");
   // Ordre d'execution dans Page : lecture membre d'abord, classification
   // admin seulement apres coup, si l'aiguillage dit « plateforme ».
   const corpsPage = page.slice(page.indexOf("export default async function Page"));
