@@ -46,6 +46,17 @@ test("cause status : l'enveloppe mgs {error:{code,message}} est relue avant rela
   assert.equal(analyserCauseStatutSite("pas un objet"), null);
 });
 
+test("cause status : enveloppe imbriquee et freres plats ensemble, l'imbrique rester prioritaire", () => {
+  assert.deepEqual(
+    analyserCauseStatutSite({
+      error: { code: "FOURNISSEUR_REFUSE", message: "Vercel a refuse." },
+      code: "FOURNISSEUR_REFUSE",
+      message: "Vercel a refuse.",
+    }),
+    { code: "FOURNISSEUR_REFUSE", message: "Vercel a refuse." },
+  );
+});
+
 test("cause status : le 200 actuel lu en base par mgs ne porte aucune cause (repli honnete)", () => {
   // Payload reel de GET /v1/admin/sites/:siteId/status (mgs-vps, lecture seule) :
   // etat en base, synchronise false, aucun champ d'erreur fournisseur.

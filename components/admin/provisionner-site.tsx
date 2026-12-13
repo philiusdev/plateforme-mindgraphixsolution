@@ -907,13 +907,23 @@ export function ProvisionnerSite({
       if (estAnnulationStepUp(response)) return;
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        const identifiantsProposes = Array.isArray(data?.suggestions)
-          ? data.suggestions.filter((valeur: unknown): valeur is string => typeof valeur === "string" && valeur.trim().length > 0)
+        // Le relais range les champs du refus dans `details` : le plat
+        // historique reste lu en premier quand il est present.
+        const details = estObjet(data) && estObjet(data.details) ? data.details : null;
+        const suggestionsBrutes = Array.isArray(data?.suggestions) ? data.suggestions : details?.suggestions;
+        const identifiantsProposes = Array.isArray(suggestionsBrutes)
+          ? suggestionsBrutes.filter((valeur: unknown): valeur is string => typeof valeur === "string" && valeur.trim().length > 0)
           : [];
         setSuggestionsNom(identifiantsProposes);
-        setReposAssezSite(
-          estObjet(data) && data.code === "REPOS_ASSEZ_SITE" && typeof data.site_id === "string"
+        const siteIdExistant =
+          typeof data?.site_id === "string"
             ? data.site_id
+            : typeof details?.site_id === "string"
+              ? details.site_id
+              : null;
+        setReposAssezSite(
+          estObjet(data) && data.code === "REPOS_ASSEZ_SITE" && siteIdExistant !== null
+            ? siteIdExistant
             : null,
         );
         throw new Error(typeof data?.error === "string" ? data.error : "Le provisionnement a échoué.");
