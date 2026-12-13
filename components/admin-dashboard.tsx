@@ -46,6 +46,7 @@ import {
   useRaccourciRecherche,
 } from "./admin/clavier";
 import {
+  FAMILLES_NAVIGATION,
   FILTRES_DEMANDES_DEFAUT,
   FILTRES_ESPACES_DEFAUT,
   FILTRES_SITES_DEFAUT,
@@ -557,6 +558,15 @@ export function AdminDashboard({
   const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [etatFacturation, role]);
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
+  // Fil d'Ariane leger : quand un sous-onglet est ouvert, la famille le nomme
+  // (« Argent / Mon agence ») ; sur l'entree par defaut, le centre de controle
+  // reste le premier niveau. Aucun appel nouveau : les familles viennent du
+  // contrat de navigation deja lu par la barre laterale.
+  const familleCourante = FAMILLES_NAVIGATION.find((famille) => famille.membres.includes(onglet));
+  const filAriane =
+    familleCourante && familleCourante.defaut !== onglet
+      ? [{ libelle: familleCourante.label }, { libelle: libelleOnglet }]
+      : [{ libelle: "Centre de contrôle" }, { libelle: libelleOnglet }];
 
   /**
    * Le titre du navigateur suit l'onglet et les alertes non lues.
@@ -2138,12 +2148,7 @@ export function AdminDashboard({
               repete pas. Ce h1 garde la page nommee pour les lecteurs d'ecran. */}
           <h1 className="visually-hidden">{libelleOnglet}</h1>
           <div className={styles.topbarFilAriane}>
-            <FilAriane
-              elements={[
-                { libelle: "Centre de contrôle" },
-                { libelle: libelleOnglet },
-              ]}
-            />
+            <FilAriane elements={filAriane} />
           </div>
           {peutRechercherGlobalement ? (
             <div
@@ -2151,6 +2156,14 @@ export function AdminDashboard({
               data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
               <div className={styles.barreRecherche}>
                 <AdminRecherche role={role} onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
+                <button
+                  type="button"
+                  className={styles.raccourciPalette}
+                  onClick={() => setPaletteOuverte(true)}
+                  aria-label="Ouvrir les commandes (Ctrl/Cmd+K)"
+                  title="Ouvrir les commandes (Ctrl/Cmd+K)">
+                  <kbd aria-hidden="true">Ctrl&nbsp;K</kbd>
+                </button>
               </div>
             </div>
           ) : null}

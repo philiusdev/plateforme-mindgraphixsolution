@@ -6,8 +6,6 @@ import {
   Badge,
   EtatVide,
   Squelette,
-  Timeline,
-  type EntreeTimeline,
   type Ton,
 } from "@/components/ui";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -97,6 +95,22 @@ const TON_BADGE: Record<TonKpi, Ton> = {
   neutre: "neutre",
 };
 
+/** Horodatage relatif d'une entree du journal (« il y a 12 min »), en
+ *  francais via Intl. Une date illisible retombe sur la chaine brute :
+ *  jamais une duree inventee. */
+const RELATIF = new Intl.RelativeTimeFormat("fr-FR", { numeric: "always", style: "long" });
+function tempsRelatif(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const secondes = Math.round((date.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(secondes);
+  if (abs < 60) return RELATIF.format(secondes, "second");
+  if (abs < 3600) return RELATIF.format(Math.round(secondes / 60), "minute");
+  if (abs < 86400) return RELATIF.format(Math.round(secondes / 3600), "hour");
+  if (abs < 2592000) return RELATIF.format(Math.round(secondes / 86400), "day");
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date);
+}
+
 const LIBELLE_TON: Record<TonKpi, string> = {
   bleu: "À suivre",
   vert: "Stable",
@@ -185,6 +199,15 @@ export function AccueilConsole({
   const [jetonsSurveilles, setJetonsSurveilles] = useState<JetonASurveiller<CompteJetonLecture>[] | null>(null);
   const [jetonsIndisponibles, setJetonsIndisponibles] = useState(false);
   const [jetonsEssai, setJetonsEssai] = useState(0);
+  // Initialisee une fois : calculee a chaque rendu, la date ne changerait
+  // pas dans la session, et l'attribut ci-dessous absorbe l'ecart serveur /
+  // navigateur a minuit au lieu d'un effet apres le premier rendu.
+  const [dateJour] = useState(() => {
+    const formatee = new Intl.DateTimeFormat("fr-FR", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric",
+    }).format(new Date());
+    return formatee.charAt(0).toUpperCase() + formatee.slice(1);
+  });
 
   useEffect(() => {
     if (!voirJournal) return;
@@ -240,12 +263,9 @@ export function AccueilConsole({
     };
   }, [voirJetons, jetonsEssai]);
 
-  const activite: EntreeTimeline[] = (entrees ?? []).map((entree) => ({
-    id: entree.id,
-    titre: libelleAction(entree.action),
-    date: entree.at,
-    description: `${entree.acteur} · ${libelleCible(entree.cible)}`,
-  }));
+  // Aucun deploiement n'est lu ici : l'activite recente reste le journal deja
+  // charge ci-dessus (acteur, action, cible, horodatage). Une ligne sans
+  // source n'est pas inventee.
 
   const clientsActifs = voirClients ? mesures?.active_tenants ?? null : null;
   const sitesEnService = voirSites ? mesures?.live_sites ?? null : null;
@@ -549,8 +569,8 @@ export function AccueilConsole({
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
-            <span className={classesConsole.surtitre}>CONSOLE · AUJOURD’HUI</span>
             <h2>Aujourd’hui</h2>
+            <p className={styles.dateJour} suppressHydrationWarning>{dateJour}</p>
             <p>{resumePlateforme}</p>
           </div>
           <div className={styles.heroActions}>
@@ -597,19 +617,24 @@ export function AccueilConsole({
             <Squelette lignes={4} colonnes={3} />
           </div>
         )}
-        {lignesIndisponibles.length > 0 ? (
-          <div className={styles.corpsPanneau}>
-            <h4 id="titre-mesures-indisponibles">Mesures indisponibles</h4>
-            <p className="muted">
-              Ces lectures n’ont pas abouti : elles ne sont pas comptées comme des tâches.
-              Réessayez pour connaître l’état réel.
-            </p>
-            <ul className={styles.listePriorites} aria-labelledby="titre-mesures-indisponibles">
-              {lignesIndisponibles.map((ligne) => rendreLigneTraitement(ligne, false))}
-            </ul>
-          </div>
-        ) : null}
       </section>
+
+      {lignesIndisponibles.length > 0 ? (
+        <section className={styles.panneau} aria-labelledby="titre-mesures-indisponibles">
+          <header className={styles.entetePanneau}>
+            <div className={styles.titrePanneau}>
+              <h3 id="titre-mesures-indisponibles">Mesures indisponibles</h3>
+              <p>
+                Ces lectures n’ont pas abouti : elles ne sont pas comptées comme des tâches.
+                Réessayez pour connaître l’état réel.
+              </p>
+            </div>
+          </header>
+          <ul className={styles.listePriorites}>
+            {lignesIndisponibles.map((ligne) => rendreLigneTraitement(ligne, false))}
+          </ul>
+        </section>
+      ) : null}
 
       <GrilleKpi auto>
         {voirClients ? (
@@ -843,8 +868,23 @@ export function AccueilConsole({
                 <div className={styles.chargeActivite}>
                   <Squelette lignes={5} colonnes={2} />
                 </div>
-              ) : activite.length ? (
-                <Timeline items={activite} label="Activité récente de la plateforme" />
+              ) : entrees.length ? (
+                <ol className={styles.listeActivite} aria-label="Activité récente de la plateforme">
+                  {entrees.map((entree) => (
+                    <li className={styles.ligneActivite} key={entree.id}>
+                      <span className={styles.pointActivite} aria-hidden="true" />
+                      <div className={styles.texteActivite}>
+                        <strong>{libelleAction(entree.action)}</strong>
+                        <span>
+                          {entree.acteur} · {libelleCible(entree.cible)}
+                        </span>
+                      </div>
+                      <time className={styles.tempsActivite} dateTime={entree.at}>
+                        {tempsRelatif(entree.at)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
               ) : (
                 <EtatVide titre="Aucune activité enregistrée." description="Les actions récentes apparaîtront ici." />
               )}

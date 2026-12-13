@@ -37,15 +37,82 @@
  * `flex: 1` sur le composant enfant est impossible ici — le module ne peut pas
  * cibler l'interieur d'un autre module. La largeur vient donc du conteneur, et
  * le composant remplit ce qu'il recoit. */
+/* Recherche globale en pilule de barre superieure : un seul filet, un seul
+   fond, le raccourci de la palette affiche a droite. Le champ de la
+   primitive perd sa propre boite (bord et fond retires ci-dessous) pour ne
+   pas dessiner une seconde pilule dans la premiere. */
 .barreRecherche {
   display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--espace-1);
+  min-width: 0;
+  padding: 2px 6px 2px 4px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
+  transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+
+.barreRecherche:focus-within {
+  border-color: var(--console-accent, var(--primary));
+  background: var(--console-surface, var(--surface));
+}
+
+.barreRecherche > * {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.barreRecherche > * {
-  flex: 1 1 100%;
-  min-width: 0;
+.barreRecherche > .raccourciPalette {
+  flex: 0 0 auto;
+}
+
+.barreRecherche :global(.ui-recherche input) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.barreRecherche :global(.ui-recherche input:focus-visible) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.raccourciPalette {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--console-doux, var(--ink-doux));
+  cursor: pointer;
+}
+
+.raccourciPalette kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface, var(--surface));
+  color: var(--console-doux, var(--ink-doux));
+  font-family: var(--police-modele, var(--font-sans));
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raccourciPalette:hover kbd {
+  border-color: var(--line-fort);
+  color: var(--console-encre, var(--ink));
+}
+
+.raccourciPalette:focus-visible {
+  outline: 2px solid var(--console-accent, var(--primary));
+  outline-offset: 2px;
 }
 
 /* La navigation est une colonne pleine hauteur sur ordinateur et devient la
@@ -65,8 +132,9 @@
   height: 100dvh;
   overflow: hidden;
   padding: var(--espace-4) var(--espace-3) var(--espace-3);
-  border-right: 1px solid var(--line);
-  background: var(--surface);
+  border-right: 1px solid var(--console-bord, var(--line));
+  background: var(--console-surface, var(--surface));
+  font-family: var(--police-modele, var(--font-sans));
 }
 
 /* Seule cette zone defile : un grand nombre d'onglets ne doit pas emporter la
@@ -123,15 +191,15 @@
 
 .iconeOnglet {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   flex: none;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.7;
-  opacity: 0.7;
+  stroke-width: 1.5;
+  opacity: 0.75;
   transition: opacity var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
@@ -167,6 +235,14 @@
   grid-column: 2;
   min-width: 0;
   min-height: 100dvh;
+  background: var(--console-fond, var(--fond));
+  font-family: var(--police-modele, var(--font-sans));
+}
+
+/* En attendant la fusion du lot jetons, le fond creme du theme clair est
+   pose en dur ici ; le lot 1 le remplacera par `var(--console-fond)`. */
+:global([data-theme="light"]) .zoneConsole {
+  background: var(--console-fond, #fbf6ef);
 }
 
 /* ---------- Bandeau superieur ---------- */
@@ -179,8 +255,8 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--line);
-  background: var(--fond);
+  border-bottom: 1px solid var(--console-bord, var(--line));
+  background: var(--console-surface, var(--surface));
 }
 
 .enteteConsoleOmbre {
@@ -210,9 +286,14 @@
   flex: none;
   justify-content: center;
   min-width: 0;
-  width: min(100%, 440px);
-  max-width: 440px;
+  width: min(100%, 520px);
+  max-width: 520px;
   margin: 0;
+}
+
+.topbarFilAriane :global(.ui-breadcrumb [aria-current="page"]) {
+  color: var(--console-encre, var(--ink));
+  font-weight: 650;
 }
 
 /* La zone de contenu garde ses propres marges : le bandeau et le pied
@@ -258,11 +339,11 @@
   justify-content: flex-start;
   gap: var(--espace-2);
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   padding: var(--espace-2) var(--espace-3);
   border: 1px solid transparent;
-  border-radius: var(--rayon);
-  color: var(--muted);
+  border-radius: 999px;
+  color: var(--console-doux, var(--ink-doux));
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
@@ -272,8 +353,8 @@
 }
 
 .navigationConsole :global(.tabs button:hover) {
-  background: var(--surface-2);
-  color: var(--ink);
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-encre, var(--ink));
 }
 
 .navigationConsole :global(.tabs button:focus-visible),
@@ -288,30 +369,31 @@
 
 .navigationConsole :global(.tabs button.active) {
   border-color: transparent;
-  color: var(--ink);
-  font-weight: 600;
-  background: var(--surface-2);
-  box-shadow: inset 2px 0 0 var(--primary);
+  color: var(--console-encre, var(--ink));
+  font-weight: 650;
+  background: color-mix(in srgb, var(--console-accent, var(--primary)) 10%, transparent);
 }
 
 .navigationConsole :global(.tabs button.active) .iconeOnglet {
-  color: var(--primary-texte);
+  color: var(--console-accent-texte, var(--primary-texte));
   opacity: 1;
 }
 
-/* L'entree dont la famille est ouverte se distingue de l'onglet choisi : la
-   barre verticale `active` reste reservee a l'onglet exact. */
+/* L'entree dont la famille est ouverte se distingue de l'onglet choisi :
+   teinte plus legere, la pilule pleine reste reservee a l'onglet exact. */
 .navigationConsole :global(.tabs button[data-famille-active="true"]) {
-  color: var(--ink);
+  color: var(--console-encre, var(--ink));
   font-weight: 600;
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--console-accent, var(--primary)) 6%, transparent);
 }
 
 .sousOngletsOnglets {
   display: grid;
   grid-column: 1 / -1;
   gap: var(--espace-1);
-  margin-left: var(--espace-4);
+  margin-left: var(--espace-3);
+  padding-left: var(--espace-3);
+  border-left: 1px solid var(--console-bord, var(--line));
 }
 
 .barreOutils {
@@ -932,9 +1014,9 @@
     overflow: visible;
     padding: var(--espace-2) var(--espace-3) calc(var(--espace-2) + env(safe-area-inset-bottom));
     border: 0;
-    border-top: 1px solid var(--line-fort);
+    border-top: 1px solid var(--console-bord, var(--line-fort));
     border-radius: 0;
-    background: var(--surface);
+    background: var(--console-surface, var(--surface));
   }
 
   .navigationScroll {
@@ -1006,7 +1088,7 @@
 
   .navigationConsole :global(.tabs button.active) {
     box-shadow: none;
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--console-accent, var(--primary)) 10%, transparent);
   }
 
   .zoneConsole {
@@ -1766,7 +1848,9 @@
 }
 
 .compteurOnglet[data-ton="rouge"] {
-  color: var(--danger);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--console-danger, var(--danger)) 12%, transparent);
+  color: var(--console-danger, var(--danger));
 }
 
 @media (max-width: 900px) {
@@ -1863,7 +1947,7 @@
 
   .navigationConsole[data-repliee="true"] :global(.tabs button.active) {
     box-shadow: none;
-    background: var(--surface-2);
+    background: color-mix(in srgb, var(--console-accent, var(--primary)) 10%, transparent);
   }
 
   .navigationConsole[data-repliee="true"] .libelleOnglet {
