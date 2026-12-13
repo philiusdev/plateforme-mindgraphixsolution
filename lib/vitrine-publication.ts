@@ -15,8 +15,6 @@
 
 import { z } from "zod";
 
-export const TAILLE_CONTENU_MAX = 250_000;
-
 /**
  * Message fixe renvoye quand la verification post-publication echoue.
  *

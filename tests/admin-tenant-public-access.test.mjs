@@ -5,7 +5,6 @@ import { appliquerParLots } from "../lib/parallele-borne.ts";
 
 const route = await readFile(new URL("../app/api/admin/route.ts", import.meta.url), "utf8");
 const dashboard = await readFile(new URL("../components/admin-dashboard.tsx", import.meta.url), "utf8");
-const vercel = await readFile(new URL("../lib/vercel-protection.ts", import.meta.url), "utf8");
 const parallel = await readFile(new URL("../lib/parallele-borne.ts", import.meta.url), "utf8");
 const archiveRoute = await readFile(
   new URL("../app/api/admin/sites/archive/route.ts", import.meta.url),

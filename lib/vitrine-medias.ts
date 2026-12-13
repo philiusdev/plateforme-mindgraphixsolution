@@ -1,32 +1,4 @@
-/**
- * Medias de la vitrine : les bornes de la fenetre de lecture et le seul chemin
- * de stockage qu'un fichier de vitrine peut avoir.
- *
- * ---------------------------------------------------------------------------
- * UNE FENETRE DE DATES, PAS UNE LISTE GLOBALE
- * ---------------------------------------------------------------------------
- * Le bucket `agency-showcase` range chaque envoi sous `AAAA-MM-JJ/uuid.ext`.
- * La console ne veut pas parcourir tout le bucket : elle veut retrouver les
- * images recentes pour en choisir une sans la renvoyer. La lecture se fait donc
- * dossier par dossier, du jour le plus recent au plus ancien, et s'arrete a la
- * borne `MEDIAS_MAX`.
- *
- * Le decoupage est aussi une protection : un bucket qui grandit pendant des
- * annees ne doit pas transformer un simple chargement d'ecran en listing
- * integral. Une fenetre par defaut de 30 jours couvre l'usage courant, et la
- * borne de 90 jours evite de faire dependre la latence de la duree demandee.
- *
- * ---------------------------------------------------------------------------
- * UNE SEULE DEFINITION DU CHEMIN ACCEPTABLE
- * ---------------------------------------------------------------------------
- * La suppression reçoit un chemin du navigateur. Ce module est la seule regle
- * qui dit a quoi ressemble un media de la vitrine : une journee, une uuid v4
- * minuscule et une extension connue. Un chemin hors de cette forme — `..`, un
- * slash initial, un autre dossier ou une autre extension — n'est jamais
- * transmis a Storage.
- */
 
-export const BUCKET_MEDIAS_VITRINE = "agency-showcase";
 export const JOURS_MEDIAS_DEFAUT = 30;
 export const JOURS_MEDIAS_MAX = 90;
 export const MEDIAS_MAX = 200;

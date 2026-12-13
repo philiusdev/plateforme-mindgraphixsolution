@@ -1,23 +1,5 @@
 export type BillingInterval = "month" | "year";
 
-export function addBillingInterval(date: Date, interval: BillingInterval): Date {
-  if (!Number.isFinite(date.getTime())) {
-    throw new Error("La date de facturation est invalide.");
-  }
-
-  const result = new Date(date);
-  const day = result.getUTCDate();
-  result.setUTCDate(1);
-  if (interval === "month") result.setUTCMonth(result.getUTCMonth() + 1);
-  else result.setUTCFullYear(result.getUTCFullYear() + 1);
-
-  const lastDay = new Date(
-    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  result.setUTCDate(Math.min(day, lastDay));
-  return result;
-}
-
 export function addCalendarMonth(date: Date): Date {
   if (!Number.isFinite(date.getTime())) {
     throw new Error("La date de facturation est invalide.");

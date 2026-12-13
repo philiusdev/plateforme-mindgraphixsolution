@@ -98,19 +98,6 @@ export async function creerDevis(
   return refusEcriture(MESSAGE_NON_PORTE);
 }
 
-/** Relit un devis et ses lignes. */
-export async function lireDevis(
-  _agent: Agent,
-  _id: string,
-): Promise<{ ok: true; devis: Devis; lignes: LigneDevis[] } | EchecRpc> {
-  return refusEcriture(MESSAGE_NON_PORTE);
-}
-
-/** Etape 2 : envoyer le devis au client. */
-export async function envoyerDevis(_agent: Agent, _id: string): Promise<EchecRpc | { ok: true }> {
-  return refusEcriture(MESSAGE_NON_PORTE);
-}
-
 /** Etape 3 : la decision du client. */
 export async function deciderDevis(
   _agent: Agent,

@@ -16,7 +16,7 @@ import {
   Squelette,
   type Ton,
 } from "@/components/ui";
-import { STATUTS_DEMANDE, decrireStatutAgent, type CodeStatutDemande } from "@/lib/agency-shared-contract";
+import { STATUTS_DEMANDE, decrireStatutAgent } from "@/lib/agency-shared-contract";
 import { schemaFiltres } from "@/lib/agency-validation";
 import {
   analyserLignes,
@@ -268,8 +268,6 @@ function construireRequete(filtres: z.infer<typeof schemaFile>): string {
  * aucune n'a authority sur les deux autres.
  */
 const STATUTS = STATUTS_DEMANDE;
-
-export type StatutDemande = CodeStatutDemande;
 
 /**
  * La couleur ne porte jamais l'information seule : le libelle du statut est

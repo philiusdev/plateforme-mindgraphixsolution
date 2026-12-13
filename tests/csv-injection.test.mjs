@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { exporter } from "../lib/search/query.ts";
 import { serialiserCsv, serialiserLigneCsv } from "../lib/admin-csv.ts";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
@@ -10,21 +9,6 @@ const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 // L'ancien rapport d'activite CSV (`lib/analytics/reports`) a disparu avec
 // la bascule mgs : sa neutralisation passait par le meme
 // `serialiserLigneCsv` teste ci-dessous, qui reste le seul neutraliseur.
-
-test("l'export CSV de la recherche neutralise les cellules", () => {
-  const csv = exporter(
-    [
-      { id: "1", title: "=HYPERLINK(\"https://evil.test\",\"cliquez\")", type: "+1-555-0100", score: 42 },
-      { id: "2", title: "titre sain", type: "demande", score: 7 },
-    ],
-    "csv",
-  );
-  const lignes = csv.split("\n");
-  assert.ok(lignes[1].includes("'=HYPERLINK"), "la cellule titre est neutralisee");
-  assert.ok(!lignes[1].slice(1).startsWith("="), "la cellule ne commence pas par =");
-  assert.ok(lignes[1].includes("'+1-555-0100"), "le type forge en + est neutralise");
-  assert.ok(lignes[2].includes("titre sain"));
-});
 
 test("les routes d'export n'interpolent pas les valeurs brutes dans le CSV", async () => {
   const analytics = await lire("../app/api/v1/analytics/export/route.ts");

@@ -41,8 +41,6 @@ import { createHash, randomBytes } from "node:crypto";
 export const ROLES_INVITABLES_CLIENT = ["admin", "customer"] as const;
 export type RoleInvitableClient = (typeof ROLES_INVITABLES_CLIENT)[number];
 
-export const ROLE_INVITATION_CLIENT_PAR_DEFAUT: RoleInvitableClient = "customer";
-
 /** Duree de vie d'une invitation : une semaine, pour un usage humain. */
 export const DUREE_INVITATION_CLIENT_JOURS = 7;
 export const DUREE_INVITATION_CLIENT_MS = DUREE_INVITATION_CLIENT_JOURS * 24 * 60 * 60 * 1000;

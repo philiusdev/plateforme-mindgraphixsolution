@@ -189,11 +189,6 @@ function consommerCle(
   return { refusee: true, retryAfterSecondes: attente, strikes: etat.strikes };
 }
 
-export type ConsommationLimite = {
-  resultat: DecisionLimite;
-  magasin: MagasinLimite;
-};
-
 /**
  * Consomme un jeton pour le compte ET pour l'IP. Le refus s'applique des que
  * l'un des deux est plein ; les deux compteurs sont incrementes, sinon une
@@ -219,9 +214,4 @@ export function consommerLimite(
     retryAfterSecondes: Math.max(surCompte.retryAfterSecondes, surIp.retryAfterSecondes),
     strikes: Math.max(surCompte.strikes, surIp.strikes),
   };
-}
-
-/** Empreinte de l'IP d'appel, reutilisee par les routes. */
-export function empreinteIpPourLimite(ip: string): string {
-  return cleIp(ip);
 }

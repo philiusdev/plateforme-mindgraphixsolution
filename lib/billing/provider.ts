@@ -16,12 +16,8 @@
  * sur le refus explicite, plutot que de simuler un encaissement.
  */
 
-import {
-  PrestataireOrangeMoney,
-  analyserNotificationOrangeMoney,
-  variablesManquantesOrangeMoney,
-} from "./orange-money";
-import { PrestataireWave, analyserNotificationWave, variablesManquantesWave } from "./wave";
+import { PrestataireOrangeMoney, variablesManquantesOrangeMoney } from "./orange-money";
+import { PrestataireWave, variablesManquantesWave } from "./wave";
 
 export type IdentifiantPrestataire = "aucun" | "wave" | "orange_money";
 
@@ -173,54 +169,4 @@ export function prestataireActif(): Prestataire {
   }
 
   return aucun;
-}
-
-/**
- * Traduit une notification deja verifiee en information exploitable.
- *
- * Chaque prestataire a son propre vocabulaire : les specifics restent dans son
- * module. Un corps illisible, ou un evenement qui ne parle pas de paiement,
- * donne `null` — jamais un paiement suppose reussi.
- */
-export function analyserNotification(prestataire: Prestataire, corpsBrut: string): ResultatNotification | null {
-  try {
-    if (prestataire.id === "wave") return analyserNotificationWave(corpsBrut);
-    if (prestataire.id === "orange_money") return analyserNotificationOrangeMoney(corpsBrut);
-  } catch (erreur) {
-    // Un corps illisible se refuse silencieusement : on ne devine pas ce que le
-    // prestataire a voulu dire.
-    console.warn("[mgs-billing] Notification illisible.", erreur);
-  }
-  return null;
-}
-
-export function situationFacturation(): {
-  configure: boolean;
-  prestataire: string;
-  /** Affiche au proprietaire : ce qui se passe quand un client tente de payer. */
-  message: string;
-} {
-  const prestataire = prestataireActif();
-
-  if (!prestataire.estConfigure && prestataire.id !== "aucun") {
-    return {
-      configure: false,
-      prestataire: prestataire.libelle,
-      message:
-        `${prestataire.libelle} est choisi mais incomplet : l'encaissement est refuse. ` +
-        "Completes les variables manquantes, ou remets MGS_BILLING_PROVIDER sur « aucun » " +
-        "pour repasser en encaissement manuel. Aucun paiement ne sera declare reussi sans " +
-        "notification signee par le prestataire.",
-    };
-  }
-
-  return {
-    configure: prestataire.estConfigure,
-    prestataire: prestataire.libelle,
-    message: prestataire.estConfigure
-      ? `Encaissement automatique via ${prestataire.libelle}. Une facture n'est passee payee ` +
-        "que sur notification signee du prestataire."
-      : "Encaissement manuel : les factures sont creees puis reglees par virement ou especes. " +
-        "Aucun prestataire de paiement n'est encore branche.",
-  };
 }

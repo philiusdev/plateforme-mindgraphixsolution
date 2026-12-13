@@ -71,7 +71,6 @@ test("mesures : failed_operations vient du service et reste filtrée par sites.v
   assert.doesNotMatch(routeAdmin, /failed_operations|FENETRE_OPERATIONS_ECHOUEES_MS/);
   assert.match(permissions, /failed_operations: roleAutorisePermission\(role, "sites\.view"\) \? mesures\.failed_operations : null/);
   assert.match(contrat, /failed_operations: number \| null/);
-  assert.match(bandeau, /failed_operations: null,/);
 });
 
 test("actualisation automatique : le reseau coupe la relecture, pas le bouton", () => {

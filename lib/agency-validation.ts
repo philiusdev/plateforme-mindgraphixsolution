@@ -2,12 +2,9 @@ import { z } from "zod";
 
 import {
   STATUTS_DEMANDE,
-  STATUTS_TERMINAUX_DEMANDE,
   TYPES_ACTEUR,
   TYPES_EVENEMENT,
   type CodeStatutDemande,
-  type CodeTypeActeur,
-  type CodeTypeEvenement,
 } from "@/lib/agency-shared-contract";
 
 /**
@@ -40,15 +37,6 @@ import {
 export const STATUTS = STATUTS_DEMANDE;
 
 export type Statut = CodeStatutDemande;
-
-/** Les trois etats terminaux : une demande close ne revient pas en file. */
-export const STATUTS_TERMINAUX = STATUTS_TERMINAUX_DEMANDE;
-
-/** Nature des evenements de suivi, vocabulaire ferme de la table. */
-export type TypeEvenement = CodeTypeEvenement;
-
-/** Acteurs d'un evenement de suivi. */
-export type TypeActeur = CodeTypeActeur;
 
 export { TYPES_ACTEUR, TYPES_EVENEMENT };
 
@@ -158,13 +146,6 @@ const echeance = z
     "L’échéance doit être postérieure à maintenant.",
   );
 
-const listeIds = z
-  .array(z.string().uuid("Identifiant de demande invalide."), {
-    error: "Liste de demandes invalide.",
-  })
-  .min(1, "Indiquez au moins une demande.")
-  .max(50, "50 demandes au maximum par appel.");
-
 /**
  * Corps d'une action d'agent, sans la liste des demandes concernees.
  *
@@ -218,29 +199,6 @@ export const schemaAction = z.discriminatedUnion(
   { error: "Action inconnue." },
 );
 
-/**
- * Meme action, accompagnee de la liste des demandes visees.
- *
- * `ids` est facultif ici parce que les deux routes d'agent servent le meme
- * schema : la route sur un identifiant impose l'identifiant de l'URL, la route
- * de collection l'exige dans le corps. Sans cela, chaque action serait
- * decrite deux fois, et les deux descriptions divergeraient.
- */
-export const schemaActions = z.discriminatedUnion(
-  "action",
-  [
-    z.object({ ...corpsChiffrer, ids: listeIds.optional() }),
-    z.object({ ...corpsAccepter, ids: listeIds.optional() }),
-    z.object({ ...corpsMettreEnCours, ids: listeIds.optional() }),
-    z.object({ ...corpsRefuser, ids: listeIds.optional() }),
-    z.object({ ...corpsLivrer, ids: listeIds.optional() }),
-    z.object({ ...corpsAnnuler, ids: listeIds.optional() }),
-    z.object({ ...corpsMarquerPayee, ids: listeIds.optional() }),
-    z.object({ ...corpsNote, ids: listeIds.optional() }),
-  ],
-  { error: "Action inconnue." },
-);
-
 export type ActionCharge = z.infer<typeof schemaAction>;
 export type Action = ActionCharge["action"];
 
@@ -271,8 +229,6 @@ export const schemaReponseClient = z
     (saisie) => saisie.reponse !== "refuse" || Boolean(saisie.motif),
     "Dites-nous pourquoi vous refusez : l’agence en a besoin pour vous répondre.",
   );
-
-export type ReponseClientSaisie = z.infer<typeof schemaReponseClient>;
 
 /** Filtres de la liste cote agence. */
 export const schemaFiltres = z.object({
@@ -309,21 +265,4 @@ export const ACTIONS_ENGAGEANT_UN_MONTANT = ["chiffrer", "accepter", "marquer_pa
 
 export function actionEngageUnMontant(action: string): boolean {
   return (ACTIONS_ENGAGEANT_UN_MONTANT as readonly string[]).includes(action);
-}
-
-/**
- * Premier message d'erreur, en francais.
- *
- * Tous nos schemas portent leurs messages ; le repli couvre le cas d'une
- * contrainte ajoutee plus tard sans message, pour qu'aucun texte anglais ne
- * parte vers un client.
- */
-export function premierMessage(erreur: z.ZodError, repli: string): string {
-  return erreur.issues[0]?.message ?? repli;
-}
-
-/** Champs en erreur, pour que le formulaire surligne ce qui doit l'etre. */
-export function champsEnErreur(erreur: z.ZodError): string[] {
-  const champs = erreur.issues.map((issue) => issue.path.join(".")).filter(Boolean);
-  return [...new Set(champs)];
 }
