@@ -24,7 +24,7 @@
   /* Voile : assombrit le contenu derriere le tiroir. En theme sombre, un
      voile clair eclairerait au lieu d'assombrir ; on part donc du noir. */
   --ui-overlay: var(--voile);
-  --ui-focus-glow: color-mix(in srgb, var(--primary) 35%, transparent);
+  --ui-focus-glow: color-mix(in srgb, var(--console-accent-texte) 35%, transparent);
   --ui-focus-ring: var(--focus);
   --ui-warning-surface: color-mix(in srgb, var(--warning) 10%, var(--surface));
   --ui-motion-fast: 160ms;

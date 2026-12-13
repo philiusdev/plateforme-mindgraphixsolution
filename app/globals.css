@@ -1,11 +1,10 @@
 /* ==========================================================================
    Centre de controle MindGraphixSolution.
-   Direction sobre type tableau de bord professionnel : fonds zinc neutres
-   dans les deux themes, filets neutres en rgba blanc ou noir selon le
-   theme, et l'or conserve uniquement comme accent primaire (lien actif,
-   focus, bouton principal). Ces valeurs sont la SEULE source effective :
-   `app/design-system/jetons.ts` en est le miroir et la suite de tests
-   verifie que les deux restent alignes.
+   Langage de la vitrine : creme clair par defaut (:root), sombre sous
+   data-theme="sombre". Les jetons --console-* sont la source effective ;
+   les noms historiques (--fond, --ink, --primary...) sont des alias qui
+   pointent dessus. `app/design-system/jetons.ts` en est le miroir et la
+   suite de tests verifie que les deux restent alignes.
    ========================================================================== */
 
 /* Feuille partagee chargee par le layout racine sur toutes les routes.
@@ -16,79 +15,71 @@
    conservees est inchange. */
 
 :root {
-  /* ==========================================================================
-     LE THEME EST UN REMAP DE JETONS, ET RIEN D'AUTRE.
-     Ces jetons sont la reference partagee. Les composants de base les
-     consomment directement ; les styles specifiques sont migres par lots.
-     ========================================================================== */
+  /* Le theme est clair par defaut : les jetons --console-* portent la marque
+     creme de la vitrine. Les variables historiques (--fond, --ink,
+     --primary...) sont des alias de ces jetons : les panneaux non retouches
+     heritent de la marque sans reecriture de leurs feuilles. */
+  color-scheme: light;
 
-  /* Les elements natifs (listes deroulantes, champs, barres de defilement,
-     fenetres du systeme) suivent le theme. Sans cette declaration, un
-     `<select>` ouvert s'affiche en blanc sur blanc. */
-  color-scheme: dark;
+  --console-fond: #fbf6ef;
+  --console-surface: #fffdf9;
+  --console-surface-2: #f5efe5;
+  --console-encre: #15161b;
+  --console-doux: rgb(21 22 27/.62);
+  --console-accent: #ff6b00;
+  --console-accent-texte: #b33a00;
+  --console-bord: rgb(21 22 27/.12);
+  --console-succes: #177245;
+  --console-danger: #b3261e;
+  --console-rayon: 16px;
+  --console-ombre: 0 6px 16px -10px rgb(21 22 27/.18);
+  /* Encre toujours sombre sur l'accent orange, dans les deux themes. */
+  --console-sur-accent: #15161b;
 
-  /* Fond zinc quasi noir; les surfaces montent par paliers neutres. */
-  --fond: #09090b;
-  --surface: #101012;
-  --surface-2: #17171a;
-  --surface-3: #232327;
+  --fond: var(--console-fond);
+  --surface: var(--console-surface);
+  --surface-2: var(--console-surface-2);
+  --surface-3: color-mix(in srgb, var(--console-surface-2), var(--console-encre) 8%);
 
-  /* ---------- Tokens "carte" ---------- */
-  /* Le fond des cartes est un cran au-dessus du fond : c'est ce contraste,
-     pas une bordure epaisse, qui separe le contenu du fond. L'ombre est
-     quasi nulle, la separation vient du filet. */
-  --carte: #141416;
-  --carte-border: rgba(255, 255, 255, 0.08);
-  --carte-ombre: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --carte-rayon: 10px;
+  --carte: var(--console-surface);
+  --carte-border: var(--console-bord);
+  --carte-ombre: var(--console-ombre);
+  --carte-rayon: var(--console-rayon);
 
-  /* Texte : trois niveaux zinc, chacun a contraste AA sur chaque surface. */
-  --ink: #f4f4f5;
-  --ink-doux: #d4d4d8;
-  --muted: #a1a1aa;
+  --ink: var(--console-encre);
+  --ink-doux: color-mix(in srgb, var(--console-encre) 84%, var(--console-fond));
+  --muted: var(--console-doux);
 
-  /* Filets neutres : rgba blanc en theme sombre. */
-  --line: rgba(255, 255, 255, 0.08);
-  --line-fort: rgba(255, 255, 255, 0.14);
+  --line: var(--console-bord);
+  --line-fort: color-mix(in srgb, var(--console-encre) 22%, transparent);
 
-  /* L'accent or MGS, reserve au lien actif, au focus et au bouton principal. */
-  --primary: #c9a24b;
-  --primary-vif: #e0b95c;
-  --primary-texte: #e6c87a;
-  --primary-profond: #8a6d33;
-  --sur-accent: #09090b;
+  /* Primaire = encre sur creme (btn-ink de la vitrine) ; le survol des
+     boutons partages passe a l'accent (--primary-vif). */
+  --primary: var(--console-encre);
+  --primary-vif: var(--console-accent);
+  --primary-texte: var(--console-accent-texte);
+  --primary-profond: var(--console-accent-texte);
+  --sur-accent: var(--console-fond);
+  --corail: var(--console-accent-texte);
+  --info: color-mix(in srgb, var(--console-encre) 70%, var(--console-fond));
 
-  /* L'information reste distincte des etats d'alerte. */
-  --corail: #d0a37a;
-  --info: #7fb4e8;
-
-  /* Etats : tons de texte lisibles en petit corps sur fond sombre, avec
-     une encre dediee aux aplats. L'ambre de warning reste distinct de
-     l'or primaire. */
-  --success: #7dd3a0;
-  --warning: #fbbf24;
-  --danger: #f08080;
-  --danger-fonce: #f4a3a3;
+  --success: var(--console-succes);
+  --warning: var(--console-accent-texte);
+  --danger: var(--console-danger);
+  --danger-fonce: color-mix(in srgb, var(--console-danger), var(--console-encre) 16%);
   --neutral: var(--ink-doux);
-  --sur-succes: #09090b;
-  --sur-danger: #09090b;
-  --sur-warning: #09090b;
-  --focus: var(--primary);
+  --sur-succes: var(--console-fond);
+  --sur-danger: var(--console-fond);
+  --sur-warning: var(--console-fond);
+  --focus: var(--console-accent-texte);
 
-  /* Halos decoratifs retires : les noms sont conserves, la valeur est
-     transparente dans les deux themes. */
   --halo-violet: transparent;
   --halo-corail: transparent;
-
-  /* Voile : assombrit le contenu derriere une superposition. */
-  --voile: rgba(0, 0, 0, 0.7);
-
-  /* Halo de page retire : aucun fond decore, le fond est uni. */
+  --voile: rgba(21, 22, 27, 0.32);
   --halo-page: transparent;
 
-  /* Forme tactile, coherente avec le site vitrine */
   --rayon: 8px;
-  --rayon-lg: 8px;
+  --rayon-lg: var(--console-rayon);
   --puce: 999px;
   --cible-tactile: 44px;
   --navigation-largeur: 252px;
@@ -100,59 +91,87 @@
   --espace-6: 32px;
   --espace-7: 48px;
 
-  /* Ombres quasi nulles au repos; les overlays seuls utilisent une
-     elevation marquee. Lueur : anneau neutre qui suit --line-fort. */
-  --ombre: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --ombre-forte: 0 16px 48px -24px rgba(0, 0, 0, 0.62);
+  --ombre: var(--console-ombre);
+  --ombre-forte: 0 16px 48px -24px rgba(21, 22, 27, 0.35);
   --lueur: 0 0 0 1px var(--line-fort);
   --transition: 120ms;
   --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
 
   --largeur: 1200px;
 
-  /* Pile systeme sobre, identique pour le corps et les titres : les
-     polices historiques chargees dans le layout ne sont plus consommees
-     ici. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-accent: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Montserrat partout, corps et titres : la police est chargee par le
+     layout racine (next/font, variable --police-modele de la vitrine). */
+  --font-sans: var(--police-modele, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --font-display: var(--police-modele, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --font-accent: var(--police-modele, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-/* Theme clair : fond #fafafa, cartes blanches, filets neutres en rgba noir. */
-[data-theme="light"] {
-  color-scheme: light;
-  --fond: #fafafa;
-  --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #e4e4e7;
-  --carte: #ffffff;
-  --carte-border: rgba(0, 0, 0, 0.08);
-  --carte-ombre: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --carte-rayon: 10px;
-  --ink: #18181b;
-  --ink-doux: #3f3f46;
-  --muted: #62626b;
-  --line: rgba(0, 0, 0, 0.08);
-  --line-fort: rgba(0, 0, 0, 0.14);
-  --primary: #8a6d33;
-  --primary-vif: #6f5a26;
-  --primary-texte: #6f5a26;
-  --primary-profond: #5c4a22;
-  --sur-accent: #ffffff;
-  --corail: #7c521f;
-  --info: #1d4ed8;
-  --success: #166534;
-  --warning: #92400e;
-  --danger: #b91c1c;
-  --danger-fonce: #991b1b;
+
+/* Theme sombre : memes noms --console-*, valeurs sombres de la vitrine.
+   Le selecteur couvre aussi l'ancienne valeur "dark" que le bouton de
+   theme existant de la console continue d'ecrire dans data-theme. */
+html[data-theme="sombre"],
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --console-fond: #14161c;
+  --console-surface: #1b1e26;
+  --console-surface-2: #232733;
+  --console-encre: #ece4d6;
+  --console-doux: #a9a498;
+  --console-accent: #ff6b00;
+  --console-accent-texte: #ff8c42;
+  --console-bord: rgb(236 228 214/.14);
+  --console-succes: #177245;
+  --console-danger: #b3261e;
+  --console-rayon: 16px;
+  --console-ombre: 0 8px 20px -10px rgb(0 0 0/.55);
+  --console-sur-accent: #15161b;
+
+  --fond: var(--console-fond);
+  --surface: var(--console-surface);
+  --surface-2: var(--console-surface-2);
+  --surface-3: color-mix(in srgb, var(--console-surface-2), var(--console-encre) 10%);
+
+  --carte: var(--console-surface);
+  --carte-border: var(--console-bord);
+  --carte-ombre: var(--console-ombre);
+  --carte-rayon: var(--console-rayon);
+
+  --ink: var(--console-encre);
+  --ink-doux: color-mix(in srgb, var(--console-encre) 84%, var(--console-fond));
+  --muted: var(--console-doux);
+
+  --line: var(--console-bord);
+  --line-fort: color-mix(in srgb, var(--console-encre) 26%, transparent);
+
+  --primary: var(--console-encre);
+  --primary-vif: var(--console-accent);
+  --primary-texte: var(--console-accent-texte);
+  --primary-profond: var(--console-accent-texte);
+  --sur-accent: var(--console-fond);
+  --corail: var(--console-accent-texte);
+  --info: color-mix(in srgb, var(--console-encre) 70%, var(--console-fond));
+
+  /* Les jetons --console-succes/danger gardent leur valeur brute ; leurs
+     alias historiques sont eclaircis pour rester lisibles en petit texte
+     sur le fond sombre. */
+  --success: color-mix(in srgb, var(--console-succes) 52%, var(--console-encre));
+  --warning: var(--console-accent-texte);
+  --danger: color-mix(in srgb, var(--console-danger) 48%, var(--console-encre));
+  --danger-fonce: color-mix(in srgb, var(--console-danger) 34%, var(--console-encre));
   --neutral: var(--ink-doux);
-  --sur-succes: #ffffff;
-  --sur-danger: #ffffff;
-  --sur-warning: #ffffff;
-  --focus: var(--primary);
-  --voile: rgba(24, 24, 27, 0.32);
-  --ombre: 0 1px 3px rgba(0, 0, 0, 0.08);
-  --ombre-forte: 0 16px 48px -24px rgba(0, 0, 0, 0.25);
+  --sur-succes: var(--console-fond);
+  --sur-danger: var(--console-fond);
+  --sur-warning: var(--console-fond);
+  --focus: var(--console-accent-texte);
+
+  --voile: rgba(0, 0, 0, 0.7);
+  --ombre: var(--console-ombre);
+  --halo-violet: transparent;
+  --halo-corail: transparent;
+  --halo-page: transparent;
+  --ombre-forte: 0 16px 48px -24px rgba(0, 0, 0, 0.62);
 }
 [data-densite="compact"] {
   --densite-gap: 8px;
@@ -211,7 +230,7 @@ button { cursor: pointer; }
  * n'a a négocier avec elle : la base ne fait que le fond. */
 button {
   padding: 7px 12px;
-  border: 1px solid var(--line); border-radius: var(--rayon);
+  border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface-2); color: var(--ink);
   font-size: 13px; font-weight: 500;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
@@ -338,6 +357,41 @@ main.auth-shell {
   gap: 18px;
 }
 
+.auth-cadre:has(> .auth-panneau-marque) {
+  width: min(100%, 920px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.auth-panneau-marque {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid rgb(21 22 27/.12);
+  border-radius: var(--console-rayon);
+  /* Panneau de marque toujours creme : le logo encre existant reste lisible
+     en theme clair comme en sombre, sans variante claire de l'asset. */
+  background: #f5efe5;
+  color: #15161b;
+}
+.auth-panneau-marque .auth-marque { color: #15161b; }
+.auth-panneau-marque .auth-marque img { width: 44px; }
+.auth-panneau-baseline {
+  margin: auto 0 0;
+  max-width: 26ch;
+  font: 600 clamp(20px, 3vw, 27px) / 1.25 var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@media (max-width: 760px) {
+  .auth-cadre:has(> .auth-panneau-marque) { grid-template-columns: minmax(0, 1fr); }
+  .auth-panneau-marque { padding: 20px; }
+  .auth-panneau-baseline { margin-top: 8px; font-size: 18px; }
+}
+
 .auth-marque {
   display: flex;
   align-items: center;
@@ -414,7 +468,7 @@ main.auth-shell {
   letter-spacing: 0; text-transform: none;
 }
 .stack input:focus, .stack textarea:focus, .stack select:focus, .record select:focus {
-  outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+  outline: none; border-color: var(--console-accent-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent-texte) 28%, transparent);
 }
 .stack select option, .record select option { background: var(--surface); color: var(--ink); }
 
@@ -437,7 +491,7 @@ main.auth-shell {
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger) {
   min-height: 36px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: var(--rayon);
+  border: 1px solid transparent; border-radius: 999px;
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
@@ -445,7 +499,7 @@ main.auth-shell {
 .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .panel-heading button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled),
 .tenant-row button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger):hover:not(:disabled) {
-  background: var(--primary-vif); color: var(--sur-accent);
+  background: var(--primary-vif); color: var(--console-sur-accent);
 }
 
 /* Le bouton secondaire est une classe a part entiere, pas une variante
@@ -454,7 +508,7 @@ main.auth-shell {
 .button-secondary {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: var(--rayon);
+  border: 1px solid var(--line); border-radius: 999px;
   background: transparent; color: var(--ink);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
@@ -477,19 +531,19 @@ main.auth-shell {
 .ui-bouton {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px;
-  border: 1px solid var(--primary); border-radius: var(--rayon);
+  border: 1px solid var(--primary); border-radius: 999px;
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
 }
-.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); border-color: var(--primary-vif); color: var(--sur-accent); }
+.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); border-color: var(--primary-vif); color: var(--console-sur-accent); }
 .ui-bouton:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Bouton fantome : sans fond, sans bordure visible, apparait au survol. Pour les actions secondaires discretes. */
 .ui-bouton-fantome {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px;
-  border: 1px solid transparent; border-radius: var(--rayon);
+  border: 1px solid transparent; border-radius: 999px;
   background: transparent; color: var(--ink-doux);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
@@ -501,7 +555,7 @@ main.auth-shell {
 .ui-bouton-danger {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 36px; padding: 0 14px;
-  border: 1px solid var(--danger); border-radius: var(--rayon);
+  border: 1px solid var(--danger); border-radius: 999px;
   background: var(--danger); color: var(--sur-danger);
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease), color var(--transition) var(--ease);
@@ -633,12 +687,12 @@ main.dashboard {
    dialogue, une barre d'outils — et y heritaient sinon de rien du tout. */
 .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger {
   min-height: 36px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: var(--rayon);
+  border: 1px solid transparent; border-radius: 999px;
   background: var(--primary); color: var(--sur-accent);
   font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   transition: background var(--transition) var(--ease), color var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
-.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--sur-accent); }
+.ui-bouton:hover:not(:disabled) { background: var(--primary-vif); color: var(--console-sur-accent); }
 
 .ui-bouton-fantome { border-color: var(--line); background: transparent; color: var(--ink); }
 .ui-bouton-fantome:hover:not(:disabled) { border-color: var(--line-fort); background: var(--surface-2); color: var(--ink); }

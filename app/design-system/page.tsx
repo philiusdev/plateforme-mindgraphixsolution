@@ -154,7 +154,7 @@ export default async function DesignSystemPage() {
         <h1 className={styles.titre}>Design system MGS</h1>
         <p className={styles.legende}>
           Toutes les vues de la console consomment les mêmes jetons, définis dans{" "}
-          <code>app/globals.css</code> (<code>:root</code> et <code>[data-theme=&quot;light&quot;]</code>) et{" "}
+          <code>app/globals.css</code> (<code>:root</code> clair et <code>html[data-theme=&quot;sombre&quot;]</code>) et{" "}
           <code>components/ui/tokens.css</code>. Les valeurs affichées ici sont recopiées de ces
           fichiers dans <code>app/design-system/jetons.ts</code> : toute évolution du CSS doit être
           reportée dans ce tableau. Aucun jeton n’est inventé et cette page n’écrit rien.
@@ -190,7 +190,7 @@ export default async function DesignSystemPage() {
           <section className={styles.section} id="couleurs" aria-labelledby="titre-couleurs">
             <h2 id="titre-couleurs">Couleurs</h2>
             <p className={styles.sectionRef}>
-              app/globals.css · :root · [data-theme=&quot;light&quot;] — recopié dans app/design-system/jetons.ts
+              app/globals.css · :root (clair) · html[data-theme=&quot;sombre&quot;] — recopié dans app/design-system/jetons.ts
             </p>
             <p className="muted">
               Les échantillons sont rendus avec <code>var(--token)</code> : ils suivent le thème

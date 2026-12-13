@@ -28,21 +28,21 @@ const jetons = readFileSync(
   "utf8",
 );
 
-/** Isole le bloc `:root { ... }` de globals.css. */
+/** Isole le bloc sombre `html[data-theme="sombre"] { ... }` de globals.css. */
 function blocSombre(css) {
+  const debut = css.indexOf('[data-theme="sombre"]');
+  assert.notEqual(debut, -1, "bloc sombre introuvable dans globals.css");
+  const fin = css.indexOf("\n}\n", debut);
+  assert.notEqual(fin, -1, "fin du bloc sombre introuvable");
+  return css.slice(debut, fin);
+}
+
+/** Isole le bloc clair par defaut `:root { ... }` de globals.css. */
+function blocClair(css) {
   const debut = css.indexOf(":root {");
   assert.notEqual(debut, -1, "bloc :root introuvable dans globals.css");
   const fin = css.indexOf("\n}\n", debut);
   assert.notEqual(fin, -1, "fin du bloc :root introuvable");
-  return css.slice(debut, fin);
-}
-
-/** Isole le bloc `[data-theme="light"] { ... }` de globals.css. */
-function blocClair(css) {
-  const debut = css.indexOf('[data-theme="light"] {');
-  assert.notEqual(debut, -1, "bloc [data-theme=light] introuvable dans globals.css");
-  const fin = css.indexOf("\n}\n", debut);
-  assert.notEqual(fin, -1, "fin du bloc [data-theme=light] introuvable");
   return css.slice(debut, fin);
 }
 
@@ -58,7 +58,7 @@ function valeurResolue(bloc, nom, profondeur = 0) {
   if (profondeur > 8) throw new Error(`alias circulaire sur --${nom}`);
   const brute = valeurDans(bloc, nom);
   if (brute === null) return null;
-  const alias = brute.match(/^var\(--([a-z-]+)\)$/);
+  const alias = brute.match(/^var\(--([a-z0-9-]+)\)$/);
   return alias ? valeurResolue(bloc, alias[1], profondeur + 1) : brute;
 }
 
@@ -72,15 +72,15 @@ const CLAIR = blocClair(globals);
 test("chaque jeton recopie correspond aux deux themes de globals.css", () => {
   for (const jeton of COULEURS) {
     const sombre = valeurResolue(SOMBRE, jeton.nom);
-    assert.notEqual(sombre, null, `--${jeton.nom} absent de :root`);
-    assert.equal(normaliser(sombre), normaliser(jeton.sombre), `--${jeton.nom} (sombre) a diverge de :root`);
+    assert.notEqual(sombre, null, `--${jeton.nom} absent du bloc sombre`);
+    assert.equal(normaliser(sombre), normaliser(jeton.sombre), `--${jeton.nom} (sombre) a diverge du bloc sombre`);
 
     const clair = valeurResolue(CLAIR, jeton.nom);
     if (jeton.clair === null) {
       assert.equal(clair, null, `--${jeton.nom} devrait heriter dans le theme clair (clair: null)`);
     } else {
-      assert.notEqual(clair, null, `--${jeton.nom} absent de [data-theme="light"]`);
-      assert.equal(normaliser(clair), normaliser(jeton.clair), `--${jeton.nom} (clair) a diverge de [data-theme="light"]`);
+      assert.notEqual(clair, null, `--${jeton.nom} absent de :root`);
+      assert.equal(normaliser(clair), normaliser(jeton.clair), `--${jeton.nom} (clair) a diverge de :root`);
     }
   }
 });
@@ -88,9 +88,10 @@ test("chaque jeton recopie correspond aux deux themes de globals.css", () => {
 test("les jetons d'espacement et de rayons sont recopies a l'identique", () => {
   for (const jeton of [...ESPACEMENTS, ...RAYONS, ...DIMENSIONS_CARTES]) {
     if (jeton.nom.startsWith("ui-")) continue; // jetons ui, verifies par le bloc ci-dessous
-    const sombre = valeurResolue(SOMBRE, jeton.nom);
-    assert.notEqual(sombre, null, `--${jeton.nom} absent de :root`);
-    assert.equal(normaliser(sombre), normaliser(jeton.valeur), `--${jeton.nom} a diverge de :root`);
+    // Espacements et rayons vivent une seule fois, dans :root (clair par defaut).
+    const valeur = valeurResolue(CLAIR, jeton.nom);
+    assert.notEqual(valeur, null, `--${jeton.nom} absent de :root`);
+    assert.equal(normaliser(valeur), normaliser(jeton.valeur), `--${jeton.nom} a diverge de :root`);
   }
 });
 
@@ -98,15 +99,16 @@ test("les ombres sont recopiees a l'identique dans les deux themes", () => {
   for (const jeton of OMBRES) {
     // Les jetons ui-* vivent dans components/ui/tokens.css, pas dans globals.css.
     if (jeton.nom.startsWith("ui-")) continue;
-    const sombre = valeurResolue(SOMBRE, jeton.nom);
-    assert.notEqual(sombre, null, `--${jeton.nom} absent de :root`);
-    assert.equal(normaliser(sombre), normaliser(jeton.sombre), `--${jeton.nom} (sombre) a diverge de :root`);
+    // Sans redeclaration dans le bloc sombre, le jeton herite de :root.
+    const sombre = valeurResolue(SOMBRE, jeton.nom) ?? valeurResolue(CLAIR, jeton.nom);
+    assert.notEqual(sombre, null, `--${jeton.nom} absent des blocs de theme`);
+    assert.equal(normaliser(sombre), normaliser(jeton.sombre), `--${jeton.nom} (sombre) a diverge du bloc sombre`);
     const clair = valeurResolue(CLAIR, jeton.nom);
     if (jeton.clair === null) {
       assert.equal(clair, null, `--${jeton.nom} devrait heriter dans le theme clair`);
     } else {
-      assert.notEqual(clair, null, `--${jeton.nom} absent de [data-theme="light"]`);
-      assert.equal(normaliser(clair), normaliser(jeton.clair), `--${jeton.nom} (clair) a diverge de [data-theme="light"]`);
+      assert.notEqual(clair, null, `--${jeton.nom} absent de :root`);
+      assert.equal(normaliser(clair), normaliser(jeton.clair), `--${jeton.nom} (clair) a diverge de :root`);
     }
   }
 });

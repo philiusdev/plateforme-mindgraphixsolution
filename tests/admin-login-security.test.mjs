@@ -48,22 +48,38 @@ test("la connexion utilise le lien magique puis le second facteur", async () => 
   assert.doesNotMatch(callback, /AdminLoginSecurityForm|security_phrase/);
 });
 
-test("la console garde un accent or et des jetons neutres accessibles", async () => {
+test("la console adopte les jetons de la vitrine, clair par defaut et sombre sous data-theme", async () => {
   const styles = await lire("../components/admin/reauthentification.module.css");
   assert.doesNotMatch(styles, /#ff9a42/i);
   assert.doesNotMatch(styles, /#64f59d|#a7ffca|#64f59d/i);
 
   const global = await lire("../app/globals.css");
-  assert.match(global, /--primary:\s*#c9a24b/i);
-  assert.match(global, /--primary-vif:\s*#e0b95c/i);
-  assert.match(global, /--primary-texte:\s*#e6c87a/i);
-  assert.match(global, /--primary:\s*#8a6d33/i);
-  assert.match(global, /--warning:\s*#fbbf24/i);
-  assert.match(global, /--fond:\s*#09090b/i);
-  assert.match(global, /--fond:\s*#fafafa/i);
+  // Jetons de la vitrine : clair par defaut dans :root, sombre sous
+  // html[data-theme="sombre"] (et l'ancienne valeur "dark" du bouton de
+  // theme existant). Les noms historiques sont des alias de ces jetons.
+  assert.match(global, /:root \{[\s\S]*?--console-fond:\s*#fbf6ef/i);
+  assert.match(global, /--console-surface:\s*#fffdf9/i);
+  assert.match(global, /--console-surface-2:\s*#f5efe5/i);
+  assert.match(global, /--console-encre:\s*#15161b/i);
+  assert.match(global, /--console-doux:\s*rgb\(21 22 27\/\.62\)/i);
+  assert.match(global, /--console-accent:\s*#ff6b00/i);
+  assert.match(global, /--console-accent-texte:\s*#b33a00/i);
+  assert.match(global, /--console-bord:\s*rgb\(21 22 27\/\.12\)/i);
+  assert.match(global, /--console-succes:\s*#177245/i);
+  assert.match(global, /--console-danger:\s*#b3261e/i);
+  assert.match(global, /html\[data-theme="sombre"\],\s*html\[data-theme="dark"\] \{[\s\S]*?--console-fond:\s*#14161c/i);
+  assert.match(global, /--console-surface:\s*#1b1e26/i);
+  assert.match(global, /--console-surface-2:\s*#232733/i);
+  assert.match(global, /--console-encre:\s*#ece4d6/i);
+  assert.match(global, /--console-doux:\s*#a9a498/i);
+  assert.match(global, /--console-accent-texte:\s*#ff8c42/i);
+  assert.match(global, /--console-bord:\s*rgb\(236 228 214\/\.14\)/i);
+  assert.match(global, /--primary:\s*var\(--console-encre\)/i);
+  assert.match(global, /--primary-vif:\s*var\(--console-accent\)/i);
+  assert.match(global, /--primary-texte:\s*var\(--console-accent-texte\)/i);
+  assert.match(global, /--fond:\s*var\(--console-fond\)/i);
   assert.match(global, /--halo-page:\s*transparent/i);
-  assert.match(global, /--line:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/i);
-  assert.match(global, /--line:\s*rgba\(0,\s*0,\s*0,\s*0\.08\)/i);
+  assert.match(global, /--line:\s*var\(--console-bord\)/i);
 
   const cockpit = await lire("../app/cockpit-design.css");
   assert.match(cockpit, /--hud-cyan:\s*var\(--primary\)/i);

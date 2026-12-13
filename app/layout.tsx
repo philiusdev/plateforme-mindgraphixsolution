@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Montserrat } from "next/font/google";
 import { headers } from "next/headers";
 
 import "./globals.css";
@@ -10,18 +11,26 @@ import "@/components/ui/tokens.css";
 import "./cockpit-design.css";
 
 /*
-  POLICES SYSTEME UNIQUEMENT.
+  MONTSERRAT PARTOUT, COMME LA VITRINE.
 
-  La refonte sobre du 11/12 a retire les familles chargees (Fraunces,
-  Bodoni Moda, Geist Mono) : plus aucun style ne consommait les variables
-  --police-*. La pile systeme est posee par les jetons --font-* de
-  globals.css, sans chargement web ni host externe sous CSP.
+  Meme variable --police-modele que le site public : les jetons --font-*
+  de globals.css la lisent pour le corps et les titres de la console.
+  `next/font` telecharge la famille a la compilation et la sert depuis
+  l'origine de la console (`font-src 'self'` de la CSP reste satisfait),
+  avec un `swap` : le texte se peint d'abord en police systeme, puis
+  bascule, sans page blanche pendant le chargement.
 */
+const montserrat = Montserrat({
+  subsets: ["latin", "latin-ext"],
+  style: ["normal", "italic"],
+  variable: "--police-modele",
+  display: "swap",
+});
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#09090b",
+  themeColor: "#fbf6ef",
   colorScheme: "light dark",
 };
 
@@ -48,12 +57,12 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" className={montserrat.variable} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('mgs:theme');if(!t){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;var d=localStorage.getItem('mgs:densite');if(d==='compact'||d==='confort'){document.documentElement.dataset.densite=d;}else{document.documentElement.dataset.densite='confort';}}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.densite='confort';}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('mgs:theme');if(!t){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;var d=localStorage.getItem('mgs:densite');if(d==='compact'||d==='confort'){document.documentElement.dataset.densite=d;}else{document.documentElement.dataset.densite='confort';}}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.densite='confort';}})();`,
           }}
         />
       </head>

@@ -1,5 +1,5 @@
 /**
- * Valeurs recopiees de `app/globals.css` (`:root` et `[data-theme="light"]`)
+ * Valeurs recopiees de `app/globals.css` (`:root` clair et `html[data-theme="sombre"]`)
  * et de `components/ui/tokens.css`.
  *
  * La page `/design-system` est statique : elle n'interroge aucun jeton a
@@ -16,9 +16,9 @@ export type JetonCouleur = {
   /** Nom du jeton sans le prefixe `--`. */
   nom: string;
   groupe: string;
-  /** Valeur effective recopiee de `:root` (theme sombre). */
+  /** Valeur effective recopiee du bloc sombre (`html[data-theme="sombre"]`). */
   sombre: string;
-  /** Valeur effective recopiee de `[data-theme="light"]`, ou `null` si herite. */
+  /** Valeur effective recopiee de `:root` (theme clair), ou `null` si herite. */
   clair: string | null;
   /** Precision utile a la lecture (alias, decor sans information...). */
   note?: string;
@@ -43,48 +43,61 @@ export const ORDRE_GROUPES_COULEURS = [
 ] as const;
 
 export const COULEURS: readonly JetonCouleur[] = [
-  // Fonds et surfaces zinc neutres — la clarte monte de fond vers surface-3.
-  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#09090b", clair: "#fafafa" },
-  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#101012", clair: "#ffffff" },
-  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#17171a", clair: "#f4f4f5" },
-  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "#232327", clair: "#e4e4e7" },
-  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#141416", clair: "#ffffff", note: "un cran au-dessus de --fond ; ombre quasi nulle" },
+  // Jetons de marque --console-* : la source. Les noms historiques plus bas
+  // sont leurs alias, recopies tels que globals.css les resout.
+  { nom: "console-fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#fbf6ef", note: "fond de la marque vitrine" },
+  { nom: "console-surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9" },
+  { nom: "console-surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#f5efe5" },
+  { nom: "console-encre", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#15161b" },
+  { nom: "console-doux", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "rgb(21 22 27/.62)", note: "texte secondaire" },
+  { nom: "console-accent", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "orange de la marque, inchange entre themes" },
+  { nom: "console-accent-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "accent lisible en texte et au focus" },
+  { nom: "console-bord", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
+  { nom: "console-succes", groupe: GROUPE_ETATS, sombre: "#177245", clair: "#177245", note: "valeur brute ; --success sombre est eclairci" },
+  { nom: "console-danger", groupe: GROUPE_ETATS, sombre: "#b3261e", clair: "#b3261e", note: "valeur brute ; --danger sombre est eclairci" },
 
-  // Texte — trois niveaux zinc, chacun a contraste AA sur chaque surface.
-  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#f4f4f5", clair: "#18181b" },
-  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "#d4d4d8", clair: "#3f3f46" },
-  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a1a1aa", clair: "#62626b" },
+  // Fonds et surfaces : alias historiques des jetons --console-* ci-dessus.
+  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#fbf6ef" },
+  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9" },
+  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#f5efe5" },
+  { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "color-mix(in srgb, var(--console-surface-2), var(--console-encre) 10%)", clair: "color-mix(in srgb, var(--console-surface-2), var(--console-encre) 8%)", note: "un cran sous surface-2, derive de la marque" },
+  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9", note: "alias de surface ; ombre --console-ombre" },
 
-  // Filets neutres — rgba blanc en sombre, rgba noir en clair.
-  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.08)", clair: "rgba(0, 0, 0, 0.08)" },
-  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.14)", clair: "rgba(0, 0, 0, 0.14)" },
-  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgba(255, 255, 255, 0.08)", clair: "rgba(0, 0, 0, 0.08)" },
+  // Texte : alias historiques.
+  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#15161b" },
+  { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "entre encre et doux" },
+  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "rgb(21 22 27/.62)" },
 
-  // Accent or MGS — reserve au lien actif, au focus et au bouton principal.
-  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#c9a24b", clair: "#8a6d33" },
-  { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#e0b95c", clair: "#6f5a26", note: "survol des boutons principaux" },
-  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#e6c87a", clair: "#6f5a26", note: "accent lisible en texte" },
-  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#8a6d33", clair: "#5c4a22" },
-  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#09090b", clair: "#ffffff", note: "encre sur fond accent" },
-  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#d0a37a", clair: "#7c521f", note: "information teintee accent" },
+  // Filets : alias historiques.
+  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
+  { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "color-mix(in srgb, var(--console-encre) 26%, transparent)", clair: "color-mix(in srgb, var(--console-encre) 22%, transparent)" },
+  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
 
-  // Etats — tons de texte lisibles en petit corps, avec encre pour les aplats.
-  { nom: "info", groupe: GROUPE_ETATS, sombre: "#7fb4e8", clair: "#1d4ed8" },
-  { nom: "success", groupe: GROUPE_ETATS, sombre: "#7dd3a0", clair: "#166534" },
-  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#fbbf24", clair: "#92400e", note: "ambre distinct de l'or primaire" },
-  { nom: "danger", groupe: GROUPE_ETATS, sombre: "#f08080", clair: "#b91c1c" },
-  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "#f4a3a3", clair: "#991b1b", note: "bordure danger au survol" },
-  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "#d4d4d8", clair: "#3f3f46", note: "alias de --ink-doux" },
-  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille verte" },
-  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille rouge" },
-  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#09090b", clair: "#ffffff", note: "encre sur pastille orange" },
-  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#c9a24b", clair: "#8a6d33", note: "alias de --primary", anneau: true },
+  // Accent : primaire = encre (btn-ink de la vitrine), survol = orange.
+  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#ece4d6", clair: "#15161b", note: "alias de --console-encre" },
+  { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "survol des boutons principaux" },
+  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
+  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00" },
+  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur fond encre" },
+  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
 
-  // Voiles et halos — superposition ; les halos decoratifs sont transparents.
-  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(0, 0, 0, 0.7)", clair: "rgba(24, 24, 27, 0.32)", note: "superposition derriere un tiroir" },
-  { nom: "halo-page", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
-  { nom: "halo-violet", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
-  { nom: "halo-corail", groupe: GROUPE_VOILES, sombre: "transparent", clair: null, note: "decor retire ; herite en clair" },
+  // Etats : alias historiques, eclaircis en sombre pour le petit texte.
+  { nom: "info", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", note: "derive de l'encre ; le libelle porte le sens" },
+  { nom: "success", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-succes) 52%, var(--console-encre))", clair: "#177245", note: "alias --console-succes eclairci en sombre" },
+  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
+  { nom: "danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 48%, var(--console-encre))", clair: "#b3261e", note: "alias --console-danger eclairci en sombre" },
+  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 34%, var(--console-encre))", clair: "color-mix(in srgb, var(--console-danger), var(--console-encre) 16%)", note: "survol danger" },
+  { nom: "neutral", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "alias de --ink-doux" },
+  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat succes" },
+  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat danger" },
+  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat warning" },
+  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte", anneau: true },
+
+  // Voiles et halos : superposition ; les halos decoratifs sont transparents.
+  { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(0, 0, 0, 0.7)", clair: "rgba(21, 22, 27, 0.32)", note: "superposition derriere un tiroir" },
+  { nom: "halo-page", groupe: GROUPE_VOILES, sombre: "transparent", clair: "transparent", note: "decor retire" },
+  { nom: "halo-violet", groupe: GROUPE_VOILES, sombre: "transparent", clair: "transparent", note: "decor retire" },
+  { nom: "halo-corail", groupe: GROUPE_VOILES, sombre: "transparent", clair: "transparent", note: "decor retire" },
 ];
 
 export type JetonEspacement = {
@@ -110,8 +123,9 @@ export const ESPACEMENTS: readonly JetonEspacement[] = [
 
 export const RAYONS: readonly JetonEspacement[] = [
   { nom: "rayon", valeur: "8px", usage: "rayon courant (boutons, champs, panneaux)", doublonUi: true },
-  { nom: "rayon-lg", valeur: "8px", usage: "rayon des superpositions ; identique a --rayon", doublonUi: true },
-  { nom: "carte-rayon", valeur: "10px", usage: "rayon des cartes de la console" },
+  { nom: "rayon-lg", valeur: "16px", usage: "rayon des superpositions ; alias de --console-rayon", doublonUi: true },
+  { nom: "carte-rayon", valeur: "16px", usage: "rayon des cartes de la console ; alias de --console-rayon" },
+  { nom: "console-rayon", valeur: "16px", usage: "rayon des cartes de la marque" },
   { nom: "puce", valeur: "999px", usage: "pastilles entierement arrondies" },
 ];
 
@@ -123,7 +137,7 @@ export const DIMENSIONS_CARTES: readonly JetonEspacement[] = [
 export type JetonOmbre = {
   nom: string;
   sombre: string;
-  /** `null` quand le theme clair ne redefinit pas le jeton (herite de `:root`). */
+  /** Valeur du theme clair (`:root`), ou `null` si elle herite. */
   clair: string | null;
   note?: string;
 };
@@ -131,44 +145,50 @@ export type JetonOmbre = {
 export const OMBRES: readonly JetonOmbre[] = [
   {
     nom: "carte-ombre",
-    sombre: "0 1px 2px rgba(0, 0, 0, 0.35)",
-    clair: "0 1px 2px rgba(0, 0, 0, 0.04)",
-    note: "repos des cartes : ombre quasi nulle",
+    sombre: "0 8px 20px -10px rgb(0 0 0/.55)",
+    clair: "0 6px 16px -10px rgb(21 22 27/.18)",
+    note: "repos des cartes : alias de --console-ombre",
+  },
+  {
+    nom: "console-ombre",
+    sombre: "0 8px 20px -10px rgb(0 0 0/.55)",
+    clair: "0 6px 16px -10px rgb(21 22 27/.18)",
+    note: "ombre douce des cartes de la marque",
   },
   {
     nom: "ombre",
-    sombre: "0 1px 3px rgba(0, 0, 0, 0.35)",
-    clair: "0 1px 3px rgba(0, 0, 0, 0.08)",
+    sombre: "0 8px 20px -10px rgb(0 0 0/.55)",
+    clair: "0 6px 16px -10px rgb(21 22 27/.18)",
     note: "elevation discrete",
   },
   {
     nom: "ombre-forte",
     sombre: "0 16px 48px -24px rgba(0, 0, 0, 0.62)",
-    clair: "0 16px 48px -24px rgba(0, 0, 0, 0.25)",
+    clair: "0 16px 48px -24px rgba(21, 22, 27, 0.35)",
     note: "superpositions (tiroirs, dialogues) uniquement",
   },
   {
     nom: "lueur",
     sombre: "0 0 0 1px var(--line-fort)",
-    clair: null,
-    note: "anneau neutre ; herite en clair, suit --line-fort du theme",
+    clair: "0 0 0 1px var(--line-fort)",
+    note: "anneau neutre ; suit --line-fort du theme",
   },
   {
     nom: "ui-focus-glow",
-    sombre: "color-mix(in srgb, var(--primary) 35%, transparent)",
+    sombre: "color-mix(in srgb, var(--console-accent-texte) 35%, transparent)",
     clair: null,
-    note: "components/ui/tokens.css — halo de focus ; herite en clair",
+    note: "components/ui/tokens.css — halo de focus accent-texte",
   },
   {
     nom: "transition",
     sombre: "120ms",
-    clair: null,
+    clair: "120ms",
     note: "duree de transition commune (survol et focus)",
   },
   {
     nom: "ease",
     sombre: "cubic-bezier(0.2, 0.65, 0.3, 1)",
-    clair: null,
+    clair: "cubic-bezier(0.2, 0.65, 0.3, 1)",
     note: "courbe d'acceleration commune",
   },
 ];

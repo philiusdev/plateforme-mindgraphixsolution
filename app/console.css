@@ -524,7 +524,7 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 .ui-recherche input::placeholder { color: var(--muted); }
-.ui-recherche input:focus-visible { border-color: var(--line-fort); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent); }
+.ui-recherche input:focus-visible { border-color: var(--console-accent-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent-texte) 28%, transparent); }
 /* Le navigateur ajoute sa propre croix dans un `type="search"` : deux boutons
    d'effacement pour la meme action, dont un que le style du site ne maitrise
    pas. On garde le notre, il a un nom accessible. */
@@ -1096,10 +1096,10 @@ main.dashboard table {
   font-variant-numeric: tabular-nums;
 }
 
-/* Les boutons de choix gardent leur rayon courant ; l'accent de fond reste
-   reserve au bouton primaire de `globals.css`. */
+/* Les boutons de choix gardent la pilule des boutons de la vitrine ;
+   l'accent de fond reste reserve au bouton primaire de `globals.css`. */
 main.dashboard .stack button:not(.text-button, .button-secondary, .ui-bouton, .ui-bouton-fantome, .ui-bouton-danger, [data-ui="choice"]) {
-  border-radius: var(--rayon);
+  border-radius: 999px;
 }
 
 main.dashboard :is(button, [role="tab"], [role="option"])[aria-pressed="true"],
@@ -1142,7 +1142,7 @@ dialog select:hover:not(:disabled) {
 
 main.dashboard select:focus-visible,
 dialog select:focus-visible {
-  border-color: var(--primary);
+  border-color: var(--console-accent-texte);
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
