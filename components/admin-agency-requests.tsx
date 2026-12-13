@@ -84,9 +84,12 @@ import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
  * Contrat appele, celui de `app/api/admin/agency/requests` et de sa route par
  * identifiant :
  *
- *   GET    /api/admin/agency/requests?page=&taille=&statut=&q=&depuis=&jusqua=&archive=
+ *   GET    /api/admin/agency/requests?page=&taille=&statut=&q=&depuis=&jusqua=&archive=&client_attend_reponse=true
  *          -> 200 { demandes: [ ... ], pagination: { page, taille, total, pages, total_exact } }
- *          `q` porte sur le sujet et l'e-mail du demandeur. `depuis` est inclus
+ *          `q` porte sur le sujet et l'e-mail du demandeur.
+ *          `client_attend_reponse=true` limite la file aux demandes ou le client
+ *          attend une reponse de l'agence (filtre serveur, avant pagination).
+ *          `depuis` est inclus
  *          et `jusqua` exclu : le serveur ajoute lui-meme le lendemain, et cet
  *          ecran ne l'ajoute pas. `archive` vaut `actifs` par defaut, `archives`
  *          ou `tous`. `total_exact: false` signifie que `total` vient
@@ -172,6 +175,8 @@ const schemaFile = schemaFiltres
       .string({ error: "Date de fin invalide." })
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide : utilisez le format AAAA-MM-JJ.")
       .optional(),
+    // File « a repondre » : le serveur filtre sur toute la file avant pagination.
+    client_attend_reponse: z.literal("true").optional(),
   })
   .refine((filtres) => !filtres.depuis || !filtres.jusqua || filtres.depuis <= filtres.jusqua, {
     error: "La période commence après sa fin.",
@@ -185,6 +190,7 @@ type Saisies = {
   statut: string;
   depuis: string;
   jusqua: string;
+  clientAttendReponse: boolean;
   page: number;
   taille: number;
 };
@@ -198,6 +204,7 @@ const FILTRES_VIDES: Filtres = {
   statut: "",
   depuis: "",
   jusqua: "",
+  clientAttendReponse: false,
   page: 1,
   taille: TAILLE_PAR_DEFAUT,
 };
@@ -229,6 +236,7 @@ function lireFiltres(saisies: Filtres) {
     statut: saisies.statut || undefined,
     depuis: saisies.depuis || undefined,
     jusqua: saisies.jusqua || undefined,
+    client_attend_reponse: saisies.clientAttendReponse ? "true" : undefined,
     page: saisies.page,
     taille: saisies.taille,
   });
@@ -253,6 +261,7 @@ function construireRequete(filtres: z.infer<typeof schemaFile>): string {
   if (filtres.statut) parametres.set("statut", filtres.statut);
   if (filtres.depuis) parametres.set("depuis", filtres.depuis);
   if (filtres.jusqua) parametres.set("jusqua", filtres.jusqua);
+  if (filtres.client_attend_reponse) parametres.set("client_attend_reponse", "true");
   parametres.set("page", String(filtres.page));
   parametres.set("taille", String(filtres.taille));
   return parametres.toString();
@@ -543,6 +552,8 @@ type Demande = {
   evenements: Evenement[] | null;
   /** Reponse de `agency_demande_peut_etre_cloturee`, telle qu'envoyee par l'API. */
   cloturable: boolean | null;
+  /** Champ additif du backend : present seulement quand il l'envoie. Absent = aucun badge invente. */
+  client_attend_reponse?: boolean;
 };
 
 function centimes(valeur: unknown): number | null {
@@ -635,6 +646,8 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
         : typeof ligne.cloturable === "boolean"
           ? ligne.cloturable
           : null,
+    client_attend_reponse:
+      typeof ligne.client_attend_reponse === "boolean" ? ligne.client_attend_reponse : undefined,
   };
 }
 
@@ -1395,9 +1408,9 @@ export function AdminAgencyRequests({
     }
   }, []);
 
-  // Ouverture exacte depuis la recherche globale : la route de detail
-  // existante relit la demande visee, qui est epinglee dans la file et ouverte
-  // sur son historique, meme si la page courante ne la contient pas.
+  // Ouverture exacte depuis la recherche globale ou une alerte : la route de
+  // detail existante relit la demande visee, qui est epinglee dans la file et
+  // ouverte sur son fil de messages, meme si la page courante ne la contient pas.
   useEffect(() => {
     if (!demandeRechercheId || demandeEpingleeTraitee.current === demandeRechercheId) return;
     demandeEpingleeTraitee.current = demandeRechercheId;
@@ -1411,6 +1424,7 @@ export function AdminAgencyRequests({
       statut: "",
       depuis: "",
       jusqua: "",
+      clientAttendReponse: false,
       page: 1,
     }));
     void (async () => {
@@ -1433,7 +1447,9 @@ export function AdminAgencyRequests({
         if (arret.signal.aborted) return;
         setDemandeEpinglee(ligne);
         setHistoriques((current) => ({ ...current, [idDemande]: evenements }));
-        setOuverts({ [idDemande]: true });
+        // Pas d'ouverture de l'historique ici : la ligne epinglee passe
+        // `ouvertAuMontage` a son fil de messages, qui s'ouvre pret a repondre.
+        // Deux tiroirs empiles diraient deux gestes differents pour une arrivee.
       } catch (erreur) {
         if (arret.signal.aborted || (erreur instanceof DOMException && erreur.name === "AbortError")) return;
         ajouter("rouge", `La demande visée n’a pas pu être ouverte : ${raisonDe(erreur)}`);
@@ -1502,7 +1518,12 @@ export function AdminAgencyRequests({
     filtres.q.trim() !== "" ||
     filtres.statut !== "" ||
     filtres.depuis !== "" ||
-    filtres.jusqua !== "";
+    filtres.jusqua !== "" ||
+    filtres.clientAttendReponse;
+  const enAttenteReponse = useMemo(
+    () => demandes.filter((demande) => demande.client_attend_reponse === true),
+    [demandes],
+  );
   const pageVide = demandes.length === 0;
   const aTraiterVide = filtres.archive !== "archives" && onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
   // Ce qui reste ailleurs. Ce n'est plus une troncature : la pagination va
@@ -1889,6 +1910,19 @@ export function AdminAgencyRequests({
           </select>
         </div>
 
+        <div className={styles.champ}>
+          <label htmlFor={`${idFiltres}-client-attend`}>Réponse</label>
+          <label className={styles.caseAttente}>
+            <input
+              id={`${idFiltres}-client-attend`}
+              type="checkbox"
+              checked={filtres.clientAttendReponse}
+              onChange={(evenement) => changerFiltre({ clientAttendReponse: evenement.target.checked })}
+            />
+            Client en attente de réponse
+          </label>
+        </div>
+
         <Bouton
           type="button"
           className="ui-bouton-fantome"
@@ -1988,6 +2022,9 @@ export function AdminAgencyRequests({
       {pageAffichee && filtres.archive !== "archives" ? (
         <div className="badges">
           <Badge ton="bleu">{pluriel(jamaisVues.length, "nouvelle", "nouvelles")} sur cette page</Badge>
+          {enAttenteReponse.length ? (
+            <Badge ton="orange">{pluriel(enAttenteReponse.length, "en attente de votre réponse", "en attente de votre réponse")} sur cette page</Badge>
+          ) : null}
           {bloquees.length ? (
             <Badge ton="rouge">{pluriel(bloquees.length, "bloquée", "bloquées")} par le paiement sur cette page</Badge>
           ) : null}
@@ -2094,6 +2131,7 @@ export function AdminAgencyRequests({
                   <strong>{demande.subject}</strong>
                   <span className="badges">
                     <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
+                    {demande.client_attend_reponse === true ? <Badge ton="orange">En attente de votre réponse</Badge> : null}
                     {demandeRechercheId === demande.id ? <Badge>Résultat sélectionné</Badge> : null}
                     {demande.archived_at ? <Badge>Archivée le {jour(demande.archived_at)}</Badge> : null}
                     <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
@@ -2264,7 +2302,7 @@ export function AdminAgencyRequests({
                   />
                 </Drawer>
 
-                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} />
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id} />
               </div>
             );
           })}

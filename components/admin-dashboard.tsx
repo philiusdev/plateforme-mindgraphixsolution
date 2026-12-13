@@ -418,6 +418,8 @@ export function AdminDashboard({
   // Recherche globale : demande d'agence visee par id, et terme a appliquer
   // a la vue d'activite des clients.
   const [demandeAgenceRechercheId, setDemandeAgenceRechercheId] = useState<string | null>(null);
+  // Client vise depuis une alerte : le panneau clients ouvre sa fiche par user_id.
+  const [clientCible, setClientCible] = useState<{ userId: string; libelle?: string } | null>(null);
   const [termeActiviteRecherche, setTermeActiviteRecherche] = useState("");
   // Recherche globale : facture visee par id et par numero. Le panneau de
   // facturation la signale dans les impayees affichees, ou dit qu'elle peut
@@ -658,6 +660,20 @@ export function AdminDashboard({
       naviguerVersOnglet("sites");
       return;
     }
+    if (cible.famille === "agency-request") {
+      // Meme mecanisme que la recherche globale : le panneau d'agence relit la
+      // demande par id, l'epingle ouverte et son fil de messages s'ouvre.
+      setDemandeAgenceRechercheId(cible.id);
+      naviguerVersOnglet("agency");
+      return;
+    }
+    if (cible.famille === "client") {
+      // La fiche client existante, ouverte sur le user_id vise : l'alerte
+      // « Nouveau client inscrit » atterrit sur la fiche, pas sur un onglet vague.
+      setClientCible({ userId: cible.id, libelle: cible.libelle });
+      naviguerVersOnglet("clients");
+      return;
+    }
     ouvrirDossier(cible.famille === "ticket" ? "tickets" : "devis", cible.id);
   }
 
@@ -668,6 +684,7 @@ export function AdminDashboard({
     setSiteRechercheId(null);
     setEspaceRechercheId(null);
     setDemandeAgenceRechercheId(null);
+    setClientCible(null);
     setTermeActiviteRecherche("");
     setFactureRechercheEpinglee(null);
     if (resultat.famille === "sites") {
@@ -2375,7 +2392,7 @@ export function AdminDashboard({
       */}
       {onglet === "clients" && (
         <PanneauOnglet id="clients" occupe={false}>
-          <PanneauClients />
+          <PanneauClients clientCible={clientCible} />
         </PanneauOnglet>
       )}
 

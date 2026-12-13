@@ -18,12 +18,12 @@
  * meme temps.
  */
 
-export const FAMILLES_CIBLE_ALERTE = ["site", "ticket", "demande"] as const;
+export const FAMILLES_CIBLE_ALERTE = ["site", "ticket", "demande", "agency-request", "client"] as const;
 export type FamilleCibleAlerte = (typeof FAMILLES_CIBLE_ALERTE)[number];
 
 export type CibleAlerte = {
   famille: FamilleCibleAlerte;
-  /** Identifiant stable cote base (uuid pour site, ticket et demande). */
+  /** Identifiant stable cote base (uuid pour site, ticket, demande, demande d'agence et client). */
   id: string;
   /** Nom lisible quand il en existe un : la recherche d'onglet en depend. */
   libelle?: string;
