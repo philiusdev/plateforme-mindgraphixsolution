@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import {
   Badge,
+  ChampRecherche,
   Confirmation,
   Drawer,
   EtatVide,
@@ -24,6 +25,7 @@ import {
 import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
 import { libelleFacturePrestation, montant } from "./admin-billing";
+import { bornerRecherche } from "./admin/contrat";
 import { useFileMessages } from "./admin/etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { messageRefusRelance, messageRelanceDetaillee } from "./admin/relance-facture";
@@ -69,6 +71,16 @@ type Devis = {
   valid_until: string | null;
   issued_at: string | null;
   created_at: string;
+  // Champs enrichis du lot backend parallele : tous optionnels a la lecture.
+  // Absents chez un backend ancien, l'ecran retombe sur le rendu actuel.
+  sous_total_cents?: number | null;
+  remise_globale_pct?: number | null;
+  remise_globale_cents?: number | null;
+  total_tva_cents?: number | null;
+  total_ttc_cents?: number | null;
+  conditions_paiement?: string | null;
+  delai_livraison_jours?: number | null;
+  acompte_pct?: number | null;
 };
 
 type LigneDevis = {
@@ -76,7 +88,11 @@ type LigneDevis = {
   label: string;
   quantity: number;
   unit_price_cents: number;
+  /** Net apres remise de ligne quand le backend enrichi repond ; brut sinon. */
   amount_cents: number;
+  montant_brut_cents?: number | null;
+  remise_pct?: number | null;
+  taux_tva_pct?: number | null;
 };
 
 type Contrat = { id: string; number: string; status: string; signed_by_name: string; signed_at: string };
@@ -123,6 +139,22 @@ const schemaDecision = z.object({
   motif: z.string().trim().max(1000),
 });
 
+/** Pourcentage lu tel quel, virgule francaise : « 12,5 % ». */
+function formaterPct(valeur: number): string {
+  return `${String(valeur).replace(".", ",")} %`;
+}
+
+/**
+ * Validite reprise pour une duplication : jours entre emission et fin de
+ * validite relues du devis source, bornees a ce que la creation accepte.
+ * Sans ces deux dates, le defaut du formulaire (14 jours) s'applique.
+ */
+function joursValiditeSource(devis: Devis): number {
+  if (!devis.issued_at || !devis.valid_until) return 14;
+  const jours = Math.round((new Date(devis.valid_until).getTime() - new Date(devis.issued_at).getTime()) / 86_400_000);
+  return Number.isFinite(jours) ? Math.min(365, Math.max(1, jours)) : 14;
+}
+
 /** Date ecrasee en jour, sans l'heure : « 14/03/2026 » suffit sur un devis. */
 function jour(valeur: string | null): string {
   if (!valeur) return "—";
@@ -164,6 +196,7 @@ export function AdminAgencyDevis({
     pages: 1,
   });
   const [chargement, setChargement] = useState(true);
+  const [recherche, setRecherche] = useState("");
   const [erreurLecture, setErreurLecture] = useState<string | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const { messages, retirer } = useFileMessages();
@@ -183,6 +216,7 @@ export function AdminAgencyDevis({
         page: String(page),
         taille: String(taille),
       });
+      if (recherche.trim()) parametres.set("q", recherche.trim());
       const reponse = await fetch(`/api/admin/agency/devis?${parametres}`, {
         cache: "no-store",
         signal: controleur.signal,
@@ -237,7 +271,7 @@ export function AdminAgencyDevis({
     } finally {
       if (!controleur.signal.aborted && maSequence === sequence.current) setChargement(false);
     }
-  }, [page, taille]);
+  }, [page, taille, recherche]);
 
   useEffect(() => {
     void charger();
@@ -314,6 +348,15 @@ export function AdminAgencyDevis({
       }
     >
       <FileMessages messages={messages} onEffacer={retirer} />
+      <ChampRecherche
+        valeur={recherche}
+        libelle="Rechercher un devis"
+        placeholder="Rechercher par numéro…"
+        onChange={(valeur) => {
+          setRecherche(bornerRecherche(valeur));
+          setPage(1);
+        }}
+      />
       {erreurLecture ? (
         <p className="notice warning" role="alert">
           {erreurLecture} {devis !== null ? "La dernière liste lue reste affichée." : ""}
@@ -329,10 +372,17 @@ export function AdminAgencyDevis({
           </div>
         )
       ) : devis.length === 0 ? (
-        <EtatVide
-          titre="Aucun devis émis"
-          description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
-        />
+        recherche.trim() ? (
+          <EtatVide
+            titre="Aucun devis trouvé"
+            description={`Aucun devis ne correspond à « ${recherche.trim()} ». Vérifiez le numéro recherché ou effacez la recherche.`}
+          />
+        ) : (
+          <EtatVide
+            titre="Aucun devis émis"
+            description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
+          />
+        )
       ) : (
         <SuiviDossiers type="quote" ids={devis.map((ligne) => ligne.id)}>
           <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} carteMobile={{ titre: (l) => l.number }} />
@@ -359,6 +409,10 @@ export function AdminAgencyDevis({
           onRappele={async () => {
             if (!await charger()) throw new Error("La liste des devis n’a pas pu être actualisée.");
           }}
+          onDuplique={(nouvelId) => {
+            setOuvert(nouvelId);
+            void charger();
+          }}
           onFermer={() => setOuvert(null)}
         />
       ) : null}
@@ -379,9 +433,12 @@ function DevisDetail({
   peutFacturer = true,
   peutGererSuivi = true,
   onRappele,
+  onDuplique,
   onFermer,
 }: {
   devisId: string;
+  /** Nouveau brouillon cree par duplication : le tiroir bascule dessus, numero donne par le serveur. */
+  onDuplique?: (nouvelId: string) => void;
   /** Faux = lecture seule pour l'envoi et la decision du devis (`agency.manage`). */
   peutGerer?: boolean;
   /** Faux = pas de facturation : emission et encaissement de la facture exigent `billing.manage`. */
@@ -593,6 +650,138 @@ function DevisDetail({
     }, "decision");
   }
 
+  // Colonnes enrichies seulement si le backend les a renvoyees sur au moins
+  // une ligne : un devis ancien garde exactement le tableau actuel.
+  const colonnesLignes: ColonneTableau<LigneDevis>[] = [
+    { cle: "label", titre: "Prestation", rendu: (l) => l.label },
+    { cle: "qte", titre: "Quantité", aligne: "droite", rendu: (l) => l.quantity },
+    {
+      cle: "pu",
+      titre: "Prix unitaire",
+      aligne: "droite",
+      rendu: (l) => montant(l.unit_price_cents, devis.currency),
+    },
+    ...(lignes.some((l) => typeof l.montant_brut_cents === "number")
+      ? [
+          {
+            cle: "brut",
+            titre: "Brut",
+            aligne: "droite" as const,
+            rendu: (l: LigneDevis) =>
+              typeof l.montant_brut_cents === "number" ? montant(l.montant_brut_cents, devis.currency) : "—",
+          },
+        ]
+      : []),
+    ...(lignes.some((l) => typeof l.remise_pct === "number")
+      ? [
+          {
+            cle: "remise",
+            titre: "Remise",
+            aligne: "droite" as const,
+            rendu: (l: LigneDevis) => (typeof l.remise_pct === "number" ? formaterPct(l.remise_pct) : "—"),
+          },
+        ]
+      : []),
+    ...(lignes.some((l) => typeof l.taux_tva_pct === "number")
+      ? [
+          {
+            cle: "tva",
+            titre: "TVA",
+            aligne: "droite" as const,
+            rendu: (l: LigneDevis) => (typeof l.taux_tva_pct === "number" ? formaterPct(l.taux_tva_pct) : "—"),
+          },
+        ]
+      : []),
+    {
+      cle: "total",
+      titre: "Total",
+      aligne: "droite",
+      rendu: (l) => montant(l.amount_cents, devis.currency),
+    },
+  ];
+
+  const totauxEnrichis =
+    typeof devis.sous_total_cents === "number" ||
+    typeof devis.remise_globale_cents === "number" ||
+    typeof devis.total_tva_cents === "number" ||
+    typeof devis.total_ttc_cents === "number";
+
+  /**
+   * Duplication : un nouveau brouillon cree par le POST existant, lignes
+   * copiees depuis ce devis. Aucun nouvel endpoint, et le numero du nouveau
+   * devis vient du serveur — jamais d'un compteur local. Les champs enrichis
+   * ne sont recopies que s'ils existent sur la source : un devis cree chez
+   * un backend ancien est duplique dans l'ancien format.
+   */
+  async function dupliquerDevis() {
+    setOccupe("dupliquer");
+    let reponse: Response;
+    try {
+      reponse = await fetchAvecReauthentification("/api/admin/agency/devis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          request_id: devis.request_id,
+          lignes: lignes.map((ligne, index) => ({
+            label: ligne.label,
+            quantity: ligne.quantity,
+            unit_price_cents: ligne.unit_price_cents,
+            sort_order: index,
+            ...(typeof ligne.remise_pct === "number" ? { remise_pct: ligne.remise_pct } : {}),
+            ...(typeof ligne.taux_tva_pct === "number" ? { taux_tva_pct: ligne.taux_tva_pct } : {}),
+          })),
+          jours_validite: joursValiditeSource(devis),
+          notes: devis.notes ?? null,
+          ...(typeof devis.remise_globale_pct === "number"
+            ? { remise_globale_pct: devis.remise_globale_pct }
+            : {}),
+          ...(devis.conditions_paiement?.trim()
+            ? { conditions_paiement: devis.conditions_paiement.trim() }
+            : {}),
+          ...(typeof devis.delai_livraison_jours === "number"
+            ? { delai_livraison_jours: devis.delai_livraison_jours }
+            : {}),
+          ...(typeof devis.acompte_pct === "number" ? { acompte_pct: devis.acompte_pct } : {}),
+        }),
+      });
+    } catch {
+      setLecturePerimee(true);
+      ajouter("orange", "La réponse du serveur n’a pas été reçue. Actualisez le devis avant de réessayer : l’opération a peut-être été enregistrée.");
+      setOccupe(null);
+      return;
+    }
+    if (estAnnulationStepUp(reponse)) {
+      setOccupe(null);
+      return;
+    }
+    const corps = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!reponse.ok) {
+      const erreur = corps?.error;
+      ajouter("rouge", typeof erreur === "string" ? erreur : "La duplication n’a pas abouti.");
+      setOccupe(null);
+      return;
+    }
+    const nouveau =
+      corps?.devis && typeof corps.devis === "object" ? (corps.devis as Record<string, unknown>) : null;
+    const nouvelId = typeof nouveau?.id === "string" ? nouveau.id : "";
+    const numero = typeof nouveau?.number === "string" && nouveau.number ? nouveau.number : "DEV-…";
+    ajouter(
+      "vert",
+      `Nouveau brouillon ${numero} créé depuis ${devis.number}. Il reste en brouillon : envoyez-le quand vous êtes prêt.`,
+    );
+    setOccupe(null);
+    if (nouvelId && onDuplique) {
+      onDuplique(nouvelId);
+      return;
+    }
+    try {
+      await relire();
+      await onRappele();
+    } catch {
+      setLecturePerimee(true);
+    }
+  }
+
   return (
     <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null || confirmer !== null}>
       <section className={styles.detail}>
@@ -610,24 +799,48 @@ function DevisDetail({
             lignes={lignes}
             cleLigne={(l) => l.id}
             carteMobile={{ titre: (l) => l.label }}
-            colonnes={[
-              { cle: "label", titre: "Prestation", rendu: (l) => l.label },
-              { cle: "qte", titre: "Quantité", aligne: "droite", rendu: (l) => l.quantity },
-              {
-                cle: "pu",
-                titre: "Prix unitaire",
-                aligne: "droite",
-                rendu: (l) => montant(l.unit_price_cents, devis.currency),
-              },
-              {
-                cle: "total",
-                titre: "Total",
-                aligne: "droite",
-                rendu: (l) => montant(l.amount_cents, devis.currency),
-              },
-            ]}
+            colonnes={colonnesLignes}
           />
         )}
+
+        {totauxEnrichis ? (
+          <div>
+            <p>
+              <strong>Totaux du devis</strong>
+            </p>
+            {typeof devis.sous_total_cents === "number" ? (
+              <p>Sous-total : {montant(devis.sous_total_cents, devis.currency)}</p>
+            ) : null}
+            {typeof devis.remise_globale_cents === "number" ? (
+              <p>
+                Remise globale
+                {typeof devis.remise_globale_pct === "number" ? ` (${formaterPct(devis.remise_globale_pct)})` : ""} : −
+                {montant(devis.remise_globale_cents, devis.currency)}
+              </p>
+            ) : null}
+            {typeof devis.total_tva_cents === "number" ? (
+              <p>Total TVA : {montant(devis.total_tva_cents, devis.currency)}</p>
+            ) : null}
+            {typeof devis.total_ttc_cents === "number" ? (
+              <p>
+                Total TTC : <strong>{montant(devis.total_ttc_cents, devis.currency)}</strong>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {devis.conditions_paiement?.trim() ? (
+          <p>Conditions de paiement : {devis.conditions_paiement.trim()}</p>
+        ) : null}
+        {typeof devis.delai_livraison_jours === "number" ? (
+          <p>
+            Délai de livraison : {devis.delai_livraison_jours} jour{devis.delai_livraison_jours > 1 ? "s" : ""} ouvrable
+            {devis.delai_livraison_jours > 1 ? "s" : ""}
+          </p>
+        ) : null}
+        {typeof devis.acompte_pct === "number" ? (
+          <p>Acompte : {formaterPct(devis.acompte_pct)}</p>
+        ) : null}
 
         {devis.notes ? <p>{devis.notes}</p> : null}
         {devis.declined_reason ? (
@@ -682,6 +895,17 @@ function DevisDetail({
         ) : null}
 
         <div className={styles.actions}>
+          <Bouton
+            type="button"
+            variante="secondary"
+            chargement={occupe === "dupliquer"}
+            disabled={lignes.length === 0 || occupe !== null || lecturePerimee || !peutGerer}
+            title={titreLectureSeuleAgence}
+            onClick={() => void dupliquerDevis()}
+          >
+            {occupe === "dupliquer" ? "Duplication…" : "Dupliquer"}
+          </Bouton>
+
           {devis.status === "brouillon" ? (
             <Bouton
               type="button"
