@@ -223,10 +223,12 @@ export function PanneauPropositions() {
     const descriptionNettoyee = description.trim();
     if (titreNettoye.length < LONGUEURS.titreMin) {
       setMessageFormulaire({ ton: "error", texte: `Titre trop court (${LONGUEURS.titreMin} caractères minimum).` });
+      document.getElementById("proposition-titre")?.focus();
       return;
     }
     if (descriptionNettoyee.length < LONGUEURS.descriptionMin) {
       setMessageFormulaire({ ton: "error", texte: `Description trop courte (${LONGUEURS.descriptionMin} caractères minimum).` });
+      document.getElementById("proposition-description")?.focus();
       return;
     }
     setEnvoiEnCours(true);
@@ -250,6 +252,7 @@ export function PanneauPropositions() {
         ton: "error",
         texte: cause instanceof Error ? cause.message : "La proposition n’a pas pu être envoyée.",
       });
+      document.getElementById("proposition-titre")?.focus();
     } finally {
       setEnvoiEnCours(false);
     }
@@ -301,7 +304,7 @@ export function PanneauPropositions() {
           titre="Nouvelle proposition"
           description="Une phrase claire vaut mieux qu’un signalement flou : dites ce que vous avez vu, où, et ce que vous attendiez."
           className={styles.formulaireCarte}>
-          <form className={styles.formulaire} onSubmit={(evenement) => void envoyer(evenement)}>
+          <form className={styles.formulaire} noValidate onSubmit={(evenement) => void envoyer(evenement)}>
             <div className={styles.champ}>
               <label className={styles.libelle} htmlFor="proposition-categorie">Catégorie</label>
               <select
@@ -325,10 +328,12 @@ export function PanneauPropositions() {
                 maxLength={LONGUEURS.titreMax}
                 minLength={LONGUEURS.titreMin}
                 required
+                aria-invalid={messageFormulaire?.ton === "error" && titre.trim().length < LONGUEURS.titreMin}
+                aria-describedby={messageFormulaire?.ton === "error" && titre.trim().length < LONGUEURS.titreMin ? "proposition-titre-aide proposition-erreur" : "proposition-titre-aide"}
                 placeholder="Ex. le bouton « Actualiser » ne répond pas"
                 onChange={(evenement) => setTitre(evenement.target.value)}
               />
-              <p className={styles.aide}>{titre.trim().length}/{LONGUEURS.titreMax} caractères</p>
+              <p className={styles.aide} id="proposition-titre-aide">{titre.trim().length}/{LONGUEURS.titreMax} caractères</p>
             </div>
 
             <div className={styles.champ}>
@@ -341,22 +346,24 @@ export function PanneauPropositions() {
                 maxLength={LONGUEURS.descriptionMax}
                 required
                 rows={5}
+                aria-invalid={messageFormulaire?.ton === "error" && description.trim().length < LONGUEURS.descriptionMin}
+                aria-describedby={messageFormulaire?.ton === "error" && description.trim().length < LONGUEURS.descriptionMin ? "proposition-description-aide proposition-erreur" : "proposition-description-aide"}
                 placeholder="Ce que vous avez vu, où, et ce que vous attendiez à la place."
                 onChange={(evenement) => setDescription(evenement.target.value)}
               />
-              <p className={styles.aide}>
+              <p className={styles.aide} id="proposition-description-aide">
                 {description.trim().length}/{LONGUEURS.descriptionMax} caractères — {LONGUEURS.descriptionMin} minimum
               </p>
             </div>
 
             {messageFormulaire ? (
-              <p className={messageFormulaire.ton === "success" ? "notice success" : "notice error"} role="status">
+              <p className={messageFormulaire.ton === "success" ? "notice success" : "notice error"} role={messageFormulaire.ton === "error" ? "alert" : "status"} id={messageFormulaire.ton === "error" ? "proposition-erreur" : undefined}>
                 {messageFormulaire.texte}
               </p>
             ) : null}
 
             <Bouton type="submit" chargement={envoiEnCours}>
-              Envoyer la proposition
+              {envoiEnCours ? "Envoi…" : "Envoyer la proposition"}
             </Bouton>
           </form>
         </PanneauConsole>

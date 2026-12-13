@@ -33,6 +33,9 @@ export function ChampRecherche({
   libelle,
   onClear,
   autoFocus,
+  id: idProp,
+  ariaInvalid,
+  ariaDescribedby,
 }: {
   valeur: string;
   onChange: (valeur: string) => void;
@@ -41,8 +44,13 @@ export function ChampRecherche({
   libelle: string; // label cache, obligatoire
   onClear?: () => void;
   autoFocus?: boolean;
+  /** Identifiant impose par l'appelant (ex. libelle parent) ; genere sinon. */
+  id?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedby?: string;
 }): ReactElement {
-  const id = useId();
+  const idGenere = useId();
+  const id = idProp ?? idGenere;
   const [saisie, setSaisie] = useState(valeur);
   const [valeurVue, setValeurVue] = useState(valeur);
 
@@ -106,6 +114,8 @@ export function ChampRecherche({
         placeholder={placeholder}
         autoFocus={autoFocus}
         autoComplete="off"
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedby}
         onChange={(event) => setSaisie(event.target.value)}
       />
       {/* Le bouton n'existe que s'il peut faire quelque chose : un bouton

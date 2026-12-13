@@ -958,9 +958,11 @@ function BlocConfirmation({
   return (
     <form
       className="stack"
+      noValidate
       onSubmit={(evenement) => {
         evenement.preventDefault();
         if (!bloque) onValider();
+        else document.getElementById(`note-${demande.id}`)?.focus();
       }}
     >
       <p className="muted">{EXPLICATION_ACTION[action]}</p>
@@ -972,14 +974,22 @@ function BlocConfirmation({
         maxLength={280}
         value={saisie.note}
         placeholder={NOTE_OBLIGATOIRE.has(action) ? "Ex. : prestation non disponible au Burkina Faso." : "Ex. : rendez-vous fixé pour jeudi."}
-        aria-describedby={`note-aide-${demande.id}`}
+        aria-invalid={bloque}
+        aria-describedby={bloque ? `note-aide-${demande.id} note-erreur-${demande.id}` : `note-aide-${demande.id}`}
         onChange={(evenement) => onChange({ note: evenement.target.value })}
       />
       <p className="muted" id={`note-aide-${demande.id}`}>
-        {note.length > 0 && note.length < 3
-          ? "Trois caractères minimum, ou videz le champ."
-          : "Entre 3 et 280 caractères. Elle apparaît dans l’historique de la demande."}
+        Entre 3 et 280 caractères. Elle apparaît dans l’historique de la demande.
       </p>
+      {bloque ? (
+        <p className="notice warning" role="alert" id={`note-erreur-${demande.id}`}>
+          {motifManquant
+            ? "Indiquez un motif d’au moins 3 caractères."
+            : noteTropLongue
+              ? "280 caractères maximum."
+              : "Trois caractères minimum, ou videz le champ."}
+        </p>
+      ) : null}
 
       <div className="tenant-row">
         <Bouton type="submit" disabled={bloque}>
@@ -1048,9 +1058,13 @@ function FormulaireDevis({
   return (
     <form
       className={styles.devisFormulaire}
+      noValidate
       onSubmit={(evenement) => {
         evenement.preventDefault();
         if (!bloque) onValider();
+        else if (analyse.erreur) document.getElementById(`devis-label-${demande.id}-0`)?.focus();
+        else if (joursInvalides) document.getElementById(`devis-validite-${demande.id}`)?.focus();
+        else if (echeanceAnterieure) document.getElementById(`devis-echeance-${demande.id}`)?.focus();
       }}
     >
       <p className="muted">
@@ -1103,6 +1117,8 @@ function FormulaireDevis({
                 type="text"
                 required
                 maxLength={200}
+                aria-invalid={analyse.erreur !== null}
+                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
                 value={ligne.label}
                 onChange={(evenement) => changerLigne(index, { label: evenement.target.value })}
               />
@@ -1116,6 +1132,8 @@ function FormulaireDevis({
                 min={0}
                 step="any"
                 inputMode="decimal"
+                aria-invalid={analyse.erreur !== null}
+                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
                 value={ligne.quantite}
                 onChange={(evenement) => changerLigne(index, { quantite: evenement.target.value })}
               />
@@ -1129,6 +1147,8 @@ function FormulaireDevis({
                 min={0}
                 step={1}
                 inputMode="numeric"
+                aria-invalid={analyse.erreur !== null}
+                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
                 value={ligne.prixUnitaire}
                 onChange={(evenement) => changerLigne(index, { prixUnitaire: evenement.target.value })}
               />
@@ -1219,7 +1239,7 @@ function FormulaireDevis({
         )}
       </div>
       {analyse.erreur ? (
-        <p className="notice warning" role="alert">
+        <p className="notice warning" role="alert" id={`devis-erreur-${demande.id}`}>
           {analyse.erreur}
         </p>
       ) : null}
@@ -1234,11 +1254,13 @@ function FormulaireDevis({
           max={365}
           step={1}
           inputMode="numeric"
+          aria-invalid={joursInvalides}
+          aria-describedby={joursInvalides ? `devis-validite-erreur-${demande.id}` : undefined}
           value={saisie.joursValidite}
           onChange={(evenement) => onChange({ joursValidite: evenement.target.value })}
         />
       </div>
-      {joursInvalides ? <p className="notice warning">La validité doit valoir entre 1 et 365 jours.</p> : null}
+      {joursInvalides ? <p className="notice warning" role="alert" id={`devis-validite-erreur-${demande.id}`}>La validité doit valoir entre 1 et 365 jours.</p> : null}
 
       <div className={styles.devisChampLarge}>
         <label htmlFor={`devis-notes-${demande.id}`}>Notes du devis (facultatives)</label>
@@ -1257,11 +1279,13 @@ function FormulaireDevis({
           id={`devis-echeance-${demande.id}`}
           type="date" lang="fr"
           min={aujourdhui}
+          aria-invalid={echeanceAnterieure}
+          aria-describedby={echeanceAnterieure ? `devis-echeance-erreur-${demande.id}` : undefined}
           value={saisie.echeance}
           onChange={(evenement) => onChange({ echeance: evenement.target.value })}
         />
       </div>
-      {echeanceAnterieure ? <p className="notice warning">L’échéance doit être postérieure à aujourd’hui.</p> : null}
+      {echeanceAnterieure ? <p className="notice warning" role="alert" id={`devis-echeance-erreur-${demande.id}`}>L’échéance doit être postérieure à aujourd’hui.</p> : null}
 
       <div className={styles.devisChamp}>
         <label htmlFor={`devis-remise-globale-${demande.id}`}>Remise globale (%)</label>

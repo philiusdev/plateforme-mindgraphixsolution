@@ -228,11 +228,13 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       !Number.isInteger(jours)
     ) {
       setErreur("Vérifiez le nom, les prix entiers en F CFA et le nombre de jours d’essai.");
+      document.getElementById(!nom ? "formule-nom" : !Number.isFinite(prix) || prix < 0 || !Number.isInteger(prix) ? "formule-prix" : prixCreation !== null && (!Number.isFinite(prixCreation) || prixCreation < 0 || !Number.isInteger(prixCreation)) ? "formule-prix-creation" : "formule-jours-essai")?.focus();
       setEcriture(false);
       return;
     }
     if (caracteristiques.length > 20) {
       setErreur("Une formule peut porter 20 caractéristiques au maximum.");
+      document.getElementById("formule-caracteristiques")?.focus();
       setEcriture(false);
       return;
     }
@@ -262,12 +264,14 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       const resultat = await reponse.json().catch(() => null);
       if (!reponse.ok) {
         setErreur(typeof resultat?.error === "string" ? resultat.error : "Le forfait n’a pas été enregistré.");
+        document.getElementById("formule-code")?.focus();
         return;
       }
       setFormulaire(null);
       await relire();
     } catch {
       setErreur("Le forfait n’a pas pu être enregistré. Vérifiez la connexion, puis réessayez.");
+      document.getElementById("formule-code")?.focus();
     } finally {
       setEcriture(false);
     }
@@ -318,7 +322,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       }
     >
 
-      {erreur ? <p className="notice warning" role="alert">{erreur}</p> : null}
+      {erreur ? <p className="notice warning" role="alert" id="formules-erreur">{erreur}</p> : null}
       {tronque ? (
         <p className="notice warning" role="status">
           Le catalogue dépasse la limite d’affichage. Seules les premières formules sont visibles; le compte des prestations et abonnements l’indique aussi lorsqu’il est tronqué.
@@ -326,12 +330,13 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       ) : null}
 
       {formulaire && peutGerer ? (
-        <form className={`stack ${styles.formulaire}`} onSubmit={(event) => void enregistrer(event)}>
+        <form className={`stack ${styles.formulaire}`} noValidate onSubmit={(event) => void enregistrer(event)}>
           <h3>{formulaire.id ? "Modifier le forfait" : "Nouveau forfait"}</h3>
           <div className={styles.grille}>
             <label>
               Code du forfait
               <input
+                id="formule-code"
                 required
                 minLength={2}
                 maxLength={64}
@@ -345,9 +350,12 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label>
               Nom
               <input
+                id="formule-nom"
                 required
                 minLength={3}
                 maxLength={120}
+                aria-invalid={erreur !== null && formulaire.name.trim().length < 3}
+                aria-describedby={erreur !== null && formulaire.name.trim().length < 3 ? "formules-erreur" : undefined}
                 value={formulaire.name}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, name: event.target.value })}
@@ -356,11 +364,15 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label>
               Entretien par période (F CFA)
               <input
+                id="formule-prix"
                 required
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={1000000}
                 step={1}
+                aria-invalid={erreur !== null && (!Number.isFinite(Number(formulaire.prix)) || Number(formulaire.prix) < 0 || !Number.isInteger(Number(formulaire.prix)))}
+                aria-describedby={erreur !== null && (!Number.isFinite(Number(formulaire.prix)) || Number(formulaire.prix) < 0 || !Number.isInteger(Number(formulaire.prix))) ? "formules-erreur" : undefined}
                 value={formulaire.prix}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, prix: event.target.value })}
@@ -369,10 +381,14 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label>
               Création du site, une fois (F CFA)
               <input
+                id="formule-prix-creation"
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={1000000}
                 step={1}
+                aria-invalid={erreur !== null && formulaire.prixCreation.trim() !== "" && (!Number.isFinite(Number(formulaire.prixCreation)) || Number(formulaire.prixCreation) < 0 || !Number.isInteger(Number(formulaire.prixCreation)))}
+                aria-describedby={erreur !== null && formulaire.prixCreation.trim() !== "" && (!Number.isFinite(Number(formulaire.prixCreation)) || Number(formulaire.prixCreation) < 0 || !Number.isInteger(Number(formulaire.prixCreation))) ? "formules-erreur" : undefined}
                 value={formulaire.prixCreation}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, prixCreation: event.target.value })}
@@ -383,6 +399,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label>
               Période
               <select
+                id="formule-periode"
                 value={formulaire.periode}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, periode: event.target.value as Formulaire["periode"] })}
@@ -394,11 +411,15 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label>
               Jours d’essai
               <input
+                id="formule-jours-essai"
                 required
                 type="number"
+                inputMode="numeric"
                 min={0}
                 max={365}
                 step={1}
+                aria-invalid={erreur !== null && !Number.isInteger(Number(formulaire.jours_essai))}
+                aria-describedby={erreur !== null && !Number.isInteger(Number(formulaire.jours_essai)) ? "formules-erreur" : undefined}
                 value={formulaire.jours_essai}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, jours_essai: event.target.value })}
@@ -408,6 +429,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label className={styles.large}>
               Description
               <textarea
+                id="formule-description"
                 rows={3}
                 maxLength={2000}
                 value={formulaire.description}
@@ -418,7 +440,10 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
             <label className={styles.large}>
               Caractéristiques, une par ligne
               <textarea
+                id="formule-caracteristiques"
                 rows={5}
+                aria-invalid={erreur !== null && formulaire.caracteristiques.split(/\r?\n/).map((ligne) => ligne.trim()).filter(Boolean).length > 20}
+                aria-describedby={erreur !== null && formulaire.caracteristiques.split(/\r?\n/).map((ligne) => ligne.trim()).filter(Boolean).length > 20 ? "formules-erreur" : undefined}
                 value={formulaire.caracteristiques}
                 disabled={ecriture}
                 onChange={(event) => setFormulaire({ ...formulaire, caracteristiques: event.target.value })}

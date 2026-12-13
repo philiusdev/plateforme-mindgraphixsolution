@@ -186,10 +186,19 @@ function AgencyOfferEditor({
       {open ? (
         <form
           className="stack"
+          noValidate
           onSubmit={async (event) => {
             event.preventDefault();
-            if (!valid) return;
+            if (!valid) {
+              document.getElementById(
+                title.length < 3 || title.length > 120 ? `offer-title-${offer.id}`
+                : description.length < 3 || description.length > 280 ? `offer-description-${offer.id}`
+                : `offer-price-${offer.id}`,
+              )?.focus();
+              return;
+            }
             if (await onSave(offer.id, draft)) setOpen(false);
+            else document.getElementById(`offer-title-${offer.id}`)?.focus();
           }}>
           <label htmlFor={`offer-title-${offer.id}`}>Titre</label>
           <input
@@ -197,6 +206,8 @@ function AgencyOfferEditor({
             required
             minLength={3}
             maxLength={120}
+            aria-invalid={!valid && (title.length < 3 || title.length > 120)}
+            aria-describedby={!valid ? `offer-erreur-${offer.id}` : undefined}
             value={draft.title}
             onChange={(event) => update({ title: event.target.value })}
           />
@@ -207,6 +218,8 @@ function AgencyOfferEditor({
             minLength={3}
             maxLength={280}
             rows={3}
+            aria-invalid={!valid && (description.length < 3 || description.length > 280)}
+            aria-describedby={!valid ? `offer-erreur-${offer.id}` : undefined}
             value={draft.description}
             onChange={(event) => update({ description: event.target.value })}
           />
@@ -237,18 +250,21 @@ function AgencyOfferEditor({
           <input
             id={`offer-price-${offer.id}`}
             type="number"
+            inputMode="numeric"
             min={1}
             max={1_000_000}
             step={1}
+            aria-invalid={!valid && !priceValid}
+            aria-describedby={!valid ? `offer-erreur-${offer.id}` : undefined}
             required={priceRequired}
             value={draft.price}
             onChange={(event) => update({ price: event.target.value })}
             disabled={draft.billingMode === "quote"}
             placeholder={draft.billingMode === "quote" ? "Déterminé lors du devis" : undefined}
           />
-          {!valid ? <p className="notice warning">Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum. Un tarif entier est requis pour un prix fixe ou un renouvellement.</p> : null}
+          {!valid ? <p className="notice warning" role="alert" id={`offer-erreur-${offer.id}`}>Titre : 3 à 120 caractères. Description : 3 à 280 caractères. Message : 500 caractères maximum. Un tarif entier est requis pour un prix fixe ou un renouvellement.</p> : null}
           <div className="tenant-row">
-            <button disabled={busy || !peutGerer || !valid || !changed} title={titreLectureSeule} type="submit">Enregistrer</button>
+            <button disabled={busy || !peutGerer || !valid || !changed} title={titreLectureSeule} type="submit">{busy ? "Enregistrement…" : "Enregistrer"}</button>
             <Bouton
               variante="text"
               type="button"
@@ -328,9 +344,21 @@ function ReglagesAgence({
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const [titre, setTitre] = useState("");
   const [description, setDescription] = useState("");
+  const [erreurOffre, setErreurOffre] = useState<{ champ: "titre" | "description" | "serveur"; texte: string } | null>(null);
 
   async function creerOffre(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (titre.trim().length < 3 || titre.trim().length > 120) {
+      setErreurOffre({ champ: "titre", texte: "Le titre doit contenir entre 3 et 120 caractères." });
+      document.getElementById("offer-title")?.focus();
+      return;
+    }
+    if (description.trim().length < 3 || description.trim().length > 280) {
+      setErreurOffre({ champ: "description", texte: "La description doit contenir entre 3 et 280 caractères." });
+      document.getElementById("offer-description")?.focus();
+      return;
+    }
+    setErreurOffre(null);
     const created = await onAction("POST", {
       kind: "offer",
       title: titre,
@@ -340,6 +368,9 @@ function ReglagesAgence({
     if (created) {
       setTitre("");
       setDescription("");
+    } else {
+      setErreurOffre({ champ: "serveur", texte: "L’offre n’a pas pu être ajoutée. Le motif renvoyé par le serveur est affiché en haut de la console." });
+      document.getElementById("offer-title")?.focus();
     }
   }
 
@@ -433,12 +464,13 @@ function ReglagesAgence({
       <PanneauConsole
         titre="Ajouter une offre"
         description="Apparaît dans « Nos autres services » sur tous les sites clients. Écrivez simplement, comme au commerçant.">
-        <form className="stack" onSubmit={creerOffre}>
+        <form className="stack" noValidate onSubmit={creerOffre}>
           <label htmlFor="offer-title">Titre de l’offre</label>
-          <input id="offer-title" required minLength={3} maxLength={120} disabled={!peutGerer} title={titreLectureSeule} value={titre} onChange={(event) => setTitre(event.target.value)} />
+          <input id="offer-title" required minLength={3} maxLength={120} disabled={!peutGerer} title={titreLectureSeule} value={titre} aria-invalid={erreurOffre?.champ === "titre" || erreurOffre?.champ === "serveur"} aria-describedby={erreurOffre ? "offer-erreur-creation" : undefined} onChange={(event) => { setTitre(event.target.value); setErreurOffre(null); }} />
           <label htmlFor="offer-description">Description courte</label>
-          <textarea id="offer-description" required minLength={3} maxLength={280} rows={3} disabled={!peutGerer} title={titreLectureSeule} value={description} onChange={(event) => setDescription(event.target.value)} />
-          <button className="ui-bouton" disabled={busy || !peutGerer} title={titreLectureSeule} type="submit">Ajouter l’offre</button>
+          <textarea id="offer-description" required minLength={3} maxLength={280} rows={3} disabled={!peutGerer} title={titreLectureSeule} value={description} aria-invalid={erreurOffre?.champ === "description"} aria-describedby={erreurOffre?.champ === "description" ? "offer-erreur-creation" : undefined} onChange={(event) => { setDescription(event.target.value); setErreurOffre(null); }} />
+          {erreurOffre ? <p className="notice warning" role="alert" id="offer-erreur-creation">{erreurOffre.texte}</p> : null}
+          <button className="ui-bouton" disabled={busy || !peutGerer} title={titreLectureSeule} type="submit">{busy ? "Ajout…" : "Ajouter l’offre"}</button>
         </form>
       </PanneauConsole>
 

@@ -359,6 +359,7 @@ function Champ({
   valeur,
   onChange,
   aide,
+  erreur,
   zone = false,
   type = "text",
   placeholder,
@@ -367,12 +368,16 @@ function Champ({
   valeur: string;
   onChange: (valeur: string) => void;
   aide?: string;
+  /** Erreur du champ : affichee en role alert et reliee par aria-describedby avec l'aide. */
+  erreur?: string;
   zone?: boolean;
-  type?: "text" | "email" | "url" | "number";
+  type?: "text" | "email" | "url" | "number" | "tel";
   placeholder?: string;
 }) {
   const id = useId();
   const aideId = `${id}-aide`;
+  const erreurId = `${id}-erreur`;
+  const decritPar = [aide ? aideId : null, erreur ? erreurId : null].filter(Boolean).join(" ") || undefined;
   return (
     <label className={styles.champ} htmlFor={id}>
       <span>{libelle}</span>
@@ -382,22 +387,30 @@ function Champ({
           rows={3}
           value={valeur}
           placeholder={placeholder}
-          aria-describedby={aide ? aideId : undefined}
+          aria-invalid={erreur !== undefined}
+          aria-describedby={decritPar}
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
         <input
           id={id}
           type={type}
+          inputMode={type === "tel" ? "tel" : type === "number" ? "numeric" : undefined}
           value={valeur}
           placeholder={placeholder}
-          aria-describedby={aide ? aideId : undefined}
+          aria-invalid={erreur !== undefined}
+          aria-describedby={decritPar}
           onChange={(event) => onChange(event.target.value)}
         />
       )}
       {aide ? (
         <small id={aideId} className="muted">
           {aide}
+        </small>
+      ) : null}
+      {erreur ? (
+        <small id={erreurId} role="alert" className="notice warning">
+          {erreur}
         </small>
       ) : null}
     </label>
@@ -715,10 +728,12 @@ function EditeurJson({
       brut = JSON.parse(texte);
     } catch {
       setErreur("Le document contient une erreur JSON. Corrigez-la avant de l’appliquer.");
+      document.getElementById("vitrine-json")?.focus();
       return;
     }
     if (!estObjet(brut)) {
       setErreur("Le document complet doit être un objet JSON.");
+      document.getElementById("vitrine-json")?.focus();
       return;
     }
     setErreur(null);
@@ -746,6 +761,7 @@ function EditeurJson({
       const brut: unknown = JSON.parse(await fichier.text());
       if (!estObjet(brut)) {
         setErreur("Le fichier importé doit contenir un objet JSON.");
+        globalThis.document.getElementById("vitrine-json")?.focus();
         return;
       }
       const document = normaliserContenuVitrine(brut);
@@ -755,6 +771,8 @@ function EditeurJson({
       onMessage("vert", "Le fichier JSON a été chargé dans le brouillon. Vérifiez-le avant de publier.");
     } catch {
       setErreur("Le fichier n’est pas un document JSON lisible.");
+      // `document` designe ici le contenu importe, pas le DOM global.
+      globalThis.document.getElementById("vitrine-json")?.focus();
     }
   }
 
@@ -766,7 +784,7 @@ function EditeurJson({
         ensuite cliquer sur « Enregistrer brouillon » puis « Publier ».
       </p>
       {erreur ? (
-        <p className="notice warning" role="alert">
+        <p className="notice warning" role="alert" id="vitrine-json-erreur">
           {erreur}
         </p>
       ) : null}
@@ -776,6 +794,8 @@ function EditeurJson({
           id="vitrine-json"
           rows={28}
           spellCheck={false}
+          aria-invalid={erreur !== null}
+          aria-describedby={erreur ? "vitrine-json-erreur" : undefined}
           value={texte}
           onChange={(event) => setTexte(event.target.value)}
         />
@@ -793,6 +813,7 @@ function EditeurJson({
               setErreur(null);
             } catch {
               setErreur("Le document contient une erreur JSON : il ne peut pas être formaté.");
+              document.getElementById("vitrine-json")?.focus();
             }
           }}
         >
@@ -1431,7 +1452,7 @@ function EditeurVitrine({
             <Champ libelle="Ville" valeur={contenu.agency.city} onChange={(valeur) => maj(["agency", "city"], valeur)} />
             <Champ libelle="Pays" valeur={contenu.agency.country} onChange={(valeur) => maj(["agency", "country"], valeur)} />
             <Champ libelle="E-mail public" type="email" valeur={contenu.agency.email} onChange={(valeur) => maj(["agency", "email"], valeur)} />
-            <Champ libelle="Téléphone public" valeur={contenu.agency.phone} onChange={(valeur) => maj(["agency", "phone"], valeur)} />
+            <Champ libelle="Téléphone public" type="tel" valeur={contenu.agency.phone} onChange={(valeur) => maj(["agency", "phone"], valeur)} />
             <Champ libelle="Adresse" valeur={contenu.agency.address} onChange={(valeur) => maj(["agency", "address"], valeur)} />
             <Champ libelle="Horaires" valeur={contenu.agency.hours} onChange={(valeur) => maj(["agency", "hours"], valeur)} />
             <Champ libelle="Domaine" valeur={contenu.agency.domain} onChange={(valeur) => maj(["agency", "domain"], valeur)} />

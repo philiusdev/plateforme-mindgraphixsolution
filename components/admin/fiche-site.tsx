@@ -244,6 +244,7 @@ export function FicheSite({
   const [projetLiaison, setProjetLiaison] = useState("");
   const [sauvegardeLiaison, setSauvegardeLiaison] = useState(false);
   const [erreurLiaison, setErreurLiaison] = useState<string | null>(null);
+  const [champErreurLiaison, setChampErreurLiaison] = useState<"adresse" | "depot" | "projet" | null>(null);
   const [infoLiaison, setInfoLiaison] = useState<string | null>(null);
   // Suggestions detectees (projet Vercel / depot GitHub), lues paresseusement
   // a l'ouverture de la section Developpement quand un champ n'est pas lie —
@@ -456,6 +457,7 @@ export function FicheSite({
     evenement.preventDefault();
     if (!site || !detail || sauvegardeLiaison) return;
     setErreurLiaison(null);
+    setChampErreurLiaison(null);
     setInfoLiaison(null);
     const corps: Record<string, string> = {};
 
@@ -467,6 +469,8 @@ export function FicheSite({
             ? "L’adresse publique doit être une URL HTTPS réelle (pas d’adresse en .invalid)."
             : "L’adresse publique ne peut pas être effacée ici : indiquez la nouvelle adresse HTTPS réelle.",
         );
+        setChampErreurLiaison("adresse");
+        document.getElementById("liaison-adresse")?.focus();
         return;
       }
       Object.assign(corps, construit);
@@ -479,6 +483,8 @@ export function FicheSite({
             ? "Le dépôt doit être au format propriétaire/dépôt."
             : "Le dépôt ne peut pas être effacé ici : indiquez le nouveau dépôt ou laissez la valeur en place.",
         );
+        setChampErreurLiaison("depot");
+        document.getElementById("liaison-depot")?.focus();
         return;
       }
       Object.assign(corps, construit);
@@ -491,12 +497,15 @@ export function FicheSite({
             ? "L’identifiant du projet Vercel doit commencer par « prj_ »."
             : "Le projet Vercel ne peut pas être effacé ici : indiquez le nouvel identifiant ou laissez la valeur en place.",
         );
+        setChampErreurLiaison("projet");
+        document.getElementById("liaison-projet")?.focus();
         return;
       }
       Object.assign(corps, construit);
     }
     if (Object.keys(corps).length === 0) {
       setErreurLiaison("Aucune modification à enregistrer.");
+      document.getElementById("liaison-adresse")?.focus();
       return;
     }
 
@@ -512,6 +521,7 @@ export function FicheSite({
       onLiaisonMiseAJour?.();
     } catch (cause) {
       setErreurLiaison(cause instanceof Error ? cause.message : "La liaison n’a pas été enregistrée.");
+      document.getElementById("liaison-adresse")?.focus();
     } finally {
       setSauvegardeLiaison(false);
     }
@@ -1343,13 +1353,16 @@ export function FicheSite({
                     {avertissement}
                   </p>
                 ))}
-                <form className={styles.liaisonFormulaire} onSubmit={(evenement) => void enregistrerLiaison(evenement)}>
+                <form className={styles.liaisonFormulaire} noValidate onSubmit={(evenement) => void enregistrerLiaison(evenement)}>
                   <fieldset className={styles.liaisonChamps} disabled={permissions?.sites_manage !== true}>
                     <label className={styles.liaisonChamp} htmlFor="liaison-adresse">
                       <span>Adresse publique</span>
                       <input
                         id="liaison-adresse"
                         type="url"
+                        inputMode="url"
+                        aria-invalid={champErreurLiaison === "adresse"}
+                        aria-describedby={champErreurLiaison === "adresse" ? "liaison-erreur" : undefined}
                         autoComplete="off"
                         spellCheck={false}
                         placeholder="https://www.client.com"
@@ -1362,6 +1375,8 @@ export function FicheSite({
                       <input
                         id="liaison-depot"
                         type="text"
+                        aria-invalid={champErreurLiaison === "depot"}
+                        aria-describedby={champErreurLiaison === "depot" ? "liaison-erreur" : undefined}
                         autoComplete="off"
                         spellCheck={false}
                         placeholder="proprietaire/depot"
@@ -1374,6 +1389,8 @@ export function FicheSite({
                       <input
                         id="liaison-projet"
                         type="text"
+                        aria-invalid={champErreurLiaison === "projet"}
+                        aria-describedby={champErreurLiaison === "projet" ? "liaison-erreur" : undefined}
                         autoComplete="off"
                         spellCheck={false}
                         placeholder="prj_…"
@@ -1382,7 +1399,7 @@ export function FicheSite({
                       />
                     </label>
                   </fieldset>
-                  {erreurLiaison ? <p className="notice error" role="alert">{erreurLiaison}</p> : null}
+                  {erreurLiaison ? <p className="notice error" role="alert" id="liaison-erreur">{erreurLiaison}</p> : null}
                   {infoLiaison ? <p className="notice success" role="status">{infoLiaison}</p> : null}
                   <div className={styles.actionsSite}>
                     <button

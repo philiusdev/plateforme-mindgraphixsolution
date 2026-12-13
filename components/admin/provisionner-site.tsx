@@ -842,14 +842,27 @@ export function ProvisionnerSite({
 
     if (!adminEmail.trim()) {
       setError("Veuillez renseigner l’adresse e-mail du responsable.");
+      document.getElementById("provisionner-email")?.focus();
       return;
     }
     if (modeDepotExistant && !compteGitHubSelectionne) {
       setError("Connectez ou sélectionnez un compte GitHub accessible avant d’ajouter ce dépôt.");
+      document.getElementById("provisionner-compte-github")?.focus();
       return;
     }
     if (modeDepotExistant && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(depotGithubExistant.trim())) {
       setError("Saisissez le dépôt au format propriétaire/dépôt.");
+      document.getElementById("provisionner-compte-github")?.focus();
+      return;
+    }
+    if (slug.trim() && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim())) {
+      setError("L’identifiant technique doit contenir des minuscules, des chiffres et des tirets.");
+      document.getElementById("provisionner-identifiant")?.focus();
+      return;
+    }
+    if (!modeDepotExistant && siteUrl.trim() && !/^https:\/\/.+/.test(siteUrl.trim())) {
+      setError("Saisissez une adresse publique commençant par https://.");
+      document.getElementById("provisionner-adresse")?.focus();
       return;
     }
 
@@ -992,6 +1005,7 @@ export function ProvisionnerSite({
       onProvisioned();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Une erreur est survenue lors de la création.");
+      document.getElementById("provisionner-nom-client")?.focus();
     } finally {
       setBusy(false);
     }
@@ -1042,7 +1056,7 @@ export function ProvisionnerSite({
 
         <div className={styles.corps}>
           {error && (
-            <div className="notice warning" role="alert">
+            <div className="notice warning" role="alert" id="provisionner-erreur">
               <p>{error}</p>
               <button className="text-button" type="button" disabled={busy} onClick={() => void provisionner()}>
                 Réessayer
@@ -1253,12 +1267,13 @@ export function ProvisionnerSite({
 
               <div className={styles.cles}>
                 <div className={styles.clesTete}>
-                  <span>Clés API du site client</span>
+                  <label htmlFor="cles-api-site">Clés API du site client</label>
                   <button className="text-button" type="button" onClick={() => void copierIdentifiants()}>
                     {copied ? "✓ Copié" : "Copier"}
                   </button>
                 </div>
                 <textarea
+                  id="cles-api-site"
                   readOnly
                   rows={2}
                   value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`}
@@ -1271,7 +1286,7 @@ export function ProvisionnerSite({
           )}
 
           {!busy && !credential && (
-            <form id="form-provisionner-client" className={styles.formulaire} onSubmit={(e) => void provisionner(e)}>
+            <form id="form-provisionner-client" className={styles.formulaire} noValidate onSubmit={(e) => void provisionner(e)}>
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
                   <h3>Client</h3>
@@ -1281,9 +1296,12 @@ export function ProvisionnerSite({
                   <label className={styles.champ}>
                     Nom du client ou de l’entreprise
                     <input
+                      id="provisionner-nom-client"
                       required
                       minLength={2}
                       maxLength={120}
+                      aria-invalid={error !== null && name.trim().length < 2}
+                      aria-describedby={error !== null && name.trim().length < 2 ? "provisionner-erreur" : undefined}
                       value={name}
                       onChange={(e) => modifierNom(e.target.value)}
                       placeholder="Faso Mode SARL"
@@ -1322,6 +1340,7 @@ export function ProvisionnerSite({
                         Connecteur GitHub
                         <span className={styles.selecteurNatif}>
                           <select
+                            id="provisionner-compte-github"
                             required
                             value={compteGitHubSelectionne}
                             onChange={(event) => {
@@ -1592,8 +1611,11 @@ export function ProvisionnerSite({
                   <label className={styles.champ}>
                     Identifiant technique
                     <input
+                      id="provisionner-identifiant"
                       required
                       pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                      aria-invalid={error !== null && slug.trim() !== "" && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim())}
+                      aria-describedby={error !== null && slug.trim() !== "" && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim()) ? "provisionner-erreur" : undefined}
                       value={slug}
                       onChange={(e) => modifierIdentifiantClient(e.target.value)}
                       placeholder="faso-mode"
@@ -1602,8 +1624,11 @@ export function ProvisionnerSite({
                   <label className={styles.champ}>
                     E-mail du responsable client
                     <input
+                      id="provisionner-email"
                       type="email"
                       required
+                      aria-invalid={error !== null && !/^[^\s@]+@[^\s@]+$/.test(adminEmail.trim())}
+                      aria-describedby={error !== null && !/^[^\s@]+@[^\s@]+$/.test(adminEmail.trim()) ? "provisionner-erreur" : undefined}
                       value={adminEmail}
                       onChange={(e) => setAdminEmail(e.target.value)}
                       placeholder="directeur@fasomode.com"
@@ -1614,6 +1639,7 @@ export function ProvisionnerSite({
                   <label className={styles.champ}>
                     {modeDepotExistant ? "Adresse publique du site (facultative)" : "Adresse HTTPS du portail client"}
                     <input
+                      id="provisionner-adresse"
                       type="url"
                       inputMode="url"
                       autoComplete="url"

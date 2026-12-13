@@ -99,6 +99,8 @@ export function PanneauAdmins({
   const [taillePageMembres, setTaillePageMembres] = useState(20);
   const [actualisationMembres, setActualisationMembres] = useState(0);
   const [nouveauClient, setNouveauClient] = useState({ nom: "", slug: "" });
+  const [erreurNouveauClient, setErreurNouveauClient] = useState<{ champ: "nom" | "slug"; texte: string } | null>(null);
+  const [erreurNomination, setErreurNomination] = useState<string | null>(null);
   const [ficheClient, setFicheClient] = useState<{ userId: string; libelle?: string } | null>(null);
   const [registre, setRegistre] = useState<{
     cle: string;
@@ -277,26 +279,39 @@ export function PanneauAdmins({
         description="Créez l’espace dans MGS. Votre compte devient son propriétaire initial ; les autres accès se gèrent ensuite dans le registre.">
         <form
           className={`stack ${styles.formulaireNomination}`}
+          noValidate
           onSubmit={(evenement) => {
             evenement.preventDefault();
             const nom = nouveauClient.nom.trim();
             const slug = nouveauClient.slug.trim().toLowerCase();
-            if (!nom || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return;
+            if (!nom) {
+              setErreurNouveauClient({ champ: "nom", texte: "Indiquez le nom du client." });
+              document.getElementById("nouveau-client-nom")?.focus();
+              return;
+            }
+            if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+              setErreurNouveauClient({ champ: "slug", texte: "L’identifiant public doit contenir des minuscules, des chiffres et des tirets." });
+              document.getElementById("nouveau-client-slug")?.focus();
+              return;
+            }
+            setErreurNouveauClient(null);
             void onCreateTenant(nom, slug).then((reussi) => {
               if (reussi) setNouveauClient({ nom: "", slug: "" });
+              else document.getElementById("nouveau-client-nom")?.focus();
             });
           }}>
           <div className={styles.champsNomination}>
             <label htmlFor="nouveau-client-nom">
               Nom du client
-              <input id="nouveau-client-nom" required maxLength={120} placeholder="Ex. Atelier Koudougou" value={nouveauClient.nom} onChange={(evenement) => setNouveauClient((valeur) => ({ ...valeur, nom: evenement.target.value }))} />
+              <input id="nouveau-client-nom" required maxLength={120} placeholder="Ex. Atelier Koudougou" aria-invalid={erreurNouveauClient?.champ === "nom"} aria-describedby={erreurNouveauClient?.champ === "nom" ? "nouveau-client-erreur" : undefined} value={nouveauClient.nom} onChange={(evenement) => { setNouveauClient((valeur) => ({ ...valeur, nom: evenement.target.value })); setErreurNouveauClient(null); }} />
             </label>
             <label htmlFor="nouveau-client-slug">
               Identifiant public
-              <input id="nouveau-client-slug" required maxLength={64} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="atelier-koudougou" value={nouveauClient.slug} onChange={(evenement) => setNouveauClient((valeur) => ({ ...valeur, slug: evenement.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-{2,}/g, "-").replace(/^-|-$/g, "") }))} />
+              <input id="nouveau-client-slug" required maxLength={64} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="atelier-koudougou" aria-invalid={erreurNouveauClient?.champ === "slug"} aria-describedby={erreurNouveauClient?.champ === "slug" ? "nouveau-client-erreur" : undefined} value={nouveauClient.slug} onChange={(evenement) => { setNouveauClient((valeur) => ({ ...valeur, slug: evenement.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-{2,}/g, "-").replace(/^-|-$/g, "") })); setErreurNouveauClient(null); }} />
             </label>
             <button type="submit" disabled={busy || !nouveauClient.nom.trim() || !nouveauClient.slug.trim()}>Créer l’espace client</button>
           </div>
+          {erreurNouveauClient ? <p className="notice warning" role="alert" id="nouveau-client-erreur">{erreurNouveauClient.texte}</p> : null}
         </form>
       </PanneauConsole>
       <GrilleKpi auto>
@@ -397,14 +412,22 @@ export function PanneauAdmins({
 
             <form
               className={`stack ${styles.formulaireNomination}`}
+              noValidate
               onSubmit={(evenement) => {
                 evenement.preventDefault();
                 const adresse = (saisies[espaceActif.id] ?? "").trim();
-                if (!adresse) return;
+                if (!/^[^\s@]+@[^\s@]+$/.test(adresse)) {
+                  setErreurNomination("Indiquez une adresse e-mail valide.");
+                  document.getElementById(`email-${espaceActif.id}`)?.focus();
+                  return;
+                }
+                setErreurNomination(null);
                 void onNomme(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
                   if (reussi) {
                     setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
                     setActualisationMembres((valeur) => valeur + 1);
+                  } else {
+                    document.getElementById(`email-${espaceActif.id}`)?.focus();
                   }
                 });
               }}>
@@ -422,9 +445,12 @@ export function PanneauAdmins({
                     maxLength={254}
                     placeholder="prenom.nom@exemple.com"
                     value={saisies[espaceActif.id] ?? ""}
-                    onChange={(evenement) =>
-                      setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }))
-                    }
+                    aria-invalid={erreurNomination !== null}
+                    aria-describedby={erreurNomination !== null ? `nomination-erreur-${espaceActif.id}` : undefined}
+                    onChange={(evenement) => {
+                      setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: evenement.target.value }));
+                      setErreurNomination(null);
+                    }}
                   />
                 </label>
                 <label htmlFor={`role-${espaceActif.id}`}>
@@ -450,7 +476,12 @@ export function PanneauAdmins({
                     disabled={busy}
                     onClick={() => {
                       const adresse = (saisies[espaceActif.id] ?? "").trim();
-                      if (!adresse) return;
+                      if (!/^[^\s@]+@[^\s@]+$/.test(adresse)) {
+                        setErreurNomination("Indiquez une adresse e-mail valide.");
+                        document.getElementById(`email-${espaceActif.id}`)?.focus();
+                        return;
+                      }
+                      setErreurNomination(null);
                       void onInvite(espaceActif.id, adresse, droits[espaceActif.id] ?? "admin").then((reussi) => {
                         if (reussi) setSaisies((actuelles) => ({ ...actuelles, [espaceActif.id]: "" }));
                       }).catch((cause: unknown) => {
@@ -461,6 +492,7 @@ export function PanneauAdmins({
                   </button>
                 </div>
               </div>
+              {erreurNomination ? <p className="notice warning" role="alert" id={`nomination-erreur-${espaceActif.id}`}>{erreurNomination}</p> : null}
               <p className={styles.aideNomination}>
                 L’invitation envoie un e-mail avec un lien valable 7 jours, à usage unique ;
                 l’accès est créé quand la personne ouvre le lien. « Nommer » crée l’accès tout de suite.

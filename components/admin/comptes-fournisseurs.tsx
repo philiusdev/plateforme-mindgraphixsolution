@@ -176,6 +176,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
       onChange();
     } catch (cause) {
       setErreur(cause instanceof Error ? cause.message : "Le mode de publication n’a pas pu être enregistré.");
+      document.getElementById("mode-unique")?.focus();
     } finally {
       setOccupe(false);
       setConfirmationOuverte(false);
@@ -191,29 +192,29 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
           : "Chaque administrateur publie et déploie sur ses propres comptes connectés, ou sur ceux de la plateforme."}
       </p>
       {etat.peut_gerer_mode && (
-        <form className={styles.formulaireMode} onSubmit={demanderEnregistrement}>
+        <form className={styles.formulaireMode} noValidate onSubmit={demanderEnregistrement}>
           <label className={styles.caseACocher}>
-            <input type="radio" name="mode-publication" checked={mode === "individuel"} onChange={() => setMode("individuel")} />
+            <input id="mode-individuel" type="radio" name="mode-publication" checked={mode === "individuel"} onChange={() => setMode("individuel")} />
             Comptes individuels de chaque administrateur
           </label>
           <label className={styles.caseACocher}>
-            <input type="radio" name="mode-publication" checked={mode === "unique"} onChange={() => setMode("unique")} />
+            <input id="mode-unique" type="radio" name="mode-publication" checked={mode === "unique"} onChange={() => setMode("unique")} />
             Un compte GitHub et Vercel unique pour tous les sites et opérations
           </label>
           {mode === "unique" && (
             <div className={styles.choixUniques}>
-              <label>
+              <label htmlFor="mode-compte-github">
                 Compte GitHub unique
-                <select value={github} onChange={(event) => setGithub(event.target.value)}>
+                <select id="mode-compte-github" value={github} aria-invalid={erreur !== null} aria-describedby={erreur !== null ? "mode-erreur" : undefined} onChange={(event) => setGithub(event.target.value)}>
                   <option value="">Jeton de la plateforme (MGS_GITHUB_TOKEN)</option>
                   {comptes("github").map((compte) => (
                     <option key={compte.id} value={compte.id}>@{compte.account_login} · {compte.admin_email}</option>
                   ))}
                 </select>
               </label>
-              <label>
+              <label htmlFor="mode-compte-vercel">
                 Compte Vercel unique
-                <select value={vercel} onChange={(event) => setVercel(event.target.value)}>
+                <select id="mode-compte-vercel" value={vercel} aria-invalid={erreur !== null} aria-describedby={erreur !== null ? "mode-erreur" : undefined} onChange={(event) => setVercel(event.target.value)}>
                   <option value="">Jeton de la plateforme (MGS_VERCEL_TOKEN)</option>
                   {comptes("vercel").map((compte) => (
                     <option key={compte.id} value={compte.id}>{compte.team_slug ?? `@${compte.account_login}`} · {compte.admin_email}</option>
@@ -222,7 +223,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
               </label>
             </div>
           )}
-          {erreur && <p className="notice error" role="alert">{erreur}</p>}
+          {erreur && <p className="notice error" role="alert" id="mode-erreur">{erreur}</p>}
           <button type="submit" className="ui-bouton" disabled={occupe}>
             {occupe ? "Enregistrement…" : "Enregistrer le mode"}
           </button>
@@ -762,6 +763,7 @@ function EditeurDepotCompte({
 }) {
   const [branche, setBranche] = useState(() => brancheParDefaut(email));
   const [brancheValidee, setBrancheValidee] = useState(branche);
+  const [erreurBranche, setErreurBranche] = useState<string | null>(null);
   const [pr, setPr] = useState<string | null>(null);
   const [cloneInfo, setCloneInfo] = useState<string | null>(null);
   const adaptateur = useMemo(
@@ -815,19 +817,32 @@ function EditeurDepotCompte({
               Cloner en local
             </button>
             {peutModifier ? (
-              <form className={styles.branche} onSubmit={(event) => { event.preventDefault(); setBrancheValidee(branche.trim()); }}>
+              <form className={styles.branche} noValidate onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!/^mgs\/collaboration\/[A-Za-z0-9._\-/]+$/.test(branche.trim())) {
+                    setErreurBranche("La branche doit commencer par « mgs/collaboration/ » et ne contenir que des lettres, des chiffres, des points, des tirets, des soulignés et des barres obliques.");
+                    document.getElementById("branche-collaboration")?.focus();
+                    return;
+                  }
+                  setErreurBranche(null);
+                  setBrancheValidee(branche.trim());
+                }}>
                 <input
+                  id="branche-collaboration"
                   aria-label="Branche de collaboration"
                   value={branche}
                   maxLength={200}
                   pattern="mgs/collaboration/[A-Za-z0-9._\-/]+"
-                  onChange={(event) => setBranche(event.target.value)}
+                  aria-invalid={erreurBranche !== null}
+                  aria-describedby={erreurBranche !== null ? "branche-erreur" : undefined}
+                  onChange={(event) => { setBranche(event.target.value); setErreurBranche(null); }}
                 />
                 <button type="submit" className="ui-bouton-fantome" disabled={branche.trim() === brancheValidee}>Changer</button>
                 <button type="button" className="ui-bouton-fantome" onClick={() => void proposer()}>Proposer une pull request</button>
               </form>
             ) : null}
             {cloneInfo ? <span className="muted" role="status">{cloneInfo}</span> : null}
+            {erreurBranche ? <span className="notice error" role="alert" id="branche-erreur">{erreurBranche}</span> : null}
           </>
         }
       />

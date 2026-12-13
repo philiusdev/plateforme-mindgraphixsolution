@@ -415,6 +415,7 @@ function CarteOpenRouter({
   const [nouvelleCle, setNouvelleCle] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [erreurCle, setErreurCle] = useState(false);
   const [succes, setSucces] = useState<string | null>(null);
   // Repli sans `confirmer` du parent : la meme boite, en local, plutot que
   // le `window.confirm` natif sur une ecriture serveur.
@@ -441,6 +442,7 @@ function CarteOpenRouter({
   async function envoyer(methode: "PUT" | "DELETE"): Promise<void> {
     setEnCours(true);
     setErreur(null);
+    setErreurCle(false);
     setSucces(null);
     try {
       const reponseServeur = await fetchAvecReauthentification(
@@ -467,6 +469,8 @@ function CarteOpenRouter({
               : "L'effacement de la clé du centre a échoué.",
           ),
         );
+        setErreurCle(methode === "PUT");
+        document.getElementById(methode === "PUT" ? "openrouter-cle" : "openrouter-modele")?.focus();
         return;
       }
       // Acceptation du serveur : la cle tapee est videe, jamais conservee.
@@ -483,6 +487,8 @@ function CarteOpenRouter({
           ? "L'enregistrement de la configuration a échoué."
           : "L'effacement de la clé du centre a échoué.",
       );
+      setErreurCle(methode === "PUT");
+      document.getElementById(methode === "PUT" ? "openrouter-cle" : "openrouter-modele")?.focus();
     } finally {
       setEnCours(false);
     }
@@ -530,6 +536,7 @@ function CarteOpenRouter({
         </div>
       </dl>
       <form
+        noValidate
         className={styles.openRouterForm}
         onSubmit={(evenement) => {
           evenement.preventDefault();
@@ -552,6 +559,8 @@ function CarteOpenRouter({
             id="openrouter-cle"
             type="password"
             autoComplete="off"
+            aria-invalid={erreurCle}
+            aria-describedby={erreurCle ? "openrouter-erreur" : undefined}
             value={nouvelleCle}
             onChange={(evenement) => setNouvelleCle(evenement.target.value)}
             placeholder="Saisie uniquement — jamais affichée ensuite"
@@ -563,7 +572,7 @@ function CarteOpenRouter({
             variante="primary"
             chargement={enCours}
             desactive={Object.keys(aEnvoyer).length === 0}>
-            Enregistrer
+            {enCours ? "Enregistrement…" : "Enregistrer"}
           </Bouton>
           {reponse?.source === "centre" ? (
             <Bouton
@@ -577,7 +586,7 @@ function CarteOpenRouter({
         </div>
       </form>
       {erreur ? (
-        <p className="notice error" role="alert">
+        <p className="notice error" role="alert" id="openrouter-erreur">
           {erreur}
         </p>
       ) : null}

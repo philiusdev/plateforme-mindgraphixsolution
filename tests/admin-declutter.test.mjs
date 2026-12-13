@@ -39,7 +39,7 @@ test("declutter : un titre, une action pleine par ecran touche", () => {
 
   const journal = lire("../components/admin-journal.tsx");
   assert.match(journal, /className="ui-bouton-fantome"[\s\S]{0,300}>\s*Réessayer\s*</);
-  assert.match(journal, /<button type="submit" className="ui-bouton">\s*Filtrer/);
+  assert.match(journal, /<button type="submit" className="ui-bouton" disabled=\{chargement\}>\s*\{chargement \? "Filtrage…" : "Filtrer"\}/);
   assert.match(journal, /onClick=\{exporterJournal\}/);
   assert.match(journal, /onClick=\{effacerFiltres\}/);
 });

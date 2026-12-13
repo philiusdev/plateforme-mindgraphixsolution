@@ -755,6 +755,7 @@ export function PanneauSites({
       if (enregistre) fermerEdition();
     } catch (cause) {
       setErreurEdition(cause instanceof Error ? cause.message : "La modification n’a pas été enregistrée.");
+      document.getElementById("edition-site-valeur")?.focus();
     } finally {
       setSauvegardeEdition(false);
     }
@@ -2407,7 +2408,7 @@ export function PanneauSites({
               aria-modal="true"
               aria-labelledby="edition-site-titre"
               tabIndex={-1}>
-              <form className={styles.dialogueForm} onSubmit={(evenement) => void enregistrerEdition(evenement)}>
+              <form className={styles.dialogueForm} noValidate onSubmit={(evenement) => void enregistrerEdition(evenement)}>
               <div className={styles.dialogueEntete}>
                 <span className={styles.dialogueIcone}>
                   {edition.champ === "nom" ? (
@@ -2456,6 +2457,12 @@ export function PanneauSites({
                   autoFocus
                   id="edition-site-valeur"
                   className={styles.champInput}
+                  inputMode={edition.champ === "adresse" ? "url" : undefined}
+                  aria-invalid={erreurEdition !== null}
+                  aria-describedby={[
+                    (edition.champ === "depot" || edition.champ === "projet" || (edition.champ === "adresse" && edition.viaLiaison)) ? "edition-site-aide" : null,
+                    erreurEdition ? "edition-site-erreur" : null,
+                  ].filter(Boolean).join(" ") || undefined}
                   type={
                     edition.champ === "nom" || edition.champ === "depot" || edition.champ === "projet"
                       ? "text"
@@ -2489,7 +2496,7 @@ export function PanneauSites({
                 {(edition.champ === "depot" ||
                   edition.champ === "projet" ||
                   (edition.champ === "adresse" && edition.viaLiaison)) && (
-                  <span className={styles.dateMeta}>
+                  <span className={styles.dateMeta} id="edition-site-aide">
                     {edition.champ === "adresse"
                       ? "URL HTTPS réelle, sans .invalid — vérifiée par la plateforme à l’enregistrement."
                       : edition.champ === "depot"
@@ -2497,7 +2504,7 @@ export function PanneauSites({
                         : "Identifiant prj_… d’un projet existant — vérifié auprès de Vercel à l’enregistrement."}
                   </span>
                 )}
-                {erreurEdition && <p className={styles.erreurEdition}>{erreurEdition}</p>}
+                {erreurEdition && <p className={styles.erreurEdition} role="alert" id="edition-site-erreur">{erreurEdition}</p>}
               </div>
 
               <div className={styles.dialoguePied}>

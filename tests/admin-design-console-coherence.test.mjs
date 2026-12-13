@@ -71,8 +71,8 @@ test("2 : Argent — impayees en premier bloc, puis encaissement, abonnements/fo
   assert.ok(impayees < preuves && preuves < abonnements, "impayees, puis encaissement, puis abonnements");
   assert.ok(abonnements < formules && formules < souscrire && souscrire < emettre, "forfaits avant emettre/souscrire");
   // Une seule pleine : le reglement (preuves) la garde, les deux creations passent en secondary.
-  assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Créer l’abonnement<\/Bouton>/);
-  assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Émettre la facture<\/Bouton>/);
+  assert.match(billing, /<Bouton variante="secondary" chargement=\{busy\} disabled=\{busy\} type="submit">\{busy \? "Création…" : "Créer l’abonnement"\}<\/Bouton>/);
+  assert.match(billing, /<Bouton variante="secondary" chargement=\{busy\} disabled=\{busy\} type="submit">\{busy \? "Émission…" : "Émettre la facture"\}<\/Bouton>/);
   const preuvesSource = lire("../components/admin-preuves-paiement.tsx");
   assert.match(preuvesSource, /<Bouton type="submit" disabled=\{[^>]*>\s*\n?\s*\{comptoirOccupe \? "Enregistrement…" : "Enregistrer le règlement"\}/);
   assert.doesNotMatch(preuvesSource, /<Bouton[^>]*>Actualiser<\/Bouton>/);

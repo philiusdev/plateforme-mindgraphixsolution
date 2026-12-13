@@ -237,6 +237,7 @@ export function AdminRegistre() {
    * tout seul est un avertissement qui n'a pas ete lu.
    */
   const [alerte, setAlerte] = useState<string | null>(null);
+  const [erreurAjout, setErreurAjout] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<(typeof ROLES_REGISTRE_DISPONIBLES)[number]>("read_only");
@@ -307,10 +308,16 @@ export function AdminRegistre() {
     (evenement: FormEvent) => {
       evenement.preventDefault();
       if (ajoutEnCours || !registre) return;
+      if (!/^[^\s@]+@[^\s@]+$/.test(email.trim())) {
+        setErreurAjout("Indiquez une adresse e-mail valide.");
+        document.getElementById(`${idFormulaire}-email`)?.focus();
+        return;
+      }
+      setErreurAjout(null);
       setAInscrire({ email: email.trim(), role: { valeur: role, ...DESCRIPTION_ROLE[role] } });
       setAlerte(null);
     },
-    [ajoutEnCours, email, registre, role],
+    [ajoutEnCours, email, registre, role, idFormulaire],
   );
 
   const confirmerInscription = useCallback(async () => {
@@ -508,6 +515,7 @@ export function AdminRegistre() {
     const raison = raisonTotp.trim();
     if (raison.length < 20) {
       setAlerte("La raison doit comporter au moins 20 caractères.");
+      document.getElementById(`${idFormulaire}-raison-totp`)?.focus();
       return;
     }
     setReinitTotpEnCours(true);
@@ -548,7 +556,7 @@ export function AdminRegistre() {
     } finally {
       setReinitTotpEnCours(false);
     }
-  }, [aReinitialiserTotp, raisonTotp, recharger, reinitTotpEnCours]);
+  }, [aReinitialiserTotp, raisonTotp, recharger, reinitTotpEnCours, idFormulaire]);
 
   const effacerMessage = useCallback((id: number) => {
     setMessages((courants) => courants.filter((message) => message.id !== id));
@@ -851,7 +859,7 @@ export function AdminRegistre() {
       <PanneauConsole
         titre="Inscrire un compte"
         description="L’inscription donne un accès immédiat : elle n’attend ni validation ni double inscription.">
-      <form className={styles.ajout} onSubmit={ajouter}>
+      <form className={styles.ajout} noValidate onSubmit={ajouter}>
         <div className={styles.champsAjout}>
           <div className={styles.champ}>
             <label htmlFor={`${idFormulaire}-email`}>Adresse e-mail</label>
@@ -860,9 +868,11 @@ export function AdminRegistre() {
               type="email"
               required
               autoComplete="off"
+              aria-invalid={erreurAjout !== null}
+              aria-describedby={erreurAjout !== null ? `${idFormulaire}-ajout-erreur` : undefined}
               value={email}
               placeholder="prenom.nom@exemple.com"
-              onChange={(evenement) => setEmail(evenement.target.value)}
+              onChange={(evenement) => { setEmail(evenement.target.value); setErreurAjout(null); }}
             />
           </div>
           <div className={styles.champ}>
@@ -885,6 +895,7 @@ export function AdminRegistre() {
             {ajoutEnCours ? "Inscription…" : "Inscrire"}
           </button>
         </div>
+        {erreurAjout ? <p className={styles.alerte} role="alert" id={`${idFormulaire}-ajout-erreur`}>{erreurAjout}</p> : null}
         <p className={styles.precision}>
           <span className={styles.precisionRole}>{niveauChoisi.libelle}</span> — {niveauChoisi.description} L’inscription
           donne un accès immédiat : elle n’attend ni validation ni double inscription.
@@ -1005,7 +1016,7 @@ export function AdminRegistre() {
         description="Choisissez un code provisoire et transmettez-le au titulaire par un canal privé. Le titulaire pourra ensuite le modifier depuis son compte."
         onClose={fermerReinitialisation}
         closeDisabled={reinitialisationEnCours}>
-        <form className={styles.ajout} onSubmit={(evenement) => void reinitialiserCode(evenement)}>
+        <form className={styles.ajout} noValidate onSubmit={(evenement) => void reinitialiserCode(evenement)}>
           <div className={styles.champ}>
             <CodeSegmente
               legende="Nouveau code personnel (8 caractères)"
@@ -1054,7 +1065,7 @@ export function AdminRegistre() {
         description="Le secret TOTP et les codes de secours seront supprimés, et toutes les sessions de ce compte seront fermées. Le titulaire devra ré-enrôler son application à la prochaine connexion. Votre propre code personnel sera demandé."
         onClose={fermerReinitialisationTotp}
         closeDisabled={reinitTotpEnCours}>
-        <form className={styles.ajout} onSubmit={(evenement) => void reinitialiserTotp(evenement)}>
+        <form className={styles.ajout} noValidate onSubmit={(evenement) => void reinitialiserTotp(evenement)}>
           <div className={styles.champ}>
             <label htmlFor={`${idFormulaire}-raison-totp`}>
               Raison de la réinitialisation (20 caractères minimum)

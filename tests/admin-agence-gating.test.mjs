@@ -177,7 +177,7 @@ test("configuration : le fieldset couvre les ecritures, jamais les lectures (Act
 test("offres : creation et edition desactivees sans agency.manage, suivi sous dossier_tracking.manage", () => {
   const panneau = lire("../components/admin-agency.tsx");
   assert.match(panneau, /Lecture seule : les offres exigent le droit de gestion de l’agence\./);
-  assert.match(panneau, /<button className="ui-bouton" disabled=\{busy \|\| !peutGerer\} title=\{titreLectureSeule\} type="submit">Ajouter l’offre<\/button>/);
+  assert.match(panneau, /<button className="ui-bouton" disabled=\{busy \|\| !peutGerer\} title=\{titreLectureSeule\} type="submit">\{busy \? "Ajout…" : "Ajouter l’offre"\}<\/button>/);
   assert.match(panneau, /disabled=\{busy \|\| !peutGerer \|\| isFirst\}/);
   assert.match(panneau, /disabled=\{busy \|\| !peutGerer \|\| isLast\}/);
   assert.match(panneau, /disabled=\{busy \|\| !peutGerer\}\s*\n\s*title=\{titreLectureSeule\}/);
