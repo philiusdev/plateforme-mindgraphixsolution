@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 
 import { Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
@@ -54,11 +54,14 @@ export function MessagesDemandeAdmin({
   demandeId,
   reference,
   peutGerer = true,
+  ouvertAuMontage = false,
 }: {
   demandeId: string;
   reference: string;
   /** Faux = lecture seule : l'envoi exige `agency.manage` (POST de la route messages), la lecture reste possible. */
   peutGerer?: boolean;
+  /** Vrai = la demande arrive epinglee (alerte ou recherche) : le fil s'ouvre et se charge tout seul, pret a repondre. */
+  ouvertAuMontage?: boolean;
 }) {
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const idChamp = useId();
@@ -70,7 +73,7 @@ export function MessagesDemandeAdmin({
   const [erreur, setErreur] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
 
-  async function charger() {
+  const charger = useCallback(async () => {
     setChargement(true);
     setErreur(null);
     try {
@@ -87,7 +90,22 @@ export function MessagesDemandeAdmin({
     } finally {
       setChargement(false);
     }
+  }, [demandeId]);
+
+  // Ouverture directe depuis une alerte : des que la demande epinglee arrive,
+  // le tiroir s'ouvre (ajustement au rendu) et l'effet charge le fil. Refermer
+  // reste possible : la prop ne se redeclenche pas tant qu'elle ne redevient pas vraie.
+  const [ouvertAuMontagePrecedent, setOuvertAuMontagePrecedent] = useState(false);
+  if (ouvertAuMontage && !ouvertAuMontagePrecedent) {
+    setOuvertAuMontagePrecedent(true);
+    setOuvert(true);
   }
+  useEffect(() => {
+    if (!ouvertAuMontage) return;
+    /** Le chargement demarre hors de la passe de rendu de l'effet (react-hooks/set-state-in-effect). */
+    const id = window.setTimeout(() => void charger(), 0);
+    return () => window.clearTimeout(id);
+  }, [ouvertAuMontage, charger]);
 
   async function basculer() {
     if (ouvert) {

@@ -295,7 +295,16 @@ function paginationLue(corps: unknown, tailleDemandee: number): ListeClients | n
   };
 }
 
-export function PanneauClients() {
+export function PanneauClients({
+  clientCible = null,
+}: {
+  /**
+   * Client vise depuis une alerte (« Nouveau client inscrit ») : la fiche
+   * existante s'ouvre sur ce user_id des que la cible arrive. Un nouvel objet
+   * a chaque clic : re-cliquer la meme alerte rouvre la fiche fermee.
+   */
+  clientCible?: { userId: string; libelle?: string } | null;
+} = {}) {
   const [rechercheServeur, setRechercheServeur] = useState("");
   const [segment, setSegment] = useState<SegmentClient>(SEGMENT_CLIENT_DEFAUT);
   const [espace, setEspace] = useState("");
@@ -366,6 +375,15 @@ export function PanneauClients() {
       controleur.abort();
     };
   }, [cleRequete, espace, page, rechercheServeur, segment, taille]);
+
+  // Ajustement au rendu (pas en effet) : une nouvelle cible — objet neuf a
+  // chaque clic d'alerte — ouvre la fiche, sans rouvrir celle que l'operateur
+  // vient de fermer tant que la cible n'a pas change.
+  const [ciblePrecedente, setCiblePrecedente] = useState<{ userId: string; libelle?: string } | null>(null);
+  if (clientCible !== ciblePrecedente) {
+    setCiblePrecedente(clientCible);
+    if (clientCible?.userId) setFicheClient({ userId: clientCible.userId, libelle: clientCible.libelle });
+  }
 
   /** Changer de segment ou d'espace repart en page 1 : la page affichee ne vaut plus rien. */
   function changerSegment(valeur: SegmentClient) {

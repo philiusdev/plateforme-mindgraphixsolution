@@ -20,6 +20,14 @@ test("cible : une cible bien formee est acceptee telle quelle", () => {
     famille: "demande",
     id: "123e4567-e89b-12d3-a456-426655440000",
   });
+  assert.deepEqual(lireCibleAlerte({ famille: "agency-request", id: "123e4567-e89b-12d3-a456-426655440000" }), {
+    famille: "agency-request",
+    id: "123e4567-e89b-12d3-a456-426655440000",
+  });
+  assert.deepEqual(lireCibleAlerte({ famille: "client", id: "123e4567-e89b-12d3-a456-426655440000" }), {
+    famille: "client",
+    id: "123e4567-e89b-12d3-a456-426655440000",
+  });
 });
 
 test("cible : une famille inconnue ou un id hors domaine sont refuses net", () => {
@@ -58,5 +66,5 @@ test("cible : une valeur absente ou malformee rend undefined, sans lever", () =>
 });
 
 test("cible : la liste des familles est fermee et connue", () => {
-  assert.deepEqual([...FAMILLES_CIBLE_ALERTE], ["site", "ticket", "demande"]);
+  assert.deepEqual([...FAMILLES_CIBLE_ALERTE], ["site", "ticket", "demande", "agency-request", "client"]);
 });
