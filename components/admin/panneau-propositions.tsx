@@ -400,8 +400,8 @@ export function PanneauPropositions() {
                 <table className={styles.tableau}>
                   <caption className="visually-hidden">
                     {estProprietaire
-                      ? "Propositions de corrections de tous les administrateurs"
-                      : "Mes propositions de corrections"}
+                      ? "Suggestions de tous les administrateurs"
+                      : "Mes suggestions"}
                   </caption>
                   <thead>
                     <tr>

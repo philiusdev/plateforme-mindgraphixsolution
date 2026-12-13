@@ -225,3 +225,28 @@ test("10 : micro — placeholder court, eyebrows, outline inset, rayons de l'edi
   const editeur = lire("../components/admin/editeur-code.module.css");
   assert.doesNotMatch(editeur, /border-radius: 8px;/);
 });
+
+test("11 : restes vocabulaire — les titres internes disent le libelle de navigation (contrat.ts)", () => {
+  const billing = lire("../components/admin-billing.tsx");
+  assert.match(billing, /titre="Argent indisponible"/);
+  assert.doesNotMatch(billing, /titre="Facturation indisponible"/);
+  for (const chemin of ["../components/admin-agency-abonnements.tsx", "../components/admin-agency-config.tsx", "../components/admin-vitrine.tsx"]) {
+    const source = lire(chemin);
+    assert.doesNotMatch(source, /onglet Facturation/, chemin);
+    assert.match(source, /« Argent »/, chemin);
+  }
+  const fiche = lire("../components/admin/fiche-site.tsx");
+  assert.match(fiche, /id: "billing", label: "Argent"/);
+  assert.match(fiche, /id: "development", label: "Code et mise en ligne"/);
+  assert.match(fiche, /<h3 id="fiche-developpement">Code et mise en ligne<\/h3>/);
+  assert.doesNotMatch(fiche, /label: "(Facturation|Développement)"/);
+  const editeur = lire("../components/admin/editeur-code.tsx");
+  assert.match(editeur, /<h2 id="editeur-code-titre">Code et mise en ligne · \{site\.name\}<\/h2>/);
+  const provision = lire("../components/admin/provisionner-site.tsx");
+  assert.match(provision, /Code et mise en ligne › Comptes fournisseurs/);
+  assert.match(provision, /Code et mise en ligne &gt; Comptes fournisseurs/);
+  const propositions = lire("../components/admin/panneau-propositions.tsx");
+  assert.match(propositions, /"Suggestions de tous les administrateurs"/);
+  assert.match(propositions, /"Mes suggestions"/);
+  assert.doesNotMatch(propositions, /Propositions de corrections/);
+});

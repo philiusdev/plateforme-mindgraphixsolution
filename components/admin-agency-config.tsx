@@ -841,7 +841,7 @@ function FormulairePrestation({
             : formules.length === 0
             ? "Aucune formule d’abonnement n’est enregistrée : la prestation sera facturée séparément."
             : formuleChoisie && !formuleChoisie.is_active
-              ? "Cette formule n’est plus proposée à la vente. Réactivez-la dans l’onglet Facturation avant de l’enregistrer."
+              ? "Cette formule n’est plus proposée à la vente. Réactivez-la dans « Argent » avant de l’enregistrer."
               : "Le prix reste affiché tel quel : la réduction dépend de l’abonnement du client, que cette fiche ne connaît pas."}
       </p>
       {erreur("billing_plan_id")}

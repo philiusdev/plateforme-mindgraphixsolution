@@ -2481,7 +2481,7 @@ export function AdminVitrine({
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Votre vitrine"
-        description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de l’onglet Facturation."
+        description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de « Argent »."
         actions={
           <>
             {urlPublique ? (
