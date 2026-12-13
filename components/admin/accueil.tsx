@@ -521,7 +521,7 @@ export function AccueilConsole({
 
         {lignesTraitement.length > 0 ? (
           <ul className={styles.listePriorites}>
-            {lignesTraitement.map((ligne) => (
+            {lignesTraitement.map((ligne, position) => (
               <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
                 <span className={styles.iconePriorite} aria-hidden="true">
                   <IconeConsole nom={ligne.icone} />
@@ -533,7 +533,7 @@ export function AccueilConsole({
                 </div>
                 {ligne.action ? (
                   <button
-                    className={styles.boutonLigne}
+                    className={position === 0 ? `${styles.boutonLigne} ${styles.actionPrincipale}` : styles.boutonLigne}
                     type="button"
                     onClick={ligne.action.onClick}
                     disabled={ligne.action.desactive}>

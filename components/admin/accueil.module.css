@@ -321,6 +321,34 @@
   color: var(--ink);
 }
 
+/* Une seule action pleine par ecran : la premiere ligne a traiter. Les
+   autres restent en secondaire, le geste reste le meme. */
+.actionPrincipale {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--sur-accent);
+}
+
+.actionPrincipale:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--primary-vif);
+  color: var(--sur-accent);
+}
+
+/* Les actions du titre doublent la barre d'outils de la coquille
+   (« Actualiser » y figure deja) : en retrait discret, sans bordure pleine. */
+.heroActions > button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.heroActions > button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
 .boutonLigne:focus-visible,
 .raccourci:focus-visible {
   outline: 2px solid var(--focus);
