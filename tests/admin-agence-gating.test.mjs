@@ -146,10 +146,11 @@ test("devis : envoi et decision sous agency.manage, emission et encaissement de 
   assert.match(devis, /disabled=\{lignes\.length === 0 \|\| occupe !== null \|\| lecturePerimee \|\| !peutGerer\}/);
   assert.match(devis, /disabled=\{occupe !== null \|\| lecturePerimee \|\| !peutGerer\} title=\{titreLectureSeuleAgence\}/);
   assert.match(devis, /disabled=\{occupe !== null \|\| !peutGerer\} title=\{titreLectureSeuleAgence\}/);
-  // Les deux gestes de facturation dependent de peutFacturer, jamais de peutGerer :
+  // Les gestes de facturation dependent de peutFacturer, jamais de peutGerer :
   // un role accounting (billing.manage sans agency.manage) les garde actifs.
+  // Emission, encaissement et relance de la facture de prestation.
   const facturations = [...devis.matchAll(/disabled=\{occupe !== null \|\| lecturePerimee \|\| !peutFacturer\}/g)];
-  assert.equal(facturations.length, 2, "emission et encaissement gates par billing.manage");
+  assert.equal(facturations.length, 3, "emission, encaissement et relance gates par billing.manage");
   assert.match(devis, /titreLectureSeuleFacturation/);
   assert.match(devis, /Émettre la facture/);
   assert.match(devis, /Enregistrer l’encaissement/);
