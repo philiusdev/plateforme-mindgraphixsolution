@@ -1,8 +1,8 @@
-/* Onglet « Clients » : recherche, liste des comptes et ouverture de la fiche.
-   Variables uniquement, comme les autres panneaux de la console.
-   La classe `.tableau`, posee sur la section de l'onglet, borne les regles
-   de densite et de pastilles au tableau des comptes : les primitifs partages
-   gardent leur peau globale partout ailleurs. */
+/* Onglet « Clients » : recherche, annuaire des comptes et ouverture de la fiche.
+   Jetons communs de la console (`--console-*`, repli sur les variables
+   historiques tant que le lot tokens n'est pas integre), Montserrat via
+   `--police-modele`, rayon carte 16px et pilules 999px. Aucune couleur hors
+   jetons. */
 
 .outils {
   display: flex;
@@ -20,76 +20,9 @@
 
 .outils p {
   margin: 0;
-  color: var(--muted);
+  color: var(--console-doux, var(--ink-doux));
   font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
-}
-
-.nomBouton {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-
-.nomBouton:hover {
-  color: var(--primary-texte);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.nomBouton:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--rayon);
-}
-
-.email {
-  overflow-wrap: anywhere;
-}
-
-.espaces {
-  display: grid;
-  gap: var(--espace-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.espace {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espace-2);
-}
-
-.espace strong {
-  font-size: 12.5px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.espaces small,
-.achats small {
-  display: block;
-  color: var(--muted);
-  font-size: var(--ui-text-small);
-}
-
-.achats {
-  display: grid;
-  gap: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.achats strong {
-  font-weight: 600;
 }
 
 /* Filtres de segment et d'espace : le segment part au serveur, l'espace se
@@ -107,18 +40,18 @@
   flex-wrap: wrap;
   gap: var(--espace-1);
   padding: var(--espace-1);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
 }
 
 .segment {
   min-height: 32px;
   padding: 0 var(--espace-3);
   border: 1px solid transparent;
-  border-radius: var(--rayon);
+  border-radius: 999px;
   background: transparent;
-  color: var(--muted);
+  color: var(--console-doux, var(--ink-doux));
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -128,30 +61,29 @@
 }
 
 .segment:hover {
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--console-encre, var(--ink)) 7%, transparent);
+  color: var(--console-encre, var(--ink));
 }
 
 .segment:focus-visible,
 .filtreEspace select:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--console-accent, var(--focus));
   outline-offset: 2px;
 }
 
 /* Segment actif : pilule neutre sur fond surleve, sans teinte d'accent. Le
    ton reste porte par le libelle et le poids, jamais par la couleur seule. */
 .segmentActif {
-  border-color: var(--line-fort);
-  background: var(--surface);
-  color: var(--ink);
+  border-color: var(--console-bord, var(--line-fort));
+  background: var(--console-surface, var(--surface));
+  color: var(--console-encre, var(--ink));
   font-weight: 600;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .filtreEspace {
   display: grid;
   gap: var(--espace-1);
-  color: var(--muted);
+  color: var(--console-doux, var(--ink-doux));
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -162,10 +94,10 @@
   min-height: 36px;
   max-width: 18rem;
   padding: 0 var(--espace-2);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--carte);
-  color: var(--ink);
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface, var(--carte));
+  color: var(--console-encre, var(--ink));
   font: inherit;
   font-size: 13px;
   font-weight: 400;
@@ -174,13 +106,149 @@
 }
 
 .filtreEspace select:hover {
-  border-color: var(--line-fort);
+  border-color: var(--console-bord, var(--line-fort));
 }
 
 .aideFiltre {
   flex-basis: 100%;
   margin: 0;
-  color: var(--muted);
+  color: var(--console-doux, var(--ink-doux));
+  font-size: var(--ui-text-small);
+}
+
+/* Annuaire : une ligne cliquable par client, avatar d'initiales (meme regle
+   que la fiche), nom et e-mail en principal, faits secondaires en retrait,
+   activite relative a droite. La ligne entiere est le bouton : aucun bouton
+   imbrique, le focus se lit aussi sur la ligne. */
+.listeClients {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ligneClient {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-3);
+  width: 100%;
+  min-width: 0;
+  padding: var(--espace-3);
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--surface));
+  color: var(--console-encre, var(--ink));
+  font: inherit;
+  font-family: var(--police-modele, var(--font-sans));
+  text-align: left;
+  cursor: pointer;
+}
+
+button.ligneClient:hover {
+  background: var(--console-surface-2, var(--surface-2));
+}
+
+button.ligneClient:focus-visible {
+  outline: 2px solid var(--console-accent, var(--focus));
+  outline-offset: 2px;
+}
+
+.ligneInerte {
+  cursor: default;
+}
+
+.avatarInitiales {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 50%;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.principal {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nomLigne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espace-2);
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.nomLigne small {
+  color: var(--console-doux, var(--ink-doux));
+  font-size: var(--ui-text-small);
+  font-weight: 400;
+}
+
+.email {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espace-2);
+  min-width: 0;
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.email small,
+.meta small {
+  color: var(--console-doux, var(--ink-doux));
+  font-size: var(--ui-text-small);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-1) var(--espace-3);
+  min-width: 0;
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.espaceMeta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-1);
+}
+
+.espaceMeta > span:first-child {
+  color: var(--console-encre, var(--ink));
+  font-weight: 600;
+}
+
+.achats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espace-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.achats small {
+  display: block;
+  color: var(--console-doux, var(--ink-doux));
   font-size: var(--ui-text-small);
 }
 
@@ -189,32 +257,40 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espace-1);
+  margin-top: var(--espace-1);
 }
 
-/* Tableau dense : les cellules se resserrent sous la densite globale, les
-   en-tetes gardent le libelle uppercase muted des autres listes. */
-.tableau :global(thead th) {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-}
-
-.tableau :global(tbody td) {
-  padding-block: var(--espace-2);
+.activite {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  min-width: 0;
+  color: var(--console-encre, var(--ink));
   font-size: 12.5px;
-  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.activite small {
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* Pastilles sobres : fond neutre et filet fin, seul le point porte le ton.
    Le selecteur double la classe du ton pour primer sur la peau globale des
    pastilles (`cockpit-design.css`), sans la reappliquer ailleurs. */
-.tableau :global(.ui-badge.ui-badge) {
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--ink-doux);
+.listeClients :global(.ui-badge.ui-badge) {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--ink-doux));
   font-weight: 500;
 }
 
-.tableau :global(.ui-badge.ui-badge)::before {
+.listeClients :global(.ui-badge.ui-badge)::before {
   content: "";
   flex: none;
   width: 6px;
@@ -223,18 +299,38 @@
   background: var(--neutral);
 }
 
-.tableau :global(.ui-badge--vert.ui-badge)::before {
-  background: var(--success);
+.listeClients :global(.ui-badge--vert.ui-badge)::before {
+  background: var(--console-succes, var(--success));
 }
 
-.tableau :global(.ui-badge--orange.ui-badge)::before {
+.listeClients :global(.ui-badge--orange.ui-badge)::before {
   background: var(--warning);
 }
 
-.tableau :global(.ui-badge--rouge.ui-badge)::before {
-  background: var(--danger);
+.listeClients :global(.ui-badge--rouge.ui-badge)::before {
+  background: var(--console-danger, var(--danger));
 }
 
-.tableau :global(.ui-badge--bleu.ui-badge)::before {
+.listeClients :global(.ui-badge--bleu.ui-badge)::before {
   background: var(--info);
+}
+
+@media (max-width: 640px) {
+  .ligneClient {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .activite {
+    grid-column: 2;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .segments {
+    border-radius: 16px;
+  }
+
+  .segment {
+    border-radius: 999px;
+  }
 }

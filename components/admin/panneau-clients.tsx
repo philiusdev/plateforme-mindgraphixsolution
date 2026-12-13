@@ -43,8 +43,6 @@ import {
   EtatVide,
   Pagination,
   Squelette,
-  TableauDonnees,
-  type ColonneTableau,
   type Ton,
 } from "@/components/ui";
 
@@ -140,6 +138,17 @@ function texteOuNonRenseigne(valeur: string | null | undefined): string {
 
 function dateOuNonRenseignee(valeur: string | null | undefined): string {
   return typeof valeur === "string" && valeur.trim() ? displayDate(valeur) : NON_RENSEIGNE;
+}
+
+/** Initiales de l'avatar d'annuaire : meme regle que la fiche client, deux lettres au plus. */
+function initialesClient(nom: string): string {
+  const parties = nom.trim().split(/[\s._-]+/).filter(Boolean);
+  const lettres = parties
+    .slice(0, 2)
+    .map((partie) => partie[0] ?? "")
+    .join("")
+    .toUpperCase();
+  return lettres || "?";
 }
 
 /** Prenom + nom, repli sur l'e-mail : jamais une ligne sans nom quand l'adresse est connue. */
@@ -404,139 +413,84 @@ export function PanneauClients({
     setFicheClient({ userId: client.id, libelle: nomAffiche(client) });
   }
 
-  const colonnes: ColonneTableau<ClientListe>[] = [
-    {
-      cle: "client",
-      titre: "Client",
-      rendu: (client) => {
-        const nom = nomAffiche(client);
-        const rolePlateforme = libelleRolePlateforme(client.role_plateforme);
-        return (
-          <>
-            {client.id ? (
-              <button
-                type="button"
-                className={styles.nomBouton}
-                aria-label={`Voir la fiche de ${nom}`}
-                onClick={() => ouvrirFiche(client)}>
-                {nom}
-              </button>
-            ) : (
-              <strong>{nom}</strong>
-            )}
+  /**
+   * Ligne annuaire : un seul bouton par client (les deux anciens declencheurs
+   * de fiche fusionnes, meme handler `ouvrirFiche`). Le contenu reprend les
+   * champs deja rendus par l'ancien tableau : identite, e-mail et sa
+   * verification, espaces et roles, sites lies, achats, TOTP, anciennete et
+   * activite relative a droite. Sans identifiant, la ligne reste inerte.
+   */
+  function renduLigneClient(client: ClientListe) {
+    const nom = nomAffiche(client);
+    const rolePlateforme = libelleRolePlateforme(client.role_plateforme);
+    const badges = badgesClient(client);
+    const totalSites = nombreSitesLies(client);
+    const dernier = dateDernierAchatValeur(client.dernier_achat);
+    const espaces = Array.isArray(client.espaces) ? lignesOuVides(client.espaces) : null;
+    const contenu = (
+      <>
+        <span className={styles.avatarInitiales} aria-hidden="true">
+          {initialesClient(nom)}
+        </span>
+        <span className={styles.principal}>
+          <strong className={styles.nomLigne}>
+            {nom}
             {rolePlateforme ? <small>Plateforme : {rolePlateforme}</small> : null}
-          </>
-        );
-      },
-    },
-    {
-      cle: "email",
-      titre: "E-mail",
-      rendu: (client) => (
-        <>
-          <span className={styles.email}>{texteOuNonRenseigne(client.email)}</span>
-          {client.email_verifie === true ? <small>E-mail vérifié</small> : null}
-          {client.email_verifie === false ? <small>E-mail non vérifié</small> : null}
-        </>
-      ),
-    },
-    {
-      cle: "espaces",
-      titre: "Espaces",
-      rendu: (client) => {
-        if (!Array.isArray(client.espaces)) return NON_RENSEIGNE;
-        const espaces = lignesOuVides(client.espaces);
-        if (!espaces.length) return "Aucun espace";
-        return (
-          <ul className={styles.espaces}>
-            {espaces.map((espace, index) => {
-              const role = roleEspace(espace.role);
-              const nomEspace = texteOuNonRenseigne(espace.tenant?.nom ?? espace.tenant?.slug);
-              return (
-                <li key={espace.tenant?.id ?? `${nomEspace}-${index}`} className={styles.espace}>
-                  <strong>{nomEspace}</strong>
-                  <Badge ton={role.ton}>{role.libelle}</Badge>
-                  {espace.tenant?.nom && espace.tenant?.slug ? (
-                    <small>{espace.tenant.slug}</small>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        );
-      },
-    },
-    {
-      cle: "sites",
-      titre: "Sites liés",
-      rendu: (client) => {
-        const total = nombreSitesLies(client);
-        return total === null ? NON_RENSEIGNE : compter(total, "site lié", "sites liés");
-      },
-    },
-    {
-      cle: "achats",
-      titre: "Achats",
-      rendu: (client) => <span className={styles.achats}>{renduAchats(client)}</span>,
-    },
-    {
-      cle: "activite",
-      titre: "Activité",
-      aligne: "droite",
-      rendu: (client) => {
-        const dernier = dateDernierAchatValeur(client.dernier_achat);
-        if (dernier) return <Horodatage valeur={dernier} />;
-        return aucunAchatConnu(client) ? "Jamais" : NON_RENSEIGNE;
-      },
-    },
-    {
-      cle: "synthese",
-      titre: "Synthèse",
-      rendu: (client) => {
-        const badges = badgesClient(client);
-        if (!badges.length) return "—";
-        return (
+          </strong>
+          <span className={styles.email}>
+            {texteOuNonRenseigne(client.email)}
+            {client.email_verifie === true ? <small>E-mail vérifié</small> : null}
+            {client.email_verifie === false ? <small>E-mail non vérifié</small> : null}
+          </span>
+          <span className={styles.meta}>
+            {espaces === null
+              ? NON_RENSEIGNE
+              : espaces.length
+                ? espaces.map((espace, index) => {
+                    const role = roleEspace(espace.role);
+                    const nomEspace = texteOuNonRenseigne(espace.tenant?.nom ?? espace.tenant?.slug);
+                    return (
+                      <span key={espace.tenant?.id ?? `${nomEspace}-${index}`} className={styles.espaceMeta}>
+                        <span>{nomEspace}</span>
+                        <Badge ton={role.ton}>{role.libelle}</Badge>
+                        {espace.tenant?.nom && espace.tenant?.slug ? <small>{espace.tenant.slug}</small> : null}
+                      </span>
+                    );
+                  })
+                : "Aucun espace"}
+          </span>
+          <span className={styles.meta}>
+            <span>{totalSites === null ? NON_RENSEIGNE : compter(totalSites, "site lié", "sites liés")}</span>
+            <span className={styles.achats}>{renduAchats(client)}</span>
+            <span>Membre depuis : {dateOuNonRenseignee(client.cree_le)}</span>
+          </span>
           <span className={styles.badges}>
             {badges.map((badge) => (
               <Badge key={badge.cle} ton={badge.ton}>
                 {badge.libelle}
               </Badge>
             ))}
+            {client.totp_active === true ? <Badge ton="vert">TOTP actif</Badge> : null}
           </span>
-        );
-      },
-    },
-    {
-      cle: "totp",
-      titre: "TOTP",
-      rendu: (client) => {
-        if (client.totp_active === true) return <Badge ton="vert">Actif</Badge>;
-        if (client.totp_active === false) return <Badge>Non actif</Badge>;
-        return NON_RENSEIGNE;
-      },
-    },
-    {
-      cle: "cree_le",
-      titre: "Membre depuis",
-      rendu: (client) => dateOuNonRenseignee(client.cree_le),
-    },
-    {
-      cle: "fiche",
-      titre: "Fiche",
-      rendu: (client) =>
-        client.id ? (
-          <button
-            type="button"
-            className="text-button"
-            aria-label={`Voir la fiche de ${nomAffiche(client)}`}
-            onClick={() => ouvrirFiche(client)}>
-            Voir la fiche
-          </button>
-        ) : (
-          NON_RENSEIGNE
-        ),
-    },
-  ];
+        </span>
+        <span className={styles.activite}>
+          <small>Activité</small>
+          {dernier ? <Horodatage valeur={dernier} /> : aucunAchatConnu(client) ? "Jamais" : NON_RENSEIGNE}
+        </span>
+      </>
+    );
+    return client.id ? (
+      <button
+        type="button"
+        className={styles.ligneClient}
+        aria-label={`Voir la fiche de ${nom}`}
+        onClick={() => ouvrirFiche(client)}>
+        {contenu}
+      </button>
+    ) : (
+      <div className={`${styles.ligneClient} ${styles.ligneInerte}`}>{contenu}</div>
+    );
+  }
 
   const rechercheEnCours = rechercheServeur.trim();
   const filtresActifs = Boolean(
@@ -545,7 +499,7 @@ export function PanneauClients({
   const totalAffiche = pagination ? nombre(pagination.total) : "—";
 
   return (
-    <section className={`console-page ${styles.tableau}`}>
+    <section className="console-page">
       <EnTeteConsole
         surtitre="CONSOLE · CLIENTS"
         titre="Clients"
@@ -660,19 +614,20 @@ export function PanneauClients({
           </EtatVide>
         ) : (
           <>
-            <TableauDonnees
-              colonnes={colonnes}
-              lignes={clientsActifs}
-              cleLigne={(client) =>
-                client.id
-                  ? `client-${client.id}`
-                  : `client-${client.email ?? ""}|${client.nom ?? ""}|${client.prenom ?? ""}`
-              }
-              resume="comptes clients"
-              carteMobile={{
-                titre: (client) => nomAffiche(client),
-                colonnes: ["email", "espaces", "sites", "achats", "activite", "synthese", "totp", "cree_le", "fiche"],
-              }}>
+            {clientsActifs.length ? (
+              <ul className={styles.listeClients}>
+                {clientsActifs.map((client) => (
+                  <li
+                    key={
+                      client.id
+                        ? `client-${client.id}`
+                        : `client-${client.email ?? ""}|${client.nom ?? ""}|${client.prenom ?? ""}`
+                    }>
+                    {renduLigneClient(client)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
               <EtatVide
                 titre={
                   rechercheEnCours
@@ -701,7 +656,7 @@ export function PanneauClients({
                   </Bouton>
                 ) : null}
               </EtatVide>
-            </TableauDonnees>
+            )}
 
             {pagination && pagination.total > 0 ? (
               <Pagination

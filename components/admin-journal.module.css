@@ -394,3 +394,18 @@
 .action :global(.ui-badge--bleu.ui-badge)::before {
   background: var(--info);
 }
+
+/* Lot 6 : jetons communs, cartes 16px, dates et identifiants en chiffres tabulaires. */
+.journal {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+  min-width: 0;
+}
+
+.journal > section {
+  border-radius: 16px;
+}
+
+.journal table {
+  font-variant-numeric: tabular-nums;
+}

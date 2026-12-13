@@ -44,3 +44,14 @@
   color: var(--muted);
   font-size: var(--ui-text-small);
 }
+
+/* Lot 6 : jetons communs sur la carte des sessions (vue de Clés et sécurité). */
+.carteSessions table {
+  font-variant-numeric: tabular-nums;
+}
+
+.carteSessions.carteSessions {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--surface));
+}

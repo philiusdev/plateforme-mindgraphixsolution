@@ -594,7 +594,7 @@ export function AdminActiviteClients({
   }
 
   return (
-    <section className="console-page">
+    <section className={`console-page ${styles.racine}`}>
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Activité des boutiques"

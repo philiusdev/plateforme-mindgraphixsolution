@@ -1,0 +1,34 @@
+/* Annonces (Réglages) : feuille scopee creee au lot 6. Le composant gardait
+   les classes globales de la console (`panel-grid`, `record`, `stack`) ; cette
+   racine les habille aux jetons communs sans toucher aux handlers ni au
+   formulaire de publication. */
+
+.racine {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+  min-width: 0;
+}
+
+.racine section {
+  border-radius: 16px;
+}
+
+.racine :global(.record) {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--surface));
+  font-variant-numeric: tabular-nums;
+}
+
+.racine input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.racine select,
+.racine textarea {
+  border-color: var(--console-bord, var(--line));
+  background: var(--console-surface, var(--surface));
+  color: var(--console-encre, var(--ink));
+}
+
+.racine :global(.table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+}

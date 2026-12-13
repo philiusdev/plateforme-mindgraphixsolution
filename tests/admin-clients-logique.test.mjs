@@ -123,12 +123,10 @@ test("degradation sans champs : aucun badge invente", () => {
   assert.equal(dateDernierAchatValeur(ilYAJours(3)), ilYAJours(3));
 });
 
-test("la colonne Activite dit le dernier achat en relatif, sinon Jamais, sinon Non renseigne", () => {
-  assert.match(panneau, /cle: "activite",\s*titre: "Activité",/);
+test("la ligne annuaire dit le dernier achat en relatif, sinon Jamais, sinon Non renseigne", () => {
+  assert.match(panneau, /className=\{styles\.activite\}/);
   assert.match(panneau, /const dernier = dateDernierAchatValeur\(client\.dernier_achat\);/);
-  assert.match(panneau, /if \(dernier\) return <Horodatage valeur=\{dernier\} \/>;/);
-  assert.match(panneau, /return aucunAchatConnu\(client\) \? "Jamais" : NON_RENSEIGNE;/);
-  assert.match(panneau, /cle: "synthese",\s*titre: "Synthèse",/);
+  assert.match(panneau, /dernier \? <Horodatage valeur=\{dernier\} \/>\s*:\s*aucunAchatConnu\(client\) \? "Jamais" : NON_RENSEIGNE/);
   assert.match(panneau, /const badges = badgesClient\(client\);/);
 });
 

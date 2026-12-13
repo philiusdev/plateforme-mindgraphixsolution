@@ -316,3 +316,77 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+
+/* Lot 6 : jetons communs de la console (`--console-*`, repli sur les variables
+   historiques tant que le lot tokens n'est pas integre), rayon carte 16px,
+   Montserrat via `--police-modele`. Presentation seule : meme sections,
+   memes donnees, meme renvoi de lien de connexion. */
+.contenu {
+  font-family: var(--police-modele, var(--font-sans));
+}
+
+.panneau {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--surface));
+}
+
+.panneau h3 {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+}
+
+.heroClient {
+  background: var(--console-surface-2, var(--surface-2));
+}
+
+.avatarInitiales {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 50%;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--ink-doux));
+}
+
+.emailLien {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--console-accent-texte, var(--primary-texte));
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.emailLien:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.emailLien:focus-visible {
+  outline: 2px solid var(--console-accent, var(--focus));
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.iconeEmail {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.action {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-encre, var(--ink));
+}
+
+.action:hover {
+  background: var(--console-surface, var(--surface));
+}
+
+@media (max-width: 480px) {
+  .panneau {
+    padding: var(--espace-3);
+  }
+}

@@ -137,6 +137,7 @@ export function VueSessions({
   return (
     <PanneauConsole
       id="vue-sessions"
+      className={styles.carteSessions}
       titre="Sessions actives"
       description="Les connexions ouvertes à la console. Révoquer une session déconnecte immédiatement cet appareil ; votre session actuelle ne peut pas être révoquée depuis cette vue."
       actions={

@@ -325,3 +325,23 @@
 .tableau :global(.ui-badge--bleu.ui-badge)::before {
   background: var(--info);
 }
+
+/* Lot 6 : jetons communs, cartes 16px, montants et dates en chiffres tabulaires. */
+.racine {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+  min-width: 0;
+}
+
+.racine > section {
+  border-radius: 16px;
+}
+
+.racine table {
+  font-variant-numeric: tabular-nums;
+}
+
+.racine :global(.table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+}

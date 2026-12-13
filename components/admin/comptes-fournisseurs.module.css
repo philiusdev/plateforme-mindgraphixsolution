@@ -442,3 +442,21 @@
     min-height: var(--cible-tactile);
   }
 }
+
+/* Lot 6 : jetons communs, cartes 16px. Les etats restent lus en texte, jamais
+   en couleur seule, et aucun secret n'est affiche. */
+.comptes {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+}
+
+.comptes .carte {
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+  font-variant-numeric: tabular-nums;
+}
+
+.comptes > section {
+  border-radius: 16px;
+}

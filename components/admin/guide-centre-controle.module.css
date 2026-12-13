@@ -563,3 +563,15 @@
   flex-direction: column;
   min-width: 0;
 }
+
+/* Lot 6 : jetons communs, sections en cartes 16px, jamais de mur de texte. */
+.conteneur {
+  font-family: var(--police-modele, var(--font-sans));
+  color: var(--console-encre, var(--ink));
+}
+
+.conteneur > section {
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+}
