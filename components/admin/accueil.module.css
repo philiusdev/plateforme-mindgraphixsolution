@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Vue d'ensemble — titre et action, indicateurs, priorites et acces rapides,
+   Aujourd'hui — titre et action, a traiter en premier, indicateurs, acces rapides,
    avec le journal dans la colonne voisine. Cartes bordees sans ombre marquee,
    fonds plats sur les jetons, accent or reserve a l'action principale.
    ========================================================================== */
@@ -109,14 +109,6 @@
   display: grid;
   gap: var(--ui-space-1);
   min-width: 0;
-}
-
-.surtitrePanneau {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .titrePanneau h3 {

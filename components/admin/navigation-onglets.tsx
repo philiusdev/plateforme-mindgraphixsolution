@@ -22,7 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter } from "./affichage";
-import { PERMISSION_PAR_ONGLET, TABS, type EtatFacturation, type Mesures, type Tab } from "./contrat";
+import { PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
@@ -189,77 +189,111 @@ export function NavigationOnglets({
     boutons.current.get(onglet)?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [onglet]);
 
+  const visibles = ongletsVisibles(facturation, role);
+  const parId = new Map(visibles.map((item) => [item.id, item]));
+  const familles = famillesVisibles(visibles);
+  const familleActive = (famille: { membres: Tab[] }) => famille.membres.includes(onglet);
+  // Les boutons reellement rendus : les six entrees, puis les sous-entrees de
+  // la famille ouverte juste apres la sienne. La navigation aux fleches suit
+  // cet ordre affiche, jamais la liste complete des onglets declares.
+  const affiches: Tab[] = familles.flatMap((famille) => [
+    famille.defaut,
+    ...(familleActive(famille) ? famille.membres.filter((id) => id !== famille.defaut) : []),
+  ]);
+  // La position dans les entrees visibles vaut « Alt + suivant » : c'est la
+  // position qui compte, pas l'adresse dans TABS, parce qu'un role ne voit pas
+  // toutes les familles declarees.
+  const positionsPrimaires = new Map(familles.map((famille, position) => [famille.defaut, position]));
+
   function surTouche(evenement: React.KeyboardEvent<HTMLDivElement>) {
     const touches = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"];
     if (!touches.includes(evenement.key)) return;
 
-    const visibles = ongletsVisibles(facturation, role);
-    const position = visibles.findIndex((item) => item.id === onglet);
+    const position = affiches.indexOf(onglet);
     if (position < 0) return;
 
     let cible = position;
     if (evenement.key === "Home") cible = 0;
-    else if (evenement.key === "End") cible = visibles.length - 1;
-    else if (evenement.key === "ArrowRight" || evenement.key === "ArrowDown") cible = (position + 1) % visibles.length;
-    else cible = (position - 1 + visibles.length) % visibles.length;
+    else if (evenement.key === "End") cible = affiches.length - 1;
+    else if (evenement.key === "ArrowRight" || evenement.key === "ArrowDown") cible = (position + 1) % affiches.length;
+    else cible = (position - 1 + affiches.length) % affiches.length;
 
     evenement.preventDefault();
-    const suivant = visibles[cible];
-    onChange(suivant.id);
-    boutons.current.get(suivant.id)?.focus();
+    const suivant = affiches[cible];
+    onChange(suivant);
+    boutons.current.get(suivant)?.focus();
   }
 
-  const visibles = ongletsVisibles(facturation, role);
-  const groupes = [...new Set(visibles.map((item) => item.group))];
-  // La position dans la liste affichee vaut « Alt + suivant » : c'est la
-  // position qui compte, pas l'adresse dans TABS, parce qu'un role ne voit pas
-  // tous les onglets declares.
-  const positions = new Map(visibles.map((item, position) => [item.id, position]));
+  // Le compteur d'une entree est la somme de ceux de ses membres : meme
+  // source que les sous-entrees, donc jamais deux chiffres contradictoires.
+  function compteurFamille(membres: Tab[]): CompteurOnglet | undefined {
+    const presents = membres.map((id) => compteurs[id]).filter((compteur) => compteur !== undefined);
+    if (presents.length === 0) return undefined;
+    return {
+      valeur: presents.reduce((total, compteur) => total + compteur.valeur, 0),
+      ton: presents.some((compteur) => compteur.ton === "rouge") ? "rouge" : "orange",
+      libelle: presents.map((compteur) => compteur.libelle).join(", "),
+    };
+  }
+
+  function renduCompteur(compteur: CompteurOnglet | undefined) {
+    return compteur ? (
+      <>
+        <span className={styles.compteurOnglet} data-ton={compteur.ton} aria-hidden="true">
+          {compteur.valeur > 99 ? "99+" : compteur.valeur}
+        </span>
+        <span className="visually-hidden">, {compteur.libelle}</span>
+      </>
+    ) : null;
+  }
+
+  function boutonOnglet(id: Tab, libelleVisible: string, compteur: CompteurOnglet | undefined, primaire: boolean) {
+    const item = parId.get(id);
+    if (!item) return null;
+    const hint = primaire ? hintRaccourciOnglet(positionsPrimaires.get(id) ?? Infinity) : null;
+    const nom = compteur ? `${item.label} · ${compteur.libelle}` : item.label;
+    return (
+      <button
+        key={id}
+        id={`onglet-${id}`}
+        type="button"
+        role="tab"
+        aria-selected={onglet === id}
+        aria-current={onglet === id ? "page" : undefined}
+        aria-controls={`panneau-${id}`}
+        tabIndex={onglet === id ? 0 : -1}
+        className={onglet === id ? "active" : ""}
+        data-famille-active={primaire && familles.some((famille) => famille.defaut === id && familleActive(famille)) ? "true" : undefined}
+        title={hint ? `${nom} (${hint})` : nom}
+        ref={(bouton) => {
+          if (bouton) boutons.current.set(id, bouton);
+          else boutons.current.delete(id);
+        }}
+        onClick={() => onChange(id)}
+      >
+        {primaire ? <IconeOnglet id={id} /> : null}
+        <span className={styles.libelleOnglet}>{libelleVisible}</span>
+        {renduCompteur(compteur)}
+      </button>
+    );
+  }
 
   return (
     <div className="tabs" role="tablist" aria-label="Sections du centre de contrôle" onKeyDown={surTouche}>
-      {groupes.map((groupe) => (
-        <div key={groupe} className={styles.groupeOnglets} role="group" aria-label={groupe}>
-          <span className={styles.libelleGroupeOnglets} aria-hidden="true">{groupe}</span>
-          {visibles.filter((item) => item.group === groupe).map((item) => {
-            const compteur = compteurs[item.id];
-            return (
-            <button
-              key={item.id}
-              id={`onglet-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={onglet === item.id}
-              aria-current={onglet === item.id ? "page" : undefined}
-              aria-controls={`panneau-${item.id}`}
-              tabIndex={onglet === item.id ? 0 : -1}
-              className={onglet === item.id ? "active" : ""}
-              title={(() => {
-                const hint = hintRaccourciOnglet(positions.get(item.id) ?? Infinity);
-                const nom = compteur ? `${item.label} · ${compteur.libelle}` : item.label;
-                return hint ? `${nom} (${hint})` : nom;
-              })()}
-              ref={(bouton) => {
-                if (bouton) boutons.current.set(item.id, bouton);
-                else boutons.current.delete(item.id);
-              }}
-              onClick={() => onChange(item.id)}
-            >
-              <IconeOnglet id={item.id} />
-              <span className={styles.libelleOnglet}>{item.label}</span>
-              {compteur ? (
-                <>
-                  <span className={styles.compteurOnglet} data-ton={compteur.ton} aria-hidden="true">
-                    {compteur.valeur > 99 ? "99+" : compteur.valeur}
-                  </span>
-                  <span className="visually-hidden">, {compteur.libelle}</span>
-                </>
-              ) : null}
-            </button>
-            );
-          })}
-        </div>
-      ))}
+      {familles.map((famille) => {
+        const ouverte = familleActive(famille);
+        const sousEntrees = famille.membres.filter((id) => id !== famille.defaut);
+        return (
+          <div key={famille.label} className={styles.groupeOnglets} role="group" aria-label={famille.label}>
+            {boutonOnglet(famille.defaut, famille.label, compteurFamille(famille.membres), true)}
+            {ouverte && sousEntrees.length > 0 ? (
+              <div className={styles.sousOngletsOnglets}>
+                {sousEntrees.map((id) => boutonOnglet(id, parId.get(id)?.label ?? id, compteurs[id], false))}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

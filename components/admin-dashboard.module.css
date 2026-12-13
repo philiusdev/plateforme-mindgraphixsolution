@@ -299,13 +299,19 @@
   opacity: 1;
 }
 
-.libelleGroupeOnglets {
-  padding: var(--espace-3) var(--espace-2) var(--espace-1);
-  color: var(--muted);
-  font-size: 11px;
+/* L'entree dont la famille est ouverte se distingue de l'onglet choisi : la
+   barre verticale `active` reste reservee a l'onglet exact. */
+.navigationConsole :global(.tabs button[data-famille-active="true"]) {
+  color: var(--ink);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  background: var(--surface-2);
+}
+
+.sousOngletsOnglets {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--espace-1);
+  margin-left: var(--espace-4);
 }
 
 .barreOutils {
@@ -937,9 +943,16 @@
     padding: 0;
   }
 
-  .libelleGroupeOnglets,
   .marqueConsole {
     display: none;
+  }
+
+  /* En barre basse, les sous-entrees de la famille ouverte se lisent en ligne,
+     dans le meme defilement horizontal que les entrees. */
+  .sousOngletsOnglets {
+    display: flex;
+    gap: var(--espace-1);
+    margin-left: 0;
   }
 
   .groupeOnglets {
@@ -1822,7 +1835,7 @@
   }
 
   .navigationConsole[data-repliee="true"] .marqueConsole > div,
-  .navigationConsole[data-repliee="true"] .libelleGroupeOnglets {
+  .navigationConsole[data-repliee="true"] .sousOngletsOnglets {
     display: none;
   }
 
@@ -1953,10 +1966,9 @@
     min-width: 0;
   }
 
-  .navigationConsole[data-sections-ouvertes="true"] .libelleGroupeOnglets {
-    display: block;
-    grid-column: 1 / -1;
-    padding: 0 var(--espace-1) var(--espace-1);
+  .navigationConsole[data-sections-ouvertes="true"] .sousOngletsOnglets {
+    display: grid;
+    margin-left: 0;
   }
 
   .navigationConsole[data-sections-ouvertes="true"] :global(.tabs button) {

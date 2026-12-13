@@ -38,8 +38,8 @@ const RACCOURCIS: { touches: string[]; description: string }[] = [
       "Ouvrir le diagnostic de santé de la plateforme, depuis la pastille permanente de l’en-tête.",
   },
   {
-    touches: ["Alt", "1…9"],
-    description: "Ouvrir le premier au neuvième onglet visible, selon le rôle connecté.",
+    touches: ["Alt", "1…6"],
+    description: "Ouvrir l’une des six entrées visibles, selon le rôle connecté.",
   },
   {
     touches: ["R"],

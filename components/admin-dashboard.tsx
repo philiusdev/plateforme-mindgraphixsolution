@@ -51,6 +51,7 @@ import {
   FILTRES_SITES_DEFAUT,
   KINDS_CREATION_UNIQUE,
   ongletDepuisFragment,
+  ongletsPrimaires,
   PAGE_VIDE,
   SECTIONS_PAR_KIND,
   SECTIONS_PAR_ONGLET,
@@ -733,10 +734,12 @@ export function AdminDashboard({
   useEffect(() => () => controleurRecherche.current?.abort(), []);
 
   useRaccourciRecherche(onglet, peutRechercherGlobalement);
-  // « Alt + 1 » a « Alt + 9 » sautent a l'onglet correspondant de la liste
-  // affichee. Le focus suit, comme pour un resultat de recherche : un onglet
+  // « Alt + 1 » a « Alt + 9 » sautent a l'entree visible correspondante : les
+  // six entrees de familles, dans le meme ordre relatif que leurs premiers
+  // onglets. Le focus suit, comme pour un resultat de recherche : un onglet
   // atteint au clavier doit se lire au clavier.
-  useRaccourcisOnglets(visibles, naviguerVersOnglet);
+  const entreesVisibles = useMemo(() => ongletsPrimaires(visibles), [visibles]);
+  useRaccourcisOnglets(entreesVisibles, naviguerVersOnglet);
 
   /**
    * « ? » ouvre l'aide, et la referme si elle est deja ouverte.
@@ -2265,7 +2268,7 @@ export function AdminDashboard({
       */}
       {dashboard.billing_configured === false && (
         <p className="notice warning">
-          Les données de facturation ne sont pas disponibles. Vérifiez la configuration dans l’onglet Facturation.
+          Les données de facturation ne sont pas disponibles. Vérifiez la configuration dans « Argent et factures ».
         </p>
       )}
       {espaces.erreur ? (
@@ -2302,7 +2305,7 @@ export function AdminDashboard({
           {proprietaire ? <PanneauAssistantProprietaire /> : null}
           {/* Sans l'assistant du proprietaire (h2), la synthese ouvrirait la page
               sur un h3 : le h1 cache sauterait un niveau. */}
-          {!proprietaire && <h2 className="visually-hidden">Synthèse</h2>}
+          {!proprietaire && <h2 className="visually-hidden">Clients en ligne</h2>}
           <PanneauResumeExecutif />
         </PanneauOnglet>
       )}

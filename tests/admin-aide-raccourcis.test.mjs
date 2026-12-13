@@ -8,7 +8,7 @@ const accueil = readFileSync(new URL("../components/admin/accueil.tsx", import.m
 test("aide : chaque raccourci ecoute par la console est documente", () => {
   // Les touches que la console ecoute vraiment (voir components/admin/clavier.ts),
   // et rien d'autre : une aide qui promet une touche absente est pire que pas d'aide.
-  for (const touche of ["/", "Ctrl", "K", "Maj", "Alt", "1…9", "R", "F", "M", "?", "Échap", "Origine", "Fin"]) {
+  for (const touche of ["/", "Ctrl", "K", "Maj", "Alt", "1…6", "R", "F", "M", "?", "Échap", "Origine", "Fin"]) {
     assert.ok(aide.includes(touche), `touche ${touche} absente de l'aide`);
   }
 });
