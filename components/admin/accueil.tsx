@@ -604,6 +604,7 @@ export function AccueilConsole({
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
+            <p className="eyebrow">CONSOLE · {libelleOnglet("home").toUpperCase()}</p>
             <h2>{libelleOnglet("home")}</h2>
             <p className={styles.dateJour} suppressHydrationWarning>{dateJour}</p>
             <p>{resumePlateforme}</p>

@@ -651,7 +651,8 @@ main.dashboard {
   min-height: calc(100dvh - 60px);
 }
 .panneau--seule > .panel-contenu { width: min(100%, 720px); }
-.panneau:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--rayon); }
+/* Focus du panneau : meme jeton focus que les controles, anneau interieur conserve. */
+.panneau:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--rayon); }
 .panneau .panel-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; padding: 4px 0 0; }
 
 .ui-toast-region { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(360px, calc(100vw - 32px)); display: grid; gap: 8px; }

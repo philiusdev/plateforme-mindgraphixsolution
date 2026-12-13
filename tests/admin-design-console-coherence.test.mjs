@@ -138,6 +138,14 @@ test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () =
   const css = lire("../components/admin-preuves-paiement.module.css");
   assert.match(css, /input\[type="file"\]::file-selector-button\s*\{[^}]*border-radius: 999px/s);
   assert.match(css, /background: var\(--console-surface-2\)/);
+  // Lot tables du 13/12 (correctif 7) : les selecteurs de fichier portent
+  // aussi lang="fr" — preuves (bouton natif visible, style ci-dessus, patron
+  // file: de la vitrine) et vitrine (libelle texte porte par l'etiquette).
+  const preuves = lire("../components/admin-preuves-paiement.tsx");
+  assert.match(preuves, /id="comptoir-fichier"\s*\n\s*type="file" lang="fr"/);
+  const vitrine = lire("../components/admin-vitrine.tsx");
+  assert.equal(vitrine.match(/type="file" lang="fr"/g)?.length, 3);
+  assert.doesNotMatch(vitrine, /type="file"(?! lang="fr")/);
 });
 
 test("6 : Sites — grille de cartes responsive, onglets fiche site en flex-wrap", () => {
@@ -155,6 +163,20 @@ test("6 : Sites — grille de cartes responsive, onglets fiche site en flex-wrap
   assert.match(tableau, /aria-label=\{`Dernier appel authentifié : \$\{activite\.titre\}`\}/);
   const ficheCss = lire("../components/admin/fiche-site.module.css");
   assert.match(ficheCss, /\.navigation\s*\{[^}]*flex-wrap: wrap/s);
+  assert.doesNotMatch(ficheCss, /\.navigation\s*\{[^}]*overflow-x:/s);
+  // Lot tables du 13/12 (correctif 8) : la vue « Espaces clients » de
+  // l'ecran Sites rend la liste des espaces en tableau ; a 1280 px le
+  // contenu (~980 px apres la barre laterale) est plus etroit que le
+  // tableau six colonnes en nowrap, colonne d'action hors champ. Les
+  // cartes du meme patron TableauDonnees prennent le relais tot pour
+  // cette liste seule, meme rendu de cellule (handlers et tris inchanges).
+  const liste = lire("../components/admin/liste-espaces.tsx");
+  assert.match(liste, /className="tableau-espaces-cartes"/);
+  assert.match(liste, /carteMobile=\{\{\s*\n\s*titre: \(espace\) => espace\.name,/);
+  assert.match(liste, /colonnes: \["espace", "membres", "sites", "cree", "etat", "action"\]/);
+  const consoleCss = lire("../app/console.css");
+  assert.match(consoleCss, /@media \(max-width: 1280px\) \{\s*\n\s*\.tableau-espaces-cartes > \.ui-tableau--cartes > \.table-wrap \{\s*\n\s*display: none;/s);
+  assert.match(consoleCss, /\.tableau-espaces-cartes > \.ui-tableau--cartes > \.ui-card-list \{\s*\n\s*display: grid;/s);
 });
 
 test("7 : Reglages — defaut vitrine, Activite des boutiques, H2 avant les onglets internes", () => {
@@ -233,8 +255,38 @@ test("10 : micro — placeholder court, eyebrows, outline inset, rayons de l'edi
   assert.match(resume, /<p className="eyebrow">CONSOLE · AUJOURD’HUI<\/p>/);
   const globals = lire("../app/globals.css");
   assert.match(globals, /\.panneau:focus-visible\s*\{[^}]*outline-offset: -2px/);
+  // Lot tables du 13/12 (correctif 17) : l'anneau du panneau reutilise le
+  // jeton focus des controles, plus la couleur primaire.
+  assert.match(globals, /\.panneau:focus-visible\s*\{[^}]*outline: 2px solid var\(--focus\)/);
   const editeur = lire("../components/admin/editeur-code.module.css");
   assert.doesNotMatch(editeur, /border-radius: 8px;/);
+  // Correctif 17 : rayon du jeton console (--rayon, 8px) partout ou le
+  // rayon en dur n'etait pas distinct ; pastilles 999px et coins hauts
+  // d'onglet (5px 5px 0 0) restent tels quels.
+  assert.doesNotMatch(editeur, /border-radius: [456]px;/);
+  assert.match(editeur, /border-radius: 999px;/);
+  assert.match(editeur, /border-radius: 5px 5px 0 0;/);
+  // Correctif 17 : prefixe CONSOLE systematique sur les eyebrows des deux
+  // ecrans releves sans prefixe (accueil, assistant du proprietaire) et
+  // sur les sections sante de l'accueil.
+  const accueil = lire("../components/admin/accueil.tsx");
+  assert.match(accueil, /<p className="eyebrow">CONSOLE · AUJOURD’HUI<\/p>/);
+  const assistant = lire("../components/admin/panneau-assistant-proprietaire.tsx");
+  assert.match(assistant, /<span className=\{classesConsole\.surtitre\}>CONSOLE · Assistant personnel · Philippe<\/span>/);
+  const sante = lire("../components/admin/sante-plateforme.tsx");
+  assert.match(sante, /<p className="eyebrow">CONSOLE · SANTÉ DE LA PLATEFORME<\/p>/);
+  assert.match(sante, /<p className="eyebrow">CONSOLE · SANTÉ DES SITES CLIENTS<\/p>/);
+});
+
+test("12 : logo console — variante claire en theme sombre seulement (correctif 4bis)", () => {
+  const dashboard = lire("../components/admin-dashboard.tsx");
+  assert.match(dashboard, /src="\/images\/logo-mark\.png"/);
+  assert.match(dashboard, /src="\/images\/logo-mark-clair\.png"/);
+  assert.match(dashboard, /className=\{styles\.logoConsoleClair\}/);
+  const moduleCss = lire("../components/admin-dashboard.module.css");
+  assert.match(moduleCss, /\.logoConsoleClair\s*\{\s*\n\s*display: none;/s);
+  assert.match(moduleCss, /:global\(html\[data-theme="dark"\]\) \.logoConsoleClair,\s*\n:global\(html\[data-theme="sombre"\]\) \.logoConsoleClair\s*\{\s*\n\s*display: block;/s);
+  assert.match(dashboard, /title=\{feuilleSections \? "Fermer la liste des sections" : "Toutes les sections"\}/);
 });
 
 test("11 : restes vocabulaire — les titres internes disent le libelle de navigation (contrat.ts)", () => {

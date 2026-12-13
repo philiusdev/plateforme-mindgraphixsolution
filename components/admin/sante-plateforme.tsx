@@ -290,7 +290,7 @@ export function SantePlateforme({
     <section className={styles.panneau} aria-labelledby="titre-sante">
       <div className={styles.entete}>
         <div>
-          <p className="eyebrow">SANTÉ DE LA PLATEFORME</p>
+          <p className="eyebrow">CONSOLE · SANTÉ DE LA PLATEFORME</p>
           <h3 id="titre-sante">Diagnostic en direct</h3>
         </div>
         <div className={styles.actions}>
@@ -388,7 +388,7 @@ export function SantePlateforme({
       <section aria-labelledby="titre-diagnostics-sites">
         <div className={styles.entete}>
           <div>
-            <p className="eyebrow">SANTÉ DES SITES CLIENTS</p>
+            <p className="eyebrow">CONSOLE · SANTÉ DES SITES CLIENTS</p>
             <h3 id="titre-diagnostics-sites">Contrôles automatiques par site</h3>
           </div>
           {diagnosticsSites && (

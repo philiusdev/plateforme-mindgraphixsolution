@@ -23,7 +23,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--espace-1);
-  overflow-x: auto;
+  min-width: 0;
   border-bottom: 1px solid var(--line);
   padding: 0;
 }

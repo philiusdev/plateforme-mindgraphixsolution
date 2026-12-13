@@ -158,11 +158,31 @@
   padding: var(--espace-1) var(--espace-2) var(--espace-4);
 }
 
-.logoConsole {
+.logoConsole,
+.logoConsoleClair {
   width: 30px;
   height: 32px;
   flex: none;
   object-fit: contain;
+}
+
+/* Monogramme : l'original bleu nuit est invisible sur la surface sombre
+   du theme sombre. La sidebar suit le theme (--console-surface), donc la
+   variante claire generee cote vitrine (scripts/generer-logo-clair.py,
+   meme fichier source logo-mark.png, md5 identique) ne prend le relais
+   qu'en theme sombre, comme logo-marque-clair/sombre cote vitrine. */
+.logoConsoleClair {
+  display: none;
+}
+
+:global(html[data-theme="dark"]) .logoConsoleClair,
+:global(html[data-theme="sombre"]) .logoConsoleClair {
+  display: block;
+}
+
+:global(html[data-theme="dark"]) .logoConsole,
+:global(html[data-theme="sombre"]) .logoConsole {
+  display: none;
 }
 
 .marqueConsole > div {

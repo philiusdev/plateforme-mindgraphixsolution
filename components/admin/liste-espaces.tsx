@@ -393,11 +393,16 @@ export function ListeEspaces({
     <>
       <BarreEspaces suffixe={suffixe} filtres={filtres} onFiltres={onFiltres} />
 
+      <div className="tableau-espaces-cartes">
       <TableauDonnees
         colonnes={colonnes}
         lignes={lignes}
         cleLigne={(espace) => espace.id}
-        resume="espaces affichés">
+        resume="espaces affichés"
+        carteMobile={{
+          titre: (espace) => espace.name,
+          colonnes: ["espace", "membres", "sites", "cree", "etat", "action"],
+        }}>
         <EtatVide
           titre={filtre ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}
           description={filtre ? "Le nom, l’identifiant ou l’état filtrent la liste côté serveur." : undefined}>
@@ -408,6 +413,7 @@ export function ListeEspaces({
           ) : null}
         </EtatVide>
       </TableauDonnees>
+      </div>
 
       <Pagination
         page={pagination.page}
