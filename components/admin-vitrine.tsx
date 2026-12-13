@@ -5,12 +5,13 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
 } from "react";
 
-import { Badge, Bouton, ChargementConsole, FileMessages, Tabs, type Ton } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, FileMessages, Interrupteur, Tabs, type Ton } from "@/components/ui";
 import {
   avecChemin,
   estObjet,
@@ -112,6 +113,25 @@ type ReponsePublication = {
 
 /** Erreur de validation lisible renvoyee par la route (chemin + message). */
 type ErreurValidation = { chemin: string; message: string };
+
+/** Reglage de maintenance du site vitrine, tel que relu depuis la configuration agence. */
+type ReglageMaintenance = { actif: boolean; message: string };
+
+/**
+ * Lit `maintenance_enabled` / `maintenance_message` dans la reponse de
+ * configuration agence (`configuration` ou racine selon le backend). Sans
+ * booleen explicite, on renvoie null plutot qu'un etat invente : la carte
+ * s'affiche alors indisponible, jamais avec un faux interrupteur.
+ */
+function analyserMaintenance(reponse: unknown): ReglageMaintenance | null {
+  if (!estObjet(reponse)) return null;
+  const configuration = estObjet(reponse.configuration) ? reponse.configuration : null;
+  const actifBrut = configuration?.maintenance_enabled ?? reponse.maintenance_enabled;
+  if (typeof actifBrut !== "boolean") return null;
+  const messageBrut = configuration?.maintenance_message ?? reponse.maintenance_message;
+  if (messageBrut !== null && messageBrut !== undefined && typeof messageBrut !== "string") return null;
+  return { actif: actifBrut, message: typeof messageBrut === "string" ? messageBrut : "" };
+}
 
 /** Occupations exclusives de l'editeur. */
 type ActionVitrine = "brouillon" | "publication" | "abandon" | "restauration";
@@ -2110,6 +2130,98 @@ function EditeurVitrine({
   );
 }
 
+/**
+ * Carte « Mode maintenance du site vitrine ».
+ *
+ * Posee hors de l'editeur de contenu : elle pilote les reglages agence
+ * (relus/relayes par `/api/admin/agency/config`), s'applique des
+ * l'enregistrement et ne passe ni par le brouillon ni par la publication.
+ * Sans les champs au contrat (backend pas encore a jour), elle s'affiche
+ * indisponible et desactivee : aucun interrupteur n'y reflete un etat invente.
+ */
+function CarteMaintenanceVitrine({
+  chargee,
+  serveur,
+  actif,
+  message,
+  enregistrement,
+  onActifChange,
+  onMessageChange,
+  onEnregistrer,
+}: {
+  chargee: boolean;
+  serveur: ReglageMaintenance | null;
+  actif: boolean;
+  message: string;
+  enregistrement: boolean;
+  onActifChange: (actif: boolean) => void;
+  onMessageChange: (message: string) => void;
+  onEnregistrer: () => void;
+}) {
+  const idMessage = useId();
+  const compteurId = `${idMessage}-compteur`;
+  const indisponible = chargee && !serveur;
+
+  return (
+    <Section
+      titre="Mode maintenance du site vitrine"
+      description="Quand il est activé, les visiteurs voient la page de maintenance du site vitrine ; le centre de contrôle et l’API restent actifs."
+    >
+      {!chargee ? <p className="muted">Lecture des réglages…</p> : null}
+      {indisponible ? (
+        <p className="notice warning" role="note">
+          Indisponible tant que le backend n’est pas à jour.
+        </p>
+      ) : null}
+      {serveur ? (
+        <fieldset disabled={enregistrement} className={styles.editeurVerrouille}>
+          <div className="stack">
+            <div className={styles.maintenanceLigne}>
+              <Interrupteur
+                coche={actif}
+                onChange={onActifChange}
+                libelle="Activer le mode maintenance"
+              />
+              <Badge ton={serveur.actif ? "orange" : "vert"}>
+                {serveur.actif ? "Maintenance activée" : "Site ouvert aux visiteurs"}
+              </Badge>
+            </div>
+            <p className="muted">
+              S’applique dès l’enregistrement, sans passer par le brouillon ni la publication du
+              contenu de la vitrine.
+            </p>
+            <label className={styles.champ} htmlFor={idMessage}>
+              <span>Message affiché aux visiteurs</span>
+              <input
+                id={idMessage}
+                type="text"
+                value={message}
+                maxLength={280}
+                placeholder="Nous revenons très vite. Merci de votre patience."
+                aria-describedby={compteurId}
+                onChange={(event) => onMessageChange(event.target.value)}
+              />
+              <small id={compteurId} className="muted">
+                {message.length} / 280 caractères
+              </small>
+            </label>
+            <div className="actions">
+              <Bouton
+                type="button"
+                disabled={enregistrement}
+                chargement={enregistrement}
+                onClick={onEnregistrer}
+              >
+                {enregistrement ? "Enregistrement…" : "Enregistrer"}
+              </Bouton>
+            </div>
+          </div>
+        </fieldset>
+      ) : null}
+    </Section>
+  );
+}
+
 export function AdminVitrine({
   confirmer,
   peutGerer = true,
@@ -2134,6 +2246,12 @@ export function AdminVitrine({
   const [chargementLien, setChargementLien] = useState(true);
   const [erreurLien, setErreurLien] = useState<string | null>(null);
   const [relectureLien, setRelectureLien] = useState(0);
+  const [maintenanceServeur, setMaintenanceServeur] = useState<ReglageMaintenance | null>(null);
+  const [maintenanceLue, setMaintenanceLue] = useState(false);
+  const [maintenanceActif, setMaintenanceActif] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState("");
+  const [enregistrementMaintenance, setEnregistrementMaintenance] = useState(false);
+  const maintenanceSynchroniseeRef = useRef(false);
   const { messages, ajouter, retirer } = useFileMessages();
 
   const reessayerLien = useCallback(() => {
@@ -2213,6 +2331,19 @@ export function AdminVitrine({
           throw new Error(message);
         }
 
+        // Meme lecture que le lien public : les reglages de maintenance y
+        // vivent des que le backend les expose. La premiere lecture exploitable
+        // synchronise les brouillons locaux ; les relectures suivantes ne
+        // touchent pas un message en cours de saisie.
+        const maintenanceLue = analyserMaintenance(resultat);
+        setMaintenanceServeur(maintenanceLue);
+        setMaintenanceLue(true);
+        if (maintenanceLue && !maintenanceSynchroniseeRef.current) {
+          maintenanceSynchroniseeRef.current = true;
+          setMaintenanceActif(maintenanceLue.actif);
+          setMaintenanceMessage(maintenanceLue.message);
+        }
+
         const siteWeb = typeof configuration.website === "string"
           ? configuration.website.trim()
           : "";
@@ -2238,7 +2369,12 @@ export function AdminVitrine({
             : "Le lien du site web de Mon agence n’a pas pu être chargé.",
         );
       } finally {
-        if (!controller.signal.aborted) setChargementLien(false);
+        if (!controller.signal.aborted) {
+          setChargementLien(false);
+          // Lecture terminee sans champs exploitables : la carte passe
+          // indisponible plutot que de rester en attente indefinie.
+          setMaintenanceLue(true);
+        }
       }
     })();
 
@@ -2329,6 +2465,79 @@ export function AdminVitrine({
       return false;
     } finally {
       setActionEnCours(null);
+    }
+  }
+
+  // Relecture complete apres ecriture (patron de « Mon agence ») : seule la
+  // valeur relue fait foi. Une lecture en echec ne touche pas le dernier etat
+  // serveur connu ; une reponse sans les champs bascule la carte indisponible.
+  const relireMaintenance = useCallback(async (): Promise<ReglageMaintenance | null> => {
+    try {
+      const response = await fetch(URL_CONFIG_AGENCE, { cache: "no-store" });
+      if (!response.ok) return null;
+      const resultat: unknown = await response.json().catch(() => null);
+      const lue = analyserMaintenance(resultat);
+      setMaintenanceServeur(lue);
+      setMaintenanceLue(true);
+      return lue;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  async function enregistrerMaintenance() {
+    if (!maintenanceServeur || enregistrementMaintenance) return;
+    setEnregistrementMaintenance(true);
+    try {
+      const messageNettoye = maintenanceMessage.trim();
+      // Meme patron step-up que les autres ecritures du panneau : la route
+      // agency/config exige le code personnel cote serveur, le relais relaie.
+      const response = await fetchAvecReauthentification("/api/admin/agency/config", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          maintenance_enabled: maintenanceActif,
+          maintenance_message: messageNettoye === "" ? null : messageNettoye,
+        }),
+      });
+      // Echap : aucun code saisi, l'interrupteur revient a l'etat relu et le
+      // message saisi est conserve, comme les autres gestes du panneau.
+      if (estAnnulationStepUp(response)) {
+        setMaintenanceActif(maintenanceServeur.actif);
+        return;
+      }
+      const resultat = await response.json().catch(() => null);
+      if (!response.ok || resultat?.ok === false) {
+        const lue = await relireMaintenance();
+        setMaintenanceActif(lue?.actif ?? maintenanceServeur.actif);
+        ajouter(
+          "rouge",
+          typeof resultat?.error === "string"
+            ? resultat.error
+            : "Le mode maintenance n’a pas été enregistré. Vérifiez la connexion puis réessayez.",
+        );
+        return;
+      }
+      ajouter(
+        "vert",
+        maintenanceActif
+          ? "Mode maintenance activé : les visiteurs voient la page de maintenance, le centre et l’API restent actifs."
+          : "Mode maintenance désactivé : le site vitrine est de nouveau ouvert aux visiteurs.",
+      );
+      const lue = await relireMaintenance();
+      if (lue) {
+        setMaintenanceActif(lue.actif);
+        setMaintenanceMessage(lue.message);
+      }
+    } catch {
+      const lue = await relireMaintenance();
+      setMaintenanceActif(lue?.actif ?? maintenanceServeur.actif);
+      ajouter(
+        "rouge",
+        "Le mode maintenance n’a pas été enregistré. Vérifiez la connexion puis réessayez.",
+      );
+    } finally {
+      setEnregistrementMaintenance(false);
     }
   }
 
@@ -2599,6 +2808,16 @@ export function AdminVitrine({
           />
         </fieldset>
       ) : null}
+      <CarteMaintenanceVitrine
+        chargee={maintenanceLue}
+        serveur={maintenanceServeur}
+        actif={maintenanceActif}
+        message={maintenanceMessage}
+        enregistrement={enregistrementMaintenance}
+        onActifChange={setMaintenanceActif}
+        onMessageChange={setMaintenanceMessage}
+        onEnregistrer={() => void enregistrerMaintenance()}
+      />
       </PanneauConsole>
       </fieldset>
     </div>
