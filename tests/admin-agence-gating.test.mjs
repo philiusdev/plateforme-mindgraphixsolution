@@ -83,7 +83,7 @@ test("roles : accounting garde billing.manage sans agency.manage, read_only n'a 
   }
 });
 
-test("tableau de bord : les trois permissions sont calculees depuis admin_role et transmises au panneau agence", () => {
+test("tableau de bord : les trois permissions sont calculees depuis admin_role et transmises au panneau agence et au canal agence de Messages", () => {
   const dashboard = lire("../components/admin-dashboard.tsx");
   const panneau = dashboard.slice(dashboard.indexOf("<AdminAgencyPanel"));
   const bloc = panneau.slice(0, panneau.indexOf("/>"));
@@ -92,7 +92,15 @@ test("tableau de bord : les trois permissions sont calculees depuis admin_role e
   assert.match(bloc, /peutGererSuivi=\{roleAutorisePermission\(dashboard\.admin_role, "dossier_tracking\.manage"\)\}/);
 
   const panneauAgence = lire("../components/admin-agency.tsx");
-  assert.match(panneauAgence, /<AdminAgencyRequests[\s\S]*?peutGerer=\{peutGerer\}[\s\S]*?peutGererSuivi=\{peutGererSuivi\}[\s\S]*?demandeRechercheId=\{demandeRechercheId\}/);
+  // La file des demandes ne vit plus dans « Mon agence » : elle est le canal
+  // « Demandes agence » de l'inbox Messages, garde par les memes permissions
+  // calculees plus haut et transmises par le tableau de bord.
+  assert.doesNotMatch(panneauAgence, /AdminAgencyRequests/);
+  const inbox = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(inbox, /<AdminAgencyRequests[\s\S]*?peutGerer=\{peutGererAgenceEffectif\}[\s\S]*?peutGererSuivi=\{peutGererSuiviEffectif\}[\s\S]*?demandeRechercheId=\{demandeAgenceRechercheId\}/);
+  assert.match(inbox, /const peutVoirAgence = roleAutorisePermission\(role, "agency\.view"\);/);
+  assert.match(dashboard, /peutGererAgence=\{roleAutorisePermission\(dashboard\.admin_role, "agency\.manage"\)\}/);
+  assert.match(dashboard, /peutGererSuivi=\{roleAutorisePermission\(dashboard\.admin_role, "dossier_tracking\.manage"\)\}/);
   assert.match(panneauAgence, /<AdminAgencyDevis peutGerer=\{peutGerer\} peutFacturer=\{peutFacturer\} peutGererSuivi=\{peutGererSuivi\} devisAOuvrir=\{devisCreeId\} \/>/);
   assert.match(panneauAgence, /<AdminAgencyConfig confirmer=\{confirmer\} peutGerer=\{peutGerer\} \/>/);
   assert.match(panneauAgence, /peutGerer=\{peutGerer\}\s*\n\s*peutGererSuivi=\{peutGererSuivi\}/);

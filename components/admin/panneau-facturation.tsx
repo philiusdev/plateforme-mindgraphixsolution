@@ -99,9 +99,9 @@ export function PanneauFacturation({
     <div className="console-page">
       <EnTeteConsole
         surtitre="CONSOLE · ARGENT"
-        titre="Argent et factures"
+        titre="Argent"
         compteur={espacesDisponibles ? nombre(pagination.total) : undefined}
-        description="Abonnements et revenus suivent la page d’espaces affichée. Les factures impayées, elles, sont comptées sur toute la base et se consultent page par page."
+        description="Abonnements et revenus suivent la page d’espaces affichée. Les factures d’abonnement impayées, elles, sont comptées sur toute la base et se consultent page par page, en tête de cet écran. Les factures de prestation se suivent dans leur devis, dans « Mon agence »."
       />
       {erreurLecture ? (
         <div className="notice error" role="alert">
@@ -137,7 +137,7 @@ export function PanneauFacturation({
         <KpiConsole
           icone="alerte"
           ton={facturesImpayees ? "orange" : "neutre"}
-          libelle="Factures impayées"
+          libelle="Factures d’abonnement impayées"
           valeur={facturesImpayees === null ? "—" : nombre(facturesImpayees)}
           note={facturationDisponible ? "sur toute la base" : "lecture indisponible"}
         />

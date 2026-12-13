@@ -1242,7 +1242,7 @@ export function AdminBillingPanel({
             {pageLocale ? (
               <>
                 Page lue par cet écran, en dehors du décompte global : les abonnements
-                ci-dessus et le revenu mensuel restent ceux des espaces affichés par le
+                et le revenu mensuel restent ceux des espaces affichés par le
                 tableau de bord.
               </>
             ) : (
@@ -1255,6 +1255,54 @@ export function AdminBillingPanel({
           </p>
         </div>
       </PanneauConsole>
+
+      <div className="panel-grid">
+      {/* Ordre par tache : apres les impayees, l'encaissement. Le selecteur
+          du comptoir (`PanneauPreuvesPaiement`) part de la page courante mais
+          cherche aussi dans toute la base via `factures_q` (meme lecture que
+          la liste ci-dessus), donc une facture hors page reste encaissable. */}
+      <PanneauPreuvesPaiement peutGerer={peutGerer} facturesImpayees={factures} />
+
+      <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
+        {billing.situation && !billing.situation.configure ? (
+          <p className="notice">
+            Aucun prestataire de paiement n’est branché. Les factures sont
+            enregistrées puis réglées à la main. Rien n’est simulé : tant qu’un
+            prestataire n’est pas configuré, le système ne dira jamais qu’un
+            paiement a abouti.
+          </p>
+        ) : null}
+      </PanneauConsole>
+
+      <PanneauConsole
+        titre="Coupure d’accès"
+        description="Si ce réglage est activé, les routes métier sont suspendues uniquement après l’échéance d’une facture impayée. Une facture encore dans son délai de règlement ne coupe pas l’accès.">
+        {peutGerer ? <label className="switch">
+          <input
+            type="checkbox"
+            checked={billing.reglage?.require_active_subscription ?? false}
+            disabled={busy}
+            onChange={(event) => {
+              // Couper l'acces a des donnees n'est pas un réglage que l'on
+              // decoche en passant : la consequence est nommee, et la
+              // confirmation existe. De/reactiver, en revanche, redonne ce qui
+              // manque — ce n'est pas destructeur, et une confirmation pour
+              // rendre un service serait un obstacle.
+              if (event.target.checked) {
+                setOperation({ genre: "couper_acces" });
+                return;
+              }
+              void onAction({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: false });
+            }}
+          />
+          Suspendre les espaces après une facture échue impayée
+        </label> : (
+          <p className="muted">
+            Coupure d’accès : {billing.reglage?.require_active_subscription ? "activée" : "désactivée"}.
+          </p>
+        )}
+      </PanneauConsole>
+      </div>
 
       <PanneauConsole
         titre={rechercheEspace && nomEspaceAbonnement ? `Abonnements · ${nomEspaceAbonnement}` : "Abonnements"}
@@ -1413,52 +1461,7 @@ export function AdminBillingPanel({
         )}
       </PanneauConsole>
 
-      <div className="panel-grid">
-      {/* Reste nomme : le selecteur du comptoir suit la page courante des
-          impayees ; y brancher sa propre recherche serveur des impayees
-          (meme endpoint/page que la liste factures_q) est un lot separe. */}
-      <PanneauPreuvesPaiement peutGerer={peutGerer} facturesImpayees={factures} />
-
-      <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
-        {billing.situation && !billing.situation.configure ? (
-          <p className="notice">
-            Aucun prestataire de paiement n’est branché. Les factures sont
-            enregistrées puis réglées à la main. Rien n’est simulé : tant qu’un
-            prestataire n’est pas configuré, le système ne dira jamais qu’un
-            paiement a abouti.
-          </p>
-        ) : null}
-      </PanneauConsole>
-
-      <PanneauConsole
-        titre="Coupure d’accès"
-        description="Si ce réglage est activé, les routes métier sont suspendues uniquement après l’échéance d’une facture impayée. Une facture encore dans son délai de règlement ne coupe pas l’accès.">
-        {peutGerer ? <label className="switch">
-          <input
-            type="checkbox"
-            checked={billing.reglage?.require_active_subscription ?? false}
-            disabled={busy}
-            onChange={(event) => {
-              // Couper l'acces a des donnees n'est pas un réglage que l'on
-              // decoche en passant : la consequence est nommee, et la
-              // confirmation existe. De/reactiver, en revanche, redonne ce qui
-              // manque — ce n'est pas destructeur, et une confirmation pour
-              // rendre un service serait un obstacle.
-              if (event.target.checked) {
-                setOperation({ genre: "couper_acces" });
-                return;
-              }
-              void onAction({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: false });
-            }}
-          />
-          Suspendre les espaces après une facture échue impayée
-        </label> : (
-          <p className="muted">
-            Coupure d’accès : {billing.reglage?.require_active_subscription ? "activée" : "désactivée"}.
-          </p>
-        )}
-      </PanneauConsole>
-      </div>
+      <AdminBillingFormules peutGerer={peutGerer} />
 
       {peutGerer ? <div className="panel-grid">
       <PanneauConsole
@@ -1628,7 +1631,6 @@ export function AdminBillingPanel({
         </div>
       ) : null}
 
-      <AdminBillingFormules peutGerer={peutGerer} />
 
       <Confirmation
         ouvert={operation !== null}

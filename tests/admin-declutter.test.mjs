@@ -21,8 +21,12 @@ test("declutter : la barre basse mobile fermee montre les six entrees, les sous-
 
 test("declutter : un titre, une action pleine par ecran touche", () => {
   const accueil = lire("../components/admin/accueil.tsx");
-  assert.match(accueil, /lignesTraitement\.map\(\(ligne, position\)/);
-  assert.match(accueil, /position === 0 \? `\$\{styles\.boutonLigne\} \$\{styles\.actionPrincipale\}` : styles\.boutonLigne/);
+  assert.match(accueil, /lignesTraitement\.map\(\(ligne, position\) => rendreLigneTraitement\(ligne, position === 0\)\)/);
+  assert.match(accueil, /principale \? `\$\{styles\.boutonLigne\} \$\{styles\.actionPrincipale\}` : styles\.boutonLigne/);
+  // Les mesures indisponibles rendent la meme ligne, jamais en principale,
+  // et ne sont pas comptees dans les taches.
+  assert.match(accueil, /lignesIndisponibles\.map\(\(ligne\) => rendreLigneTraitement\(ligne, false\)\)/);
+  assert.match(accueil, /\{lignesTraitement\.length\}/);
   // Les handlers de l'accueil restent ceux du redesign : seule la classe change.
   assert.match(accueil, /onClick: onReessayer/);
   assert.doesNotMatch(accueil, /Actualisation…/);

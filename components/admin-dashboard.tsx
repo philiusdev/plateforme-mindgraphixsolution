@@ -50,6 +50,7 @@ import {
   FILTRES_ESPACES_DEFAUT,
   FILTRES_SITES_DEFAUT,
   KINDS_CREATION_UNIQUE,
+  lireCompteurAttenteReponse,
   ongletDepuisFragment,
   ongletsPrimaires,
   PAGE_VIDE,
@@ -184,10 +185,17 @@ const GuideCentreControle = dynamic(
 // lue que par `/api/admin/agency/config`, qui en est aussi le seul ecrivain.
 export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
 
-/** La file du support montree a l'ouverture de l'onglet. */
-type VueSupport = "tout" | "demandes" | "tickets";
+/** Le canal de l'inbox « Messages » montre a l'ouverture de l'onglet. */
+type VueSupport = "tout" | "demandes" | "tickets" | "agence";
 
 function sectionsOnglet(onglet: Tab, role: Dashboard["admin_role"]): Section[] {
+  // Un role sans `support.view` (comptable, arrive par `agency.view`) ne lit
+  // ni les devis vitrine ni les tickets : son inbox ne porte que le canal
+  // agence, qui lit sa propre route. Demander ces sections serait une
+  // lecture interdite pour un canal qu'il ne verra jamais.
+  if (onglet === "support" && !roleAutorisePermission(role, "support.view")) {
+    return [];
+  }
   const sections = [...SECTIONS_PAR_ONGLET[onglet]];
   if (onglet === "home" && roleAutorisePermission(role, "billing.view")) {
     sections.push("billing");
@@ -422,6 +430,9 @@ export function AdminDashboard({
   // Clic accueil « clients en attente de votre reponse » : incremente a chaque
   // clic, la file agence rouvre filtree meme si le filtre venait d'etre retire.
   const [demandeAgenceAttenteNonce, setDemandeAgenceAttenteNonce] = useState(0);
+  // Devis cree depuis le canal « Demandes agence » de Messages : « Mon agence »
+  // l'ouvre dans son tiroir devis, ou son envoi et sa decision vivent deja.
+  const [devisAgenceAOuvrir, setDevisAgenceAOuvrir] = useState<string | null>(null);
   // Section de fiche visee par une alerte (deploiement en echec : `development`).
   const [sectionSiteRecherche, setSectionSiteRecherche] = useState<"development" | null>(null);
   // Client vise depuis une alerte : le panneau clients ouvre sa fiche par user_id.
@@ -668,10 +679,12 @@ export function AdminDashboard({
       return;
     }
     if (cible.famille === "agency-request") {
-      // Meme mecanisme que la recherche globale : le panneau d'agence relit la
-      // demande par id, l'epingle ouverte et son fil de messages s'ouvre.
+      // Meme mecanisme que la recherche globale : l'inbox « Messages » relit
+      // la demande par id dans son canal agence, l'epingle ouverte et son fil
+      // de messages s'ouvre pret a repondre. La famille backend reste
+      // `agency-request` ; seul l'atterrissage change.
       setDemandeAgenceRechercheId(cible.id);
-      naviguerVersOnglet("agency");
+      naviguerVersOnglet("support", "agence");
       return;
     }
     if (cible.famille === "client") {
@@ -723,10 +736,12 @@ export function AdminDashboard({
       return;
     }
     if (resultat.famille === "demandes") {
-      // Demande d'agence : le panneau relit le dossier exact par id via la
-      // route de detail existante et l'epingle ouvert dans sa file.
+      // Demande d'agence : l'inbox « Messages » relit le dossier exact par id
+      // via la route de detail existante et l'epingle ouvert dans son canal.
+      // Le champ `onglet` du resultat (contrat backend inchange) est ignore
+      // ici : l'atterrissage UI est « Messages », canal agence.
       setDemandeAgenceRechercheId(resultat.id);
-      naviguerVersOnglet(resultat.onglet);
+      naviguerVersOnglet("support", "agence");
       return;
     }
     if (resultat.famille === "activite") {
@@ -1961,7 +1976,11 @@ export function AdminDashboard({
    */
   const ongletEnAttente = onglet !== "home" && onglet !== "billing" && !pret(onglet);
   const ongletEnEchec = ongletEnAttente && echecOnglet === onglet && !rafraichit;
-  const compteurs = compteursOnglets(mesures);
+  const compteurs = compteursOnglets(
+    mesures,
+    dashboard.billing?.disponible ? dashboard.billing.factures_impayees_pagination.total : null,
+    role,
+  );
   // Le bouton de la feuille reprend la somme des compteurs : une file
   // d'attente dans un onglet hors champ reste visible depuis la barre basse.
   const enAttente = Object.values(compteurs);
@@ -2276,7 +2295,7 @@ export function AdminDashboard({
       */}
       {dashboard.billing_configured === false && (
         <p className="notice warning">
-          Les données de facturation ne sont pas disponibles. Vérifiez la configuration dans « Argent et factures ».
+          Les données de facturation ne sont pas disponibles. Vérifiez la configuration dans « Argent ».
         </p>
       )}
       {espaces.erreur ? (
@@ -2304,7 +2323,7 @@ export function AdminDashboard({
             onOuvrirAttenteReponse={() => {
               setDemandeAgenceRechercheId(null);
               setDemandeAgenceAttenteNonce((valeur) => valeur + 1);
-              naviguerVersOnglet("agency");
+              naviguerVersOnglet("support", "agence");
             }}
             onVoirFacturesImpayees={() => allerSection("billing", "factures-impayees")}
             onExporterRapport={exporterRapportSante}
@@ -2492,6 +2511,16 @@ export function AdminDashboard({
             onFiltresTickets={(patch) => patcherDemandes("tickets", patch)}
             selectionRecherche={selectionDemandeRecherche}
             onEffacerSelectionRecherche={() => setSelectionDemandeRecherche(null)}
+            demandeAgenceRechercheId={demandeAgenceRechercheId}
+            clientAttendReponseNonce={demandeAgenceAttenteNonce}
+            attenteReponseAgence={lireCompteurAttenteReponse(mesures)}
+            peutGererAgence={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
+            peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
+            onDevisAgenceCree={(devisId) => {
+              setDemandeAgenceRechercheId(null);
+              setDevisAgenceAOuvrir(devisId);
+              naviguerVersOnglet("agency");
+            }}
             busy={busy}
             onStatutDevis={(devis, statut) =>
               ecrireSimple(
@@ -2537,7 +2566,7 @@ export function AdminDashboard({
               const demandeCreeeId = typeof resultat.corps?.request_id === "string" ? resultat.corps.request_id : null;
               if (demandeCreeeId) {
                 setDemandeAgenceRechercheId(demandeCreeeId);
-                naviguerVersOnglet("agency");
+                naviguerVersOnglet("support", "agence");
               }
               return true;
             }}
@@ -2622,8 +2651,7 @@ export function AdminDashboard({
             peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
             peutFacturer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
             peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
-            demandeRechercheId={demandeAgenceRechercheId}
-            clientAttendReponseNonce={demandeAgenceAttenteNonce}
+            devisAOuvrirExterne={devisAgenceAOuvrir}
           />
         </PanneauOnglet>
       )}

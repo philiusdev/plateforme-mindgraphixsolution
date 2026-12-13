@@ -95,9 +95,9 @@ test("accueil : A traiter vient avant la synthese et les acces rapides, sans tit
 test("libelles : les entrees et sous-entrees disent le metier du proprietaire", () => {
   const parId = new Map(TABS.map((item) => [item.id, item.label]));
   assert.equal(parId.get("home"), "Aujourd’hui");
-  assert.equal(parId.get("support"), "Messages et demandes");
-  assert.equal(parId.get("billing"), "Argent et factures");
-  assert.equal(parId.get("agency"), "Offres et prix");
+  assert.equal(parId.get("support"), "Messages");
+  assert.equal(parId.get("billing"), "Argent");
+  assert.equal(parId.get("agency"), "Mon agence");
   assert.equal(parId.get("development"), "Code et mise en ligne");
   assert.equal(parId.get("security"), "Clés et sécurité");
   assert.equal(parId.get("registre"), "Comptes de l’équipe");

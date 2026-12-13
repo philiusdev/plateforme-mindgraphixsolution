@@ -643,6 +643,11 @@ export function CentreNotifications({
               </button>
             </div>
           </header>
+          <p className="muted">
+            Alertes non lues : ce compteur suit les alertes que vous n’avez pas encore ouvertes.
+            Il ne compte pas les messages clients en attente — ceux-ci s’affichent sur « Aujourd’hui »
+            et dans le badge « Messages ».
+          </p>
 
           {preferencesOuvert && preferencesBrouillon ? (
             <fieldset className={styles.preferences} id="preferences-notifications">
