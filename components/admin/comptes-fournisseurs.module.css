@@ -446,14 +446,14 @@
 /* Lot 6 : jetons communs, cartes 16px. Les etats restent lus en texte, jamais
    en couleur seule, et aucun secret n'est affiche. */
 .comptes {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 .comptes .carte {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
   font-variant-numeric: tabular-nums;
 }
 

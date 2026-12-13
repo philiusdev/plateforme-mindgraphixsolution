@@ -7,7 +7,7 @@
    ========================================================================== */
 
 .conteneur {
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -506,11 +506,11 @@
 }
 
 .carteSite {
-  --carte-fond: var(--console-surface, var(--carte));
-  --carte-fond-2: var(--console-surface-2, var(--surface-2));
-  --carte-encre: var(--console-encre, var(--ink));
+  --carte-fond: var(--console-surface);
+  --carte-fond-2: var(--console-surface-2);
+  --carte-encre: var(--console-encre);
   --carte-doux: var(--console-doux, var(--ink-doux));
-  --carte-bord: var(--console-bord, var(--carte-border));
+  --carte-bord: var(--console-bord);
   --carte-accent: var(--console-accent, var(--primary));
   --carte-accent-texte: var(--console-accent-texte, var(--sur-accent));
   --carte-succes: var(--console-succes, var(--success));

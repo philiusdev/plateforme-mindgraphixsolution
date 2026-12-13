@@ -40,9 +40,9 @@
   flex-wrap: wrap;
   gap: var(--espace-1);
   padding: var(--espace-1);
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
 
 .segment {
@@ -61,8 +61,8 @@
 }
 
 .segment:hover {
-  background: color-mix(in srgb, var(--console-encre, var(--ink)) 7%, transparent);
-  color: var(--console-encre, var(--ink));
+  background: color-mix(in srgb, var(--console-encre) 7%, transparent);
+  color: var(--console-encre);
 }
 
 .segment:focus-visible,
@@ -75,8 +75,8 @@
    ton reste porte par le libelle et le poids, jamais par la couleur seule. */
 .segmentActif {
   border-color: var(--console-bord, var(--line-fort));
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface);
+  color: var(--console-encre);
   font-weight: 600;
 }
 
@@ -94,10 +94,10 @@
   min-height: 36px;
   max-width: 18rem;
   padding: 0 var(--espace-2);
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface, var(--carte));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface);
+  color: var(--console-encre);
   font: inherit;
   font-size: 13px;
   font-weight: 400;
@@ -136,18 +136,18 @@
   width: 100%;
   min-width: 0;
   padding: var(--espace-3);
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface);
+  color: var(--console-encre);
   font: inherit;
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
   text-align: left;
   cursor: pointer;
 }
 
 button.ligneClient:hover {
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
 
 button.ligneClient:focus-visible {
@@ -165,9 +165,9 @@ button.ligneClient:focus-visible {
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 50%;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
   font-size: 12px;
   font-weight: 600;
@@ -234,7 +234,7 @@ button.ligneClient:focus-visible {
 }
 
 .espaceMeta > span:first-child {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-weight: 600;
 }
 
@@ -265,7 +265,7 @@ button.ligneClient:focus-visible {
   justify-items: end;
   gap: 2px;
   min-width: 0;
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -283,9 +283,9 @@ button.ligneClient:focus-visible {
    Le selecteur double la classe du ton pour primer sur la peau globale des
    pastilles (`cockpit-design.css`), sans la reappliquer ailleurs. */
 .listeClients :global(.ui-badge.ui-badge) {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
   font-weight: 500;
 }

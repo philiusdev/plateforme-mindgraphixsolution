@@ -7,9 +7,9 @@
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   background: transparent;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
   padding: 6px 14px;
   cursor: pointer;
@@ -19,16 +19,16 @@
 
 .onglet:hover:not(:disabled) {
   border-color: var(--console-bord, var(--line-fort));
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2);
+  color: var(--console-encre);
 }
 
 .ongletActif {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--console-encre, var(--ink));
-  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-encre);
+  background: var(--console-surface-2);
   border: 1px solid var(--console-bord, var(--line-fort));
   border-radius: 999px;
   padding: 6px 14px;
@@ -62,10 +62,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
-  font-family: var(--police-modele, var(--font-sans));
+  background: var(--console-surface);
+  font-family: var(--police-modele);
 }
 
 .ligne:hover {
@@ -80,7 +80,7 @@
 }
 
 .colPrincipale strong {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-weight: 600;
@@ -105,7 +105,7 @@
 }
 
 .colMontant strong {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 15px;
   font-weight: 600;
 }
@@ -148,8 +148,8 @@
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--console-doux, var(--ink-doux));
-  background: var(--console-surface-2, var(--surface-2));
-  border: 1px solid var(--console-bord, var(--line));
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
   padding: 3px 8px;
   border-radius: 999px;
   word-break: break-all;
@@ -161,7 +161,7 @@
   flex-wrap: wrap;
   align-items: center;
   padding-top: 10px;
-  border-top: 1px solid var(--console-bord, var(--line));
+  border-top: 1px solid var(--console-bord);
 }
 
 .lienVoir {
@@ -170,9 +170,9 @@
   justify-content: center;
   min-height: 36px;
   padding: 6px 14px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
   font-size: 12.5px;
   font-weight: 600;
@@ -182,17 +182,17 @@
 
 .lienVoir:hover {
   border-color: var(--console-bord, var(--line-fort));
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   text-decoration: none;
 }
 
 .champRejet {
   min-height: 36px;
   padding: 7px 12px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface);
+  color: var(--console-encre);
   font-size: 13px;
   min-width: min(220px, 100%);
   flex: 1 1 180px;
@@ -200,7 +200,7 @@
 }
 
 .champRejet::placeholder {
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
 }
 
 .champRejet:hover:not(:disabled) {
@@ -219,16 +219,16 @@
   gap: 12px;
   margin-bottom: 14px;
   padding: 16px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface-2, var(--surface-2));
-  font-family: var(--police-modele, var(--font-sans));
+  background: var(--console-surface-2);
+  font-family: var(--police-modele);
   font-variant-numeric: tabular-nums;
 }
 
 .comptoir h3 {
   margin: 0;
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 14px;
   font-weight: 600;
 }
@@ -248,7 +248,7 @@
 .champComptoir label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
 }
 
 .comptoir input,
@@ -256,10 +256,10 @@
   width: 100%;
   min-height: 36px;
   padding: 7px 12px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface);
+  color: var(--console-encre);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
@@ -283,15 +283,15 @@
 
 .comptoir input:disabled,
 .comptoir select:disabled {
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-doux, var(--muted));
+  background: var(--console-surface-2);
+  color: var(--console-doux);
 }
 
 .ligne :global(button:disabled),
 .comptoir :global(button:disabled) {
-  border-color: var(--console-bord, var(--line));
+  border-color: var(--console-bord);
   background: var(--console-surface, var(--surface-2));
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   opacity: 1;
 }
 
@@ -299,9 +299,9 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--console-encre, var(--ink));
-  background: var(--console-surface-2, var(--surface-2));
-  border: 1px solid var(--console-bord, var(--line));
+  color: var(--console-encre);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
   padding: 5px 12px;
   margin-right: 10px;

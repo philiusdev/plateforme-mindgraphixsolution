@@ -430,8 +430,8 @@
 
 /* Lot 6 : jetons communs, cartes 16px. Aucun compte ni droit change. */
 .ecran {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 .ecran > section {

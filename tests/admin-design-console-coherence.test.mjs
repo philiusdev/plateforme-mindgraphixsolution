@@ -126,7 +126,7 @@ test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () =
   assert.match(annonces, /type="datetime-local" lang="fr"/);
   const css = lire("../components/admin-preuves-paiement.module.css");
   assert.match(css, /input\[type="file"\]::file-selector-button\s*\{[^}]*border-radius: 999px/s);
-  assert.match(css, /background: var\(--console-surface-2, var\(--surface-2\)\)/);
+  assert.match(css, /background: var\(--console-surface-2\)/);
 });
 
 test("6 : Sites — grille de cartes responsive, onglets fiche site en flex-wrap", () => {

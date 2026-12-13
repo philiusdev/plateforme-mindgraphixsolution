@@ -83,8 +83,8 @@
 /* Lot 6 : jetons communs, cartes 16px, chiffres tabulaires. Les secrets
    restent masques comme avant : aucune valeur affichee ici. */
 .racine {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
   min-width: 0;
 }
 
@@ -102,7 +102,7 @@
 }
 
 .racine select {
-  border-color: var(--console-bord, var(--line));
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  border-color: var(--console-bord);
+  background: var(--console-surface);
+  color: var(--console-encre);
 }

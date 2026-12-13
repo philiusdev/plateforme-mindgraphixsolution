@@ -3,8 +3,8 @@
    rayon carte 16px, pilules 999px. Le formulaire d'edition est une carte
    separee, apres le bouton de creation. */
 .panneau {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 .formulaire {
@@ -12,14 +12,14 @@
   gap: 14px;
   margin: 0 0 16px;
   padding: 16px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
 
 .formulaire h3 {
   margin: 0;
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -52,14 +52,14 @@
 .grille fieldset {
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
 }
 
 .grille legend {
   padding: 0 5px;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-size: 12px;
   font-weight: 600;
 }
@@ -69,7 +69,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 0;
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 13px;
   font-weight: 500;
 }
@@ -105,9 +105,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
   transition: border-color var(--transition) var(--ease);
 }
 
@@ -117,11 +117,11 @@
 
 .resume { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; flex: 1 1 auto; }
 .nom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.nom strong { color: var(--console-encre, var(--ink)); font-weight: 700; font-size: 16px; letter-spacing: -0.015em; }
+.nom strong { color: var(--console-encre); font-weight: 700; font-size: 16px; letter-spacing: -0.015em; }
 .resume code {
   display: inline-block;
   width: fit-content;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -129,7 +129,7 @@
 .resume p { margin: 0; }
 .prix {
   margin-top: 4px;
-  color: var(--console-accent-texte, var(--primary-texte));
+  color: var(--console-accent-texte);
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -164,7 +164,7 @@
   gap: 8px;
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid var(--console-bord, var(--line));
+  border-top: 1px solid var(--console-bord);
 }
 
 /*
@@ -178,9 +178,9 @@
 .panneau :global(.ui-badge.ui-badge--orange),
 .panneau :global(.ui-badge.ui-badge--rouge),
 .panneau :global(.ui-badge.ui-badge--bleu) {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
   font-size: 11px;
   font-weight: 600;
@@ -192,19 +192,19 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--console-doux, var(--muted));
+  background: var(--console-doux);
   flex: none;
 }
 
 .panneau :global(.ui-badge--vert)::before { background: var(--console-succes, var(--success)); }
 .panneau :global(.ui-badge--orange)::before { background: var(--console-accent, var(--primary)); }
 .panneau :global(.ui-badge--rouge)::before { background: var(--console-danger, var(--danger)); }
-.panneau :global(.ui-badge--bleu)::before { background: var(--console-accent-texte, var(--primary-texte)); }
+.panneau :global(.ui-badge--bleu)::before { background: var(--console-accent-texte); }
 
 .panneau :global(button:disabled) {
-  border-color: var(--console-bord, var(--line));
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-doux, var(--muted));
+  border-color: var(--console-bord);
+  background: var(--console-surface-2);
+  color: var(--console-doux);
   opacity: 1;
 }
 
@@ -224,7 +224,7 @@
 }
 
 .panneau :global(.text-button.danger:disabled) {
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
 }
 
 @media (max-width: 560px) {

@@ -4,8 +4,8 @@
    formulaire de publication. */
 
 .racine {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
   min-width: 0;
 }
 
@@ -14,18 +14,18 @@
 }
 
 .racine :global(.record) {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
   font-variant-numeric: tabular-nums;
 }
 
 .racine input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .racine select,
 .racine textarea {
-  border-color: var(--console-bord, var(--line));
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  border-color: var(--console-bord);
+  background: var(--console-surface);
+  color: var(--console-encre);
 }
 
 .racine :global(.table-wrap) {

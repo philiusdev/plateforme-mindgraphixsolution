@@ -322,28 +322,28 @@
    Montserrat via `--police-modele`. Presentation seule : meme sections,
    memes donnees, meme renvoi de lien de connexion. */
 .contenu {
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
 }
 
 .panneau {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
 }
 
 .panneau h3 {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 .heroClient {
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
 
 .avatarInitiales {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 50%;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
 }
 
@@ -352,7 +352,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: var(--console-accent-texte, var(--primary-texte));
+  color: var(--console-accent-texte);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -375,14 +375,14 @@
 }
 
 .action {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2);
+  color: var(--console-encre);
 }
 
 .action:hover {
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
 }
 
 @media (max-width: 480px) {

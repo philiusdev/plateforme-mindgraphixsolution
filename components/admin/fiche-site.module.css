@@ -1,19 +1,19 @@
 /* Jetons communs de la console, lus avec repli sur les jetons actuels tant
    que le lot tokens n'est pas fusionne : `--console-*` gagne des qu'il existe. */
 .contenu {
-  --fiche-fond: var(--console-fond, var(--fond));
-  --fiche-surface: var(--console-surface, var(--carte));
-  --fiche-surface-2: var(--console-surface-2, var(--surface-2));
-  --fiche-encre: var(--console-encre, var(--ink));
+  --fiche-fond: var(--console-fond);
+  --fiche-surface: var(--console-surface);
+  --fiche-surface-2: var(--console-surface-2);
+  --fiche-encre: var(--console-encre);
   --fiche-doux: var(--console-doux, var(--ink-doux));
-  --fiche-bord: var(--console-bord, var(--carte-border));
+  --fiche-bord: var(--console-bord);
   --fiche-accent: var(--console-accent, var(--primary));
   --fiche-accent-texte: var(--console-accent-texte, var(--sur-accent));
   --fiche-succes: var(--console-succes, var(--success));
   --fiche-danger: var(--console-danger, var(--danger));
   --fiche-warning: var(--warning);
 
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
   display: grid;
   align-content: start;
   gap: var(--espace-4);

@@ -760,29 +760,29 @@
 /* Lot 6 : habillage seul de l'editeur existant — sections en cartes 16px,
    champs aux jetons communs, aucun handler ni formulaire restructure. */
 .racine {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
   min-width: 0;
 }
 
 .racine :global(.panel-subsection) {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
   padding: var(--ui-space-4);
   margin-bottom: var(--ui-space-4);
 }
 
 .racine :global(.panel-subsection) h3 {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
   letter-spacing: -0.01em;
 }
 
 .racine input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .racine select,
 .racine textarea {
-  border-color: var(--console-bord, var(--line));
-  background: var(--console-surface, var(--surface));
-  color: var(--console-encre, var(--ink));
+  border-color: var(--console-bord);
+  background: var(--console-surface);
+  color: var(--console-encre);
 }

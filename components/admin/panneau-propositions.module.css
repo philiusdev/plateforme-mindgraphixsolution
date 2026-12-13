@@ -266,15 +266,15 @@ textarea.controle {
 
 /* Lot 6 : jetons communs et rayon carte 16px sur les deux cartes de la page. */
 .zone {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 .zone .formulaireCarte,
 .zone .listeCarte {
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
 }
 
 .zone table {
