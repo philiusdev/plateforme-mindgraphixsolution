@@ -36,7 +36,8 @@ import {
 } from "@/lib/permissions-administration";
 
 import styles from "../admin-dashboard.module.css";
-import { compter, displayDate, nombre } from "./affichage";
+import stylesMessagerie from "./panneau-demandes.module.css";
+import { compter, displayDate, displayRelatif, nombre } from "./affichage";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import {
@@ -109,13 +110,105 @@ export type SelectionDemandesRecherche =
   | { famille: "devis"; ligne: Lead }
   | { famille: "tickets"; ligne: Ticket };
 
-/** Une carte de file : un panneau console, son en-tete, et ses lignes. */
-function CarteFile({ titre, fenetre, children }: { titre: string; fenetre: ReactNode; children: ReactNode }) {
+/**
+ * Une carte de file : un panneau console partage en deux colonnes facon
+ * liste de conversations. La fenetre (recherche, filtres, lignes, etats,
+ * pagination) vit dans la colonne de liste ; les enfants sont le fil de la
+ * conversation selectionnee. Sur mobile, `data-fil-ouvert` bascule entre les
+ * deux vues : la liste pleine largeur, puis le fil avec son bouton de retour.
+ */
+function CarteFile({
+  titre,
+  fenetre,
+  filOuvertMobile = false,
+  children,
+}: {
+  titre: string;
+  fenetre: ReactNode;
+  filOuvertMobile?: boolean;
+  children: ReactNode;
+}) {
   return (
     <PanneauConsole titre={titre}>
-      {fenetre}
-      {children}
+      <div className={stylesMessagerie.split} data-fil-ouvert={filOuvertMobile ? "true" : "false"}>
+        <div className={stylesMessagerie.colonneListe}>{fenetre}</div>
+        <div className={stylesMessagerie.colonneFil}>{children}</div>
+      </div>
     </PanneauConsole>
+  );
+}
+
+function initialeDe(nom: string) {
+  const premiere = nom.trim().charAt(0);
+  return premiere ? premiere.toLocaleUpperCase("fr-FR") : "?";
+}
+
+type TonConversation = "agence" | "devis" | "ticket";
+
+const CLASSE_AVATAR: Record<TonConversation, string> = {
+  agence: stylesMessagerie.avatarAgence,
+  devis: stylesMessagerie.avatarDevis,
+  ticket: stylesMessagerie.avatarTicket,
+};
+
+/**
+ * Une ligne de la liste de conversations : avatar initiale dans le ton du
+ * canal, nom en gras, extrait du dernier message sur une ligne, heure
+ * relative courte et pastilles discretes (canal, attente de reponse).
+ * La ligne est un vrai bouton : la selection reste navigable au clavier.
+ */
+function LigneConversation({
+  nom,
+  extrait,
+  heure,
+  canal,
+  libelleCanal,
+  enAttenteReponse = false,
+  selectionnee,
+  onClick,
+}: {
+  nom: string;
+  extrait: string;
+  heure: string;
+  canal: TonConversation;
+  libelleCanal: string;
+  enAttenteReponse?: boolean;
+  selectionnee: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${stylesMessagerie.conversation} ${selectionnee ? stylesMessagerie.conversationSelectionnee : ""}`}
+      aria-current={selectionnee ? "true" : undefined}
+      onClick={onClick}>
+      <span className={`${stylesMessagerie.avatar} ${CLASSE_AVATAR[canal]}`} aria-hidden="true">
+        {initialeDe(nom)}
+      </span>
+      <span className={stylesMessagerie.ligneCorps}>
+        <span className={stylesMessagerie.ligneHaut}>
+          <strong>{nom}</strong>
+          <time>{heure}</time>
+        </span>
+        <span className={stylesMessagerie.extrait}>{extrait}</span>
+        <span className={stylesMessagerie.meta}>
+          <span className={stylesMessagerie.pastilleCanal}>{libelleCanal}</span>
+          {enAttenteReponse ? (
+            <span className={stylesMessagerie.pastilleAttente}>En attente de votre réponse</span>
+          ) : null}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Le panneau droit quand aucune conversation n'est choisie : sobre, sans carte factice. */
+function SelectionVide({ aide }: { aide: string }) {
+  return (
+    <div className={stylesMessagerie.selectionVide} role="status">
+      <strong>Choisissez une conversation</strong>
+      <p>{aide}</p>
+    </div>
   );
 }
 
@@ -300,6 +393,32 @@ export function PanneauDemandes({
   const sitesTickets = [...new Set(tickets.map((ticket) => ticket.site_name))].sort((a, b) => a.localeCompare(b, "fr"));
   const responsablesTickets = [...new Set(tickets.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []))]
     .sort((a, b) => a.localeCompare(b, "fr"));
+  // Conversation affichee dans le panneau de droite, par canal. Aucune
+  // selection au depart : le panneau montre alors l'etat vide sobre. La
+  // ligne ouverte depuis la recherche globale s'impose d'emblee (choix et
+  // vue fil mobile), comme l'etat derive d'une propriete plus haut.
+  const [devisChoisiId, setDevisChoisiId] = useState<string | null>(null);
+  const [ticketChoisiId, setTicketChoisiId] = useState<string | null>(null);
+  const [filMobileDevis, setFilMobileDevis] = useState(false);
+  const [filMobileTicket, setFilMobileTicket] = useState(false);
+  const [pinDevisPrecedent, setPinDevisPrecedent] = useState<string | null>(null);
+  if (devisSelectionne && devisSelectionne.id !== pinDevisPrecedent) {
+    setPinDevisPrecedent(devisSelectionne.id);
+    setDevisChoisiId(devisSelectionne.id);
+    setFilMobileDevis(true);
+  }
+  const [pinTicketPrecedent, setPinTicketPrecedent] = useState<string | null>(null);
+  if (ticketSelectionne && ticketSelectionne.id !== pinTicketPrecedent) {
+    setPinTicketPrecedent(ticketSelectionne.id);
+    setTicketChoisiId(ticketSelectionne.id);
+    setFilMobileTicket(true);
+  }
+  const devisActifId = devisChoisiId && devisAffiches.some((ligne) => ligne.id === devisChoisiId)
+    ? devisChoisiId
+    : devisSelectionne?.id ?? null;
+  const ticketActifId = ticketChoisiId && ticketsAffiches.some((ticket) => ticket.id === ticketChoisiId)
+    ? ticketChoisiId
+    : ticketSelectionne?.id ?? null;
   const [espacesParDemande, setEspacesParDemande] = useState<Record<string, Pick<ClientTenant, "id" | "name">>>({});
   const [ticketsModifies, setTicketsModifies] = useState<Record<string, { priority: Ticket["priority"]; assignedTo: string }>>({});
   const cleEspaces = `${pageEspaces}|${rechercheEspaces}`;
@@ -597,24 +716,33 @@ export function PanneauDemandes({
           chacune interroge sa propre file, et un champ partage chercherait
           partout sans dire ou. */}
       <BarreFiltres>
+        {/*
+          Pastilles de canal avec compteurs issus des lectures deja faites :
+          le total pagine de chaque file support, et pour le canal agence le
+          nombre deja affiche « en attente ». Le compteur de « Tout » est
+          omis : le total des demandes d'agence n'est pas charge ici, et un
+          total qui melangerait files connues et file inconnue mentirait.
+        */}
+        <div className={stylesMessagerie.pastillesBarre}>
         <div className="tabs" role="group" aria-label="Canaux affichés">
           {([
-            ...(peutVoirSupport && peutVoirAgence ? [["tout", "Tout"] as const] : []),
+            ...(peutVoirSupport && peutVoirAgence ? [["tout", "Tout", undefined] as const] : []),
             ...(peutVoirAgence
               ? [[
                   "agence",
                   attenteReponseAgence !== null && attenteReponseAgence > 0
                     ? `Demandes agence (${attenteReponseAgence} en attente)`
                     : "Demandes agence",
+                  undefined,
                 ] as const]
               : []),
             ...(peutVoirSupport
               ? [
-                  ["demandes", "Devis vitrine"] as const,
-                  ["tickets", "Tickets"] as const,
+                  ["demandes", "Devis vitrine", chargement ? undefined : devisPagination.total] as const,
+                  ["tickets", "Tickets", chargement ? undefined : ticketsPagination.total] as const,
                 ]
               : []),
-          ]).map(([identifiant, libelle]) => (
+          ]).map(([identifiant, libelle, compteur]) => (
             <button
               key={identifiant}
               type="button"
@@ -622,8 +750,12 @@ export function PanneauDemandes({
               aria-pressed={vueEffective === identifiant}
               onClick={() => setVue(identifiant)}>
               {libelle}
+              {compteur !== undefined ? (
+                <span className={stylesMessagerie.compteurPill}>{nombre(compteur)}</span>
+              ) : null}
             </button>
           ))}
+        </div>
         </div>
       </BarreFiltres>
 
@@ -647,6 +779,7 @@ export function PanneauDemandes({
       <div hidden={vueEffective === "tickets" || vueEffective === "agence"}>
       <CarteFile
         titre="Devis du site vitrine"
+        filOuvertMobile={filMobileDevis}
         fenetre={
             <>
               <ResumeFile
@@ -752,18 +885,97 @@ export function PanneauDemandes({
                   />
                 ) : null}
               </div>
+              {erreurDevis ? (
+                <div className="notice error" role="alert">
+                  <p>{erreurDevis}</p>
+                  <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerDevis}>
+                    Réessayer la lecture
+                  </Bouton>
+                </div>
+              ) : null}
+              {devisAffiches.length ? (
+                <ul className={stylesMessagerie.conversations} aria-label="Demandes de devis">
+                  {devisAffiches.map((devis) => (
+                    <li key={devis.id}>
+                      <LigneConversation
+                        nom={devis.name}
+                        extrait={devis.message}
+                        heure={displayRelatif(devis.created_at)}
+                        canal="devis"
+                        libelleCanal="Devis vitrine"
+                        selectionnee={devis.id === devisActifId}
+                        onClick={() => {
+                          setDevisChoisiId(devis.id);
+                          setFilMobileDevis(true);
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {chargement && !devisAffiches.length ? (
+                <ChargementConsole
+                  variante="ligne"
+                  titre="Chargement des demandes de devis"
+                  description="Lecture de la page et de ses événements auprès du serveur…"
+                />
+              ) : null}
+              {!chargement && !erreurDevis && !devisAffiches.length && (
+                filtresDevis.archive === "archives" && !filtresDevis.q && !filtresDevis.statut ? (
+                  <EtatVide
+                    titre="Aucune demande archivée."
+                    description="Les demandes archivées apparaissent ici, séparées des demandes actives.">
+                    <Bouton variante="text" type="button" onClick={() => onFiltresDevis({ archive: "actifs" })}>
+                      Voir les demandes actives
+                    </Bouton>
+                  </EtatVide>
+                ) : (
+                  <EtatVide
+                    titre={
+                      filtresDevisActifs
+                        ? "Aucun devis ne correspond à ces filtres."
+                        : "Aucune demande de devis."
+                    }
+                    description={
+                      filtresDevisActifs
+                        ? "Les filtres portent sur toute la file, pas sur la page affichée."
+                        : undefined
+                    }>
+                    {filtresDevisActifs ? (
+                      <Bouton
+                        variante="text"
+                        onClick={effacerFiltresDevis}>
+                        Effacer les filtres et la recherche
+                      </Bouton>
+                    ) : null}
+                  </EtatVide>
+                )
+              )}
+              {!chargement && devisPagination.pages > 1 ? (
+                <Pagination
+                  page={devisPagination.page}
+                  pages={devisPagination.pages}
+                  total={devisPagination.total}
+                  taille={devisPagination.taille}
+                  libelle="demandes"
+                  onPage={(page) => onPageDevis(page)}
+                  onTaille={(taille) => onPageDevis(1, taille)}
+                  tailles={TAILLES_PAGE_DEMANDES}
+                />
+              ) : null}
             </>
           }>
-        {erreurDevis ? (
-          <div className="notice error" role="alert">
-            <p>{erreurDevis}</p>
-            <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerDevis}>
-              Réessayer la lecture
-            </Bouton>
-          </div>
+        <button
+          type="button"
+          className={stylesMessagerie.retourListe}
+          onClick={() => setFilMobileDevis(false)}>
+          Retour à la liste
+        </button>
+        {!devisActifId ? (
+          <SelectionVide aide="Le détail de la demande, son message complet et ses actions apparaîtront ici." />
         ) : null}
         {devisAffiches.map((devis) => (
-          <div className="record" key={devis.id}>
+          <div className="record" key={devis.id} hidden={devis.id !== devisActifId}>
             <div className="record-title">
               <strong>{devis.name}</strong>
               {selectionRecherche?.famille === "devis" && selectionRecherche.ligne.id === devis.id
@@ -787,7 +999,7 @@ export function PanneauDemandes({
             {devis.phone && (
               <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
             )}
-            <p>{devis.message}</p>
+            <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
             <small>
               Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
               {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
@@ -880,57 +1092,6 @@ export function PanneauDemandes({
             )}
           </div>
         ))}
-        {chargement && !devisAffiches.length ? (
-          <ChargementConsole
-            variante="ligne"
-            titre="Chargement des demandes de devis"
-            description="Lecture de la page et de ses événements auprès du serveur…"
-          />
-        ) : null}
-
-        {!chargement && !erreurDevis && !devisAffiches.length && (
-          filtresDevis.archive === "archives" && !filtresDevis.q && !filtresDevis.statut ? (
-            <EtatVide
-              titre="Aucune demande archivée."
-              description="Les demandes archivées apparaissent ici, séparées des demandes actives.">
-              <Bouton variante="text" type="button" onClick={() => onFiltresDevis({ archive: "actifs" })}>
-                Voir les demandes actives
-              </Bouton>
-            </EtatVide>
-          ) : (
-            <EtatVide
-              titre={
-                filtresDevisActifs
-                  ? "Aucun devis ne correspond à ces filtres."
-                  : "Aucune demande de devis."
-              }
-              description={
-                filtresDevisActifs
-                  ? "Les filtres portent sur toute la file, pas sur la page affichée."
-                  : undefined
-              }>
-              {filtresDevisActifs ? (
-                <Bouton
-                  variante="text"
-                  onClick={effacerFiltresDevis}>
-                  Effacer les filtres et la recherche
-                </Bouton>
-              ) : null}
-            </EtatVide>
-          )
-        )}
-        {!chargement && devisPagination.pages > 1 ? (
-          <Pagination
-            page={devisPagination.page}
-            pages={devisPagination.pages}
-            total={devisPagination.total}
-            taille={devisPagination.taille}
-            libelle="demandes"
-            onPage={(page) => onPageDevis(page)}
-            onTaille={(taille) => onPageDevis(1, taille)}
-            tailles={TAILLES_PAGE_DEMANDES}
-          />
-        ) : null}
       </CarteFile>
       </div>
       ) : null}
@@ -939,6 +1100,7 @@ export function PanneauDemandes({
       <div hidden={vueEffective === "demandes" || vueEffective === "agence"}>
       <CarteFile
         titre="Tickets clients"
+        filOuvertMobile={filMobileTicket}
         fenetre={
           <>
             <ResumeFile
@@ -967,16 +1129,14 @@ export function PanneauDemandes({
               onClick={exporterTickets}>
               Exporter cette page en CSV ({ticketsAffiches.length})
             </button>
-          </>
-        }>
-        {erreurTickets ? (
-          <div className="notice error" role="alert">
-            <p>{erreurTickets}</p>
-            <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerTickets}>
-              Réessayer la lecture
-            </Bouton>
-          </div>
-        ) : null}
+            {erreurTickets ? (
+              <div className="notice error" role="alert">
+                <p>{erreurTickets}</p>
+                <Bouton variante="secondary" desactive={busy || chargement} onClick={onReessayerTickets}>
+                  Réessayer la lecture
+                </Bouton>
+              </div>
+            ) : null}
         <div className={styles.filtresBoite} aria-label="Filtres des tickets">
           <label className={styles.champ}>
             <span>Archives</span>
@@ -1046,8 +1206,87 @@ export function PanneauDemandes({
           Effacer les filtres et la recherche
         </Bouton>
         )}
+            {ticketsAffiches.length ? (
+              <ul className={stylesMessagerie.conversations} aria-label="Tickets clients">
+                {ticketsAffiches.map((ticket) => (
+                  <li key={ticket.id}>
+                    <LigneConversation
+                      nom={ticket.requester_name}
+                      extrait={ticket.message}
+                      heure={displayRelatif(ticket.created_at)}
+                      canal="ticket"
+                      libelleCanal="Tickets"
+                      selectionnee={ticket.id === ticketActifId}
+                      onClick={() => {
+                        setTicketChoisiId(ticket.id);
+                        setFilMobileTicket(true);
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {chargement && !ticketsAffiches.length ? (
+              <ChargementConsole
+                variante="ligne"
+                titre="Chargement des tickets"
+                description="Lecture de la page et de ses événements auprès du serveur…"
+              />
+            ) : null}
+            {!chargement && !erreurTickets && !ticketsAffiches.length && (
+              filtresTickets.archive === "archives" && !filtresTickets.q && !filtresTickets.statut && !filtresTickets.priorite && !filtresTickets.attribution && !siteTicket ? (
+                <EtatVide
+                  titre="Aucun ticket archivé."
+                  description="Les tickets archivés apparaissent ici, séparés des tickets actifs.">
+                  <Bouton variante="text" type="button" onClick={() => onFiltresTickets({ archive: "actifs" })}>
+                    Voir les tickets actifs
+                  </Bouton>
+                </EtatVide>
+              ) : (
+                <EtatVide
+                  titre={
+                    filtresTicketsActifs
+                      ? "Aucun ticket ne correspond à ces filtres."
+                      : "Aucun ticket client."
+                  }
+                  description={
+                    filtresTicketsActifs
+                      ? "Les filtres portent sur toute la file ; seul « Site client » filtre la page affichée."
+                      : undefined
+                  }>
+                  {filtresTicketsActifs ? (
+                    <Bouton variante="text" type="button" onClick={effacerFiltresTickets}>
+                      Effacer les filtres et la recherche
+                    </Bouton>
+                  ) : null}
+                </EtatVide>
+              )
+            )}
+            {!chargement && ticketsPagination.pages > 1 ? (
+              <Pagination
+                page={ticketsPagination.page}
+                pages={ticketsPagination.pages}
+                total={ticketsPagination.total}
+                taille={ticketsPagination.taille}
+                libelle="tickets"
+                onPage={(page) => onPageTickets(page)}
+                onTaille={(taille) => onPageTickets(1, taille)}
+                tailles={TAILLES_PAGE_DEMANDES}
+              />
+            ) : null}
+          </>
+        }>
+        <button
+          type="button"
+          className={stylesMessagerie.retourListe}
+          onClick={() => setFilMobileTicket(false)}>
+          Retour à la liste
+        </button>
+        {!ticketActifId ? (
+          <SelectionVide aide="Le détail du ticket, son message complet et ses actions apparaîtront ici." />
+        ) : null}
         {ticketsAffiches.map((ticket) => (
-          <div className="record" key={ticket.id}>
+          <div className="record" key={ticket.id} hidden={ticket.id !== ticketActifId}>
             <div className="record-title">
               <strong>{ticket.subject}</strong>
               {selectionRecherche?.famille === "tickets" && selectionRecherche.ligne.id === ticket.id
@@ -1069,7 +1308,7 @@ export function PanneauDemandes({
                 Écrire au client : {ticket.requester_email}
               </a>
             </p>
-            <p>{ticket.message}</p>
+            <p className={stylesMessagerie.contexteMessage}>{ticket.message}</p>
             <small>
               {displayDate(ticket.created_at)}
               {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
@@ -1176,54 +1415,6 @@ export function PanneauDemandes({
             )}
           </div>
         ))}
-        {chargement && !ticketsAffiches.length ? (
-          <ChargementConsole
-            variante="ligne"
-            titre="Chargement des tickets"
-            description="Lecture de la page et de ses événements auprès du serveur…"
-          />
-        ) : null}
-        {!chargement && !erreurTickets && !ticketsAffiches.length && (
-          filtresTickets.archive === "archives" && !filtresTickets.q && !filtresTickets.statut && !filtresTickets.priorite && !filtresTickets.attribution && !siteTicket ? (
-            <EtatVide
-              titre="Aucun ticket archivé."
-              description="Les tickets archivés apparaissent ici, séparés des tickets actifs.">
-              <Bouton variante="text" type="button" onClick={() => onFiltresTickets({ archive: "actifs" })}>
-                Voir les tickets actifs
-              </Bouton>
-            </EtatVide>
-          ) : (
-            <EtatVide
-              titre={
-                filtresTicketsActifs
-                  ? "Aucun ticket ne correspond à ces filtres."
-                  : "Aucun ticket client."
-              }
-              description={
-                filtresTicketsActifs
-                  ? "Les filtres portent sur toute la file ; seul « Site client » filtre la page affichée."
-                  : undefined
-              }>
-              {filtresTicketsActifs ? (
-                <Bouton variante="text" type="button" onClick={effacerFiltresTickets}>
-                  Effacer les filtres et la recherche
-                </Bouton>
-              ) : null}
-            </EtatVide>
-          )
-        )}
-        {!chargement && ticketsPagination.pages > 1 ? (
-          <Pagination
-            page={ticketsPagination.page}
-            pages={ticketsPagination.pages}
-            total={ticketsPagination.total}
-            taille={ticketsPagination.taille}
-            libelle="tickets"
-            onPage={(page) => onPageTickets(page)}
-            onTaille={(taille) => onPageTickets(1, taille)}
-            tailles={TAILLES_PAGE_DEMANDES}
-          />
-        ) : null}
       </CarteFile>
       </div>
       ) : null}
