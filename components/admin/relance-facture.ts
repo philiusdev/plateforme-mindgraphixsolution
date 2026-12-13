@@ -39,6 +39,41 @@ export function messageRelanceEnvoyee(corps: unknown): string | null {
 }
 
 /**
+ * Message de succes detaille pour une relance devis ou facture de prestation.
+ *
+ * Le backend renvoie `ok`, `destinataires` et `envoyee_le` : le message rend
+ * le nombre de destinataires et la date d'envoi tels qu'ils arrivent, sans
+ * inventer d'adresse. Sans `ok: true`, aucun succes n'est annonce et
+ * `messageRefusRelance` prend le motif du refus.
+ */
+export function messageRelanceDetaillee(corps: unknown): string | null {
+  if (!corps || typeof corps !== "object") return null;
+  const reponse = corps as { ok?: unknown; destinataires?: unknown; envoyee_le?: unknown };
+  if (reponse.ok !== true) return null;
+  const nombre =
+    typeof reponse.destinataires === "number" && Number.isInteger(reponse.destinataires) && reponse.destinataires >= 0
+      ? reponse.destinataires
+      : Array.isArray(reponse.destinataires)
+        ? reponse.destinataires.filter(
+            (adresse): adresse is string => typeof adresse === "string" && adresse.trim() !== "",
+          ).length
+        : null;
+  let dateTexte: string | null = null;
+  if (typeof reponse.envoyee_le === "string" && reponse.envoyee_le.trim()) {
+    const date = new Date(reponse.envoyee_le);
+    if (!Number.isNaN(date.getTime())) {
+      dateTexte = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+    }
+  }
+  const destinatairesTexte =
+    nombre === null ? null : `à ${nombre} destinataire${nombre > 1 ? "s" : ""}`;
+  if (destinatairesTexte && dateTexte) return `Relance envoyée ${destinatairesTexte} le ${dateTexte}.`;
+  if (destinatairesTexte) return `Relance envoyée ${destinatairesTexte}.`;
+  if (dateTexte) return `Relance envoyée le ${dateTexte}.`;
+  return "Relance envoyée.";
+}
+
+/**
  * Motif d'un refus, tel que le backend ou le relais l'a renvoye.
  *
  * Deux formes coexistent : `{ error: { code, message } }` cote service et

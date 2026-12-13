@@ -26,6 +26,7 @@ import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 import { libelleFacturePrestation, montant } from "./admin-billing";
 import { useFileMessages } from "./admin/etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { messageRefusRelance, messageRelanceDetaillee } from "./admin/relance-facture";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
 import styles from "./admin-agency-devis.module.css";
@@ -395,7 +396,7 @@ function DevisDetail({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [occupe, setOccupe] = useState<string | null>(null);
   const { messages, ajouter, retirer } = useFileMessages();
-  const [confirmer, setConfirmer] = useState<"envoyer" | "encaisser" | null>(null);
+  const [confirmer, setConfirmer] = useState<"envoyer" | "encaisser" | "relance-devis" | "relance-facture" | null>(null);
 
   const [accepte, setAccepte] = useState(true);
   const [signataire, setSignataire] = useState("");
@@ -466,6 +467,63 @@ function DevisDetail({
       setConfirmer(null);
     }
     return true;
+  }
+
+  /**
+   * Relance par courriel, sur le patron de la relance de facture d'abonnement :
+   * confirmation avant l'envoi, rejeu step-up via `fetchAvecReauthentification`,
+   * motif du refus affiche tel quel quand le relais repond en erreur (fenetre
+   * anti-spam comprise), succes annonce seulement sur `ok: true` avec le nombre
+   * de destinataires et la date renvoyes, puis relecture du devis par le GET
+   * existant — aucun statut n'est change localement.
+   */
+  async function relancer(chemin: string, clef: "relance-devis" | "relance-facture") {
+    if (occupe !== null) return;
+    if (clef === "relance-devis" && !peutGerer) return;
+    if (clef === "relance-facture" && !peutFacturer) return;
+    setOccupe(clef);
+    let reponse: Response;
+    try {
+      reponse = await fetchAvecReauthentification(chemin, { method: "POST" });
+    } catch {
+      setLecturePerimee(true);
+      ajouter("orange", "La réponse du serveur n’a pas été reçue. Actualisez le devis avant de réessayer : la relance a peut-être été envoyée.");
+      setOccupe(null);
+      setConfirmer(null);
+      return;
+    }
+    // Échap : le code n'a pas été saisi. Rien n'est envoyé, aucun message.
+    if (estAnnulationStepUp(reponse)) {
+      setOccupe(null);
+      setConfirmer(null);
+      return;
+    }
+    const corps: unknown = await reponse.json().catch(() => null);
+    if (!reponse.ok) {
+      ajouter("rouge", messageRefusRelance(corps, reponse.status));
+      setOccupe(null);
+      setConfirmer(null);
+      return;
+    }
+    const message = messageRelanceDetaillee(corps);
+    if (!message) {
+      ajouter("rouge", messageRefusRelance(corps, reponse.status));
+      setOccupe(null);
+      setConfirmer(null);
+      return;
+    }
+    ajouter("vert", message);
+    try {
+      await relire();
+      await onRappele();
+      setLecturePerimee(false);
+    } catch {
+      setLecturePerimee(true);
+      ajouter("orange", "La relance est confirmée, mais les données affichées n’ont pas pu être actualisées. Fermez puis rouvrez le devis avant toute nouvelle action.");
+    } finally {
+      setOccupe(null);
+      setConfirmer(null);
+    }
   }
 
   async function actualiserDetail() {
@@ -643,6 +701,19 @@ function DevisDetail({
             </>
           ) : null}
 
+          {devis.status === "envoye" ? (
+            <Bouton
+              type="button"
+              variante="text"
+              chargement={occupe === "relance-devis"}
+              disabled={occupe !== null || lecturePerimee || !peutGerer}
+              title={titreLectureSeuleAgence}
+              onClick={() => setConfirmer("relance-devis")}
+            >
+              {occupe === "relance-devis" ? "Relance en cours…" : "Relancer"}
+            </Bouton>
+          ) : null}
+
           {devis.status === "accepte" && contrat && !factureEmise ? (
             <Bouton
               type="button"
@@ -654,6 +725,19 @@ function DevisDetail({
               }}
             >
               {occupe === "facture" ? "Émission…" : "Émettre la facture"}
+            </Bouton>
+          ) : null}
+
+          {factureEmise && factureEmise.status === "emise" ? (
+            <Bouton
+              type="button"
+              variante="text"
+              chargement={occupe === "relance-facture"}
+              disabled={occupe !== null || lecturePerimee || !peutFacturer}
+              title={titreLectureSeuleFacturation}
+              onClick={() => setConfirmer("relance-facture")}
+            >
+              {occupe === "relance-facture" ? "Relance en cours…" : "Relancer"}
             </Bouton>
           ) : null}
 
@@ -731,6 +815,30 @@ function DevisDetail({
             ton="vert"
             enCours={occupe === "encaisser"}
             onConfirmer={() => void appeler(`/api/admin/agency/factures/${factureEmise.id}`, "PATCH", {}, "encaisser")}
+            onAnnuler={() => setConfirmer(null)}
+          />
+        ) : null}
+
+        {confirmer === "relance-devis" ? (
+          <Confirmation
+            ouvert
+            titre={`Relancer le devis ${devis.number} ?`}
+            description="Un e-mail de relance sera envoyé au client pour ce devis. Vérifiez que le client n’a pas déjà répondu avant de confirmer."
+            libelleConfirmer="Envoyer la relance"
+            enCours={occupe === "relance-devis"}
+            onConfirmer={() => void relancer(`/api/admin/agency/devis/${devisId}/relance`, "relance-devis")}
+            onAnnuler={() => setConfirmer(null)}
+          />
+        ) : null}
+
+        {confirmer === "relance-facture" && factureEmise ? (
+          <Confirmation
+            ouvert
+            titre={`Relancer la facture de prestation ${factureEmise.number} ?`}
+            description="Un e-mail de relance sera envoyé au client pour cette facture. Vérifiez que le règlement n’a pas déjà été reçu avant de confirmer."
+            libelleConfirmer="Envoyer la relance"
+            enCours={occupe === "relance-facture"}
+            onConfirmer={() => void relancer(`/api/admin/agency/factures/${factureEmise.id}/relance`, "relance-facture")}
             onAnnuler={() => setConfirmer(null)}
           />
         ) : null}
