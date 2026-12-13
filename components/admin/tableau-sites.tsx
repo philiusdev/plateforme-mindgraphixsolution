@@ -1376,9 +1376,9 @@ export function PanneauSites({
         <header className={styles.enteteSection}>
           <div className={styles.titreLigne}>
             <div className={styles.titreBloc}>
-              <span className={styles.surtitre}>Console · Sites</span>
+              <span className={styles.surtitre}>CONSOLE · SITES</span>
               <h2>
-                Sites &amp; déploiements
+                Sites
                 <span className={styles.compteurTitre}>{totalSites}</span>
               </h2>
               <p>
@@ -1703,7 +1703,7 @@ export function PanneauSites({
                           onClick={() =>
                             onFiltres(prochainTri(filtres.tri, filtres.sens, "last_seen_at", "name"))
                           }>
-                          Dernier appel authentifié
+                          Dernier appel
                           <span className={styles.flecheTri} aria-hidden="true">
                             {filtres.tri === "last_seen_at" ? (filtres.sens === "desc" ? "▼" : "▲") : "↕"}
                           </span>

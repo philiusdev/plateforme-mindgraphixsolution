@@ -57,6 +57,7 @@ export type PropsBarreEspaces = {
   filtres: FiltresEspaces;
   onFiltres: (patch: Partial<FiltresEspaces>) => void;
   placeholder?: string;
+  libelleVisible?: string;
 };
 
 /**
@@ -68,10 +69,11 @@ export type PropsBarreEspaces = {
  * lui que le raccourci « / » vise (voir `clavier.ts`), et il est donc nomme une
  * fois ici plutot qu'a chaque fois dans les panneaux.
  */
-export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder }: PropsBarreEspaces) {
+export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder, libelleVisible }: PropsBarreEspaces) {
   return (
     <BarreFiltres>
-      <div style={{ flex: "1 1 var(--ui-card-min-width)", minWidth: 0 }} data-champ-recherche={`espaces-${suffixe}`}>
+      <div style={{ flex: "1 1 var(--ui-card-min-width)", minWidth: 0, display: "grid", gap: "var(--espace-2)", alignContent: "start" }} data-champ-recherche={`espaces-${suffixe}`}>
+        {libelleVisible ? <span className={classesConsole.groupeLabel}>{libelleVisible}</span> : null}
         <ChampRecherche
           valeur={filtres.saisie}
           onChange={(valeur) => onFiltres({ saisie: bornerRecherche(valeur) })}

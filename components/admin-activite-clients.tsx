@@ -596,8 +596,8 @@ export function AdminActiviteClients({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Activité et journal"
-        titre="Activité des clients"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Activité des boutiques"
         compteur={resultat ? resultat.pagination.total : undefined}
         description="Achats, connexions et actions métier enregistrés sur les boutiques. Les indicateurs suivent la boutique sélectionnée, mais pas la recherche textuelle."
       />
@@ -647,7 +647,28 @@ export function AdminActiviteClients({
       </GrilleKpi>
     <PanneauConsole
       titre="Flux d’activité"
-      description="Connexions, achats et actions métier relayés par les connecteurs de chaque boutique.">
+      description="Connexions, achats et actions métier relayés par les connecteurs de chaque boutique."
+      actions={
+        <>
+          <Bouton
+            variante="secondary"
+            type="button"
+            onClick={() => setRevision((valeur) => valeur + 1)}
+            disabled={charge}
+            aria-busy={charge}>
+            {charge ? "Actualisation…" : "Actualiser"}
+          </Bouton>
+          <button
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={!resultat || resultat.lignes.length === 0 || charge}
+            onClick={() => {
+              if (resultat) exporterActivite(resultat);
+            }}>
+            Exporter en CSV ({resultat?.lignes.length ?? 0})
+          </button>
+        </>
+      }>
       <div className="notice warning" role="note">
         <strong>La couverture dépend du déploiement des connecteurs.</strong>{" "}
         Ce tableau reçoit uniquement les événements relayés après déploiement du connecteur source et application de la
@@ -776,23 +797,6 @@ export function AdminActiviteClients({
             onPage={setPageBoutiques}
           />
         ) : null}
-        <Bouton
-          variante="secondary"
-          type="button"
-          onClick={() => setRevision((valeur) => valeur + 1)}
-          disabled={charge}
-          aria-busy={charge}>
-          {charge ? "Actualisation…" : "Actualiser"}
-        </Bouton>
-        <button
-          className="ui-bouton-fantome"
-          type="button"
-          disabled={!resultat || resultat.lignes.length === 0 || charge}
-          onClick={() => {
-            if (resultat) exporterActivite(resultat);
-          }}>
-          Exporter en CSV ({resultat?.lignes.length ?? 0})
-        </button>
       </div>
 
       {resultat ? (

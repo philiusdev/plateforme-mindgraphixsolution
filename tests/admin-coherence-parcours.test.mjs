@@ -160,17 +160,15 @@ test("G6 : activite clients aligne ses placeholders sur les champs cherches par 
   assert.doesNotMatch(activite, /référence, produit, statut/);
 });
 
-test("G6 : le placeholder de recherche globale ne promet que les familles autorisees", () => {
+test("G6 : le placeholder de recherche globale est court et ne promet aucune famille", () => {
   assert.match(rechercheGlobale, /placeholder=\{placeholderRechercheGlobale\(role\)\}/);
   assert.match(dashboard, /<AdminRecherche role=\{role\}/);
-  const support = placeholderRechercheGlobale("support");
-  assert.ok(support.includes("un ticket"));
-  assert.equal(support.includes("facture"), false);
-  const developpeur = placeholderRechercheGlobale("developer");
-  assert.ok(developpeur.includes("un site"));
-  assert.equal(developpeur.includes("ticket"), false);
-  assert.equal(developpeur.includes("facture"), false);
-  assert.ok(placeholderRechercheGlobale("owner").includes("une facture"));
+  // Contrat design du 13/12 : « Rechercher… » pour tous les roles. L'intention
+  // G6 est conservee et renforcee : aucune famille n'est promise, donc jamais
+  // une famille interdite au role.
+  for (const role of ["support", "developer", "owner", "administrator", "accounting", "read_only"]) {
+    assert.equal(placeholderRechercheGlobale(role), "Rechercher…");
+  }
   assert.equal(placeholderRechercheGlobale(undefined), "Rechercher…");
   assert.equal(placeholderRechercheGlobale(null), "Rechercher…");
 });

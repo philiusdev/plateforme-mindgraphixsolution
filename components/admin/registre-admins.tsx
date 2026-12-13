@@ -261,8 +261,8 @@ export function PanneauAdmins({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Accès clients"
-        titre="Accès clients"
+        surtitre="CONSOLE · CLIENTS"
+        titre="Accès des clients"
         compteur={nombre(pagination.total)}
         description={
           <>

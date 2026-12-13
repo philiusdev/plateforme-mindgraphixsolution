@@ -570,8 +570,8 @@ export function PanneauDeveloppement({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Développement"
-        titre="Développement"
+        surtitre="CONSOLE · SITES"
+        titre="Code et mise en ligne"
         compteur={pagination.total}
         description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données de la plateforme, site par site. Les autres administrateurs y accèdent avec leurs permissions."
         actions={

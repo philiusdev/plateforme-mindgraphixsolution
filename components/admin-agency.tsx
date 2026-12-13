@@ -532,8 +532,8 @@ export function AdminAgencyPanel({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Console · Agence"
-        titre="Mon agence"
+        surtitre="CONSOLE · ARGENT"
+        titre="Offres et prix"
         description="La file de traitement, les devis et factures, la configuration, la couverture des formules et les offres marketing — dans l’ordre où on les traite."
       />
 

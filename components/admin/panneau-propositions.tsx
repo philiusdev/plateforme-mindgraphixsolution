@@ -291,8 +291,8 @@ export function PanneauPropositions() {
   return (
     <div className={styles.zone}>
       <EnTeteConsole
-        surtitre="Paramètres et accès"
-        titre="Propositions de corrections"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Suggestions"
         description="Remontez vos remarques, suggestions et défauts repérés — Philippe voit tout, les autres voient leurs propres propositions."
       />
 

@@ -447,8 +447,8 @@ export function PanneauDemandes({
     <SuiviDossiers type="ticket" ids={tickets.map((ligne) => ligne.id)}>
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Support"
-        titre="Demandes et tickets"
+        surtitre="CONSOLE · MESSAGES"
+        titre="Messages et demandes"
         compteur={filtresDevisActifs || filtresTicketsActifs ? "filtrées" : devisPagination.total + ticketsPagination.total}
         description="Gérez les devis et les tickets depuis un même espace. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
       />
@@ -457,7 +457,7 @@ export function PanneauDemandes({
           Résultat ouvert depuis la recherche globale :{" "}
           <strong>{selectionRecherche.famille === "devis" ? selectionRecherche.ligne.name : selectionRecherche.ligne.subject}</strong>.
           {onEffacerSelectionRecherche ? (
-            <>{" "}<button className="text-button" type="button" onClick={onEffacerSelectionRecherche}>Fermer ce résultat</button></>
+            <>{" "}<Bouton variante="text" type="button" onClick={onEffacerSelectionRecherche}>Fermer ce résultat</Bouton></>
           ) : null}
         </p>
       ) : null}
@@ -517,10 +517,11 @@ export function PanneauDemandes({
         </div>
       </BarreFiltres>
 
-      {/* Une seule file affichee prend toute la largeur : la grille a deux
-          colonnes laissait sinon une moitie d'ecran vide a cote d'elle. */}
-      <div className="panel-grid" style={vue === "tout" ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
-      {vue !== "tickets" && (
+      {/* Patron onglets : les deux files restent montees (saisies conservees)
+          et le segment masque celle qui n'est pas choisie via `hidden` ; en
+          vue « tout », elles s'empilent pleine largeur au lieu du cote a cote. */}
+      <div className="panel-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <div hidden={vue === "tickets"}>
       <CarteFile
         titre="Devis du site vitrine"
         fenetre={
@@ -762,9 +763,9 @@ export function PanneauDemandes({
             <EtatVide
               titre="Aucune demande archivée."
               description="Les demandes archivées apparaissent ici, séparées des demandes actives.">
-              <button className="text-button" type="button" onClick={() => onFiltresDevis({ archive: "actifs" })}>
+              <Bouton variante="text" type="button" onClick={() => onFiltresDevis({ archive: "actifs" })}>
                 Voir les demandes actives
-              </button>
+              </Bouton>
             </EtatVide>
           ) : (
             <EtatVide
@@ -801,9 +802,9 @@ export function PanneauDemandes({
           />
         ) : null}
       </CarteFile>
-      )}
+      </div>
 
-      {vue !== "demandes" && (
+      <div hidden={vue === "demandes"}>
       <CarteFile
         titre="Tickets clients"
         fenetre={
@@ -1047,9 +1048,9 @@ export function PanneauDemandes({
             <EtatVide
               titre="Aucun ticket archivé."
               description="Les tickets archivés apparaissent ici, séparés des tickets actifs.">
-              <button className="text-button" type="button" onClick={() => onFiltresTickets({ archive: "actifs" })}>
+              <Bouton variante="text" type="button" onClick={() => onFiltresTickets({ archive: "actifs" })}>
                 Voir les tickets actifs
-              </button>
+              </Bouton>
             </EtatVide>
           ) : (
             <EtatVide
@@ -1064,9 +1065,9 @@ export function PanneauDemandes({
                   : undefined
               }>
               {filtresTicketsActifs ? (
-                <button className="text-button" type="button" onClick={effacerFiltresTickets}>
+                <Bouton variante="text" type="button" onClick={effacerFiltresTickets}>
                   Effacer les filtres et la recherche
-                </button>
+                </Bouton>
               ) : null}
             </EtatVide>
           )
@@ -1084,7 +1085,7 @@ export function PanneauDemandes({
           />
         ) : null}
       </CarteFile>
-      )}
+      </div>
       </div>
     </section>
     </SuiviDossiers>

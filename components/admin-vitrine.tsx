@@ -2479,8 +2479,8 @@ export function AdminVitrine({
       ) : null}
       <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <EnTeteConsole
-        surtitre="Console · Agence"
-        titre="Vitrine"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Votre vitrine"
         description="Modifiez les textes, coordonnées, services, tarifs, projets, équipe, questions, navigation et pied de page. Les pages légales restent inchangées ; les formules facturées viennent de l’onglet Facturation."
         actions={
           <>

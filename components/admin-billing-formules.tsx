@@ -307,15 +307,6 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       description="Les frais de création sont ponctuels et confirmés au devis ; le prix par période est l’entretien récurrent. Les changements d’abonnement s’appliquent aux prochaines factures."
       actions={
         <div className={styles.actions}>
-          <Bouton
-            variante="secondary"
-            type="button"
-            chargement={chargement}
-            disabled={ecriture}
-            onClick={() => void relire()}
-          >
-            {chargement ? "Actualisation…" : "Actualiser"}
-          </Bouton>
           {peutGerer ? <Bouton
             type="button"
             disabled={chargement || ecriture}

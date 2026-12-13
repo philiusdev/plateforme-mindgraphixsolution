@@ -22,7 +22,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Badge, Bouton, ChargementConsole, Confirmation, EtatVide } from "@/components/ui";
 
-import { displayDate } from "./affichage";
+import { displayDate, libelleEtatTache } from "./affichage";
 import {
   corpsMiseAJourOpenRouter,
   detailEquipeVercel,
@@ -228,7 +228,7 @@ export function VueTaches() {
                       <td>{valeurTexte(tache.name)}</td>
                       <td>
                         <Badge ton={tonEtatTache(tache.state)}>
-                          {valeurTexte(tache.state)}
+                          {libelleEtatTache(tache.state)}
                         </Badge>
                       </td>
                       <td>{tache.cree_le ? displayDate(tache.cree_le) : "Non renseigné"}</td>

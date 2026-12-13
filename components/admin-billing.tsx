@@ -1041,6 +1041,222 @@ export function AdminBillingPanel({
       <FileMessages messages={messages} onEffacer={oublier} />
 
       <PanneauConsole
+        id="factures-impayees"
+        titre="Factures d’abonnement impayées"
+        description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
+        actions={
+          <Bouton
+            className="ui-bouton-fantome"
+            type="button"
+            disabled={!factures.length || lectureEnCours}
+            onClick={exporterPageFactures}>
+            Exporter cette page en CSV ({factures.length})
+          </Bouton>
+        }>
+        <div className={styles.rechercheFactures}>
+          <div className={styles.rechercheFacturesChamp}>
+            <ChampRecherche
+              valeur={saisieFactures}
+              onChange={setSaisieFactures}
+              onClear={effacerRechercheFactures}
+              libelle="Rechercher une facture impayée par numéro ou par espace"
+              placeholder="Rechercher par numéro ou espace…"
+            />
+          </div>
+          {rechercheFacturesActive ? (
+            <Bouton variante="ghost" type="button" onClick={effacerRechercheFactures}>
+              Effacer
+            </Bouton>
+          ) : null}
+        </div>
+
+        {panneFactures ? (
+          <>
+            <p className="notice warning" role="alert">
+              Factures illisibles : {panneFactures} La liste ci-dessous reste celle de la
+              dernière lecture réussie : elle ne correspond peut-être plus à la base.
+            </p>
+            <div className="actions">
+              <Bouton
+                variante="text"
+                type="button"
+                disabled={lectureEnCours}
+                onClick={() => void demanderFactures(pageCourante.page, pageCourante.taille)}
+              >
+                Réessayer de lire cette page
+              </Bouton>
+            </div>
+          </>
+        ) : null}
+
+        {lectureEnCours && !factures.length ? <Squelette lignes={6} colonnes={4} /> : null}
+
+        {!lectureEnCours && factures.length === 0 ? (
+          <EtatVide
+            titre={
+              rechercheFactures && pageCourante.total === 0
+                ? "Aucune facture impayée pour cette recherche."
+                : billing.factures_impayees_pagination.total
+                  ? "Aucune facture sur cette page."
+                  : "Aucune facture en attente."
+            }
+            description={
+              rechercheFactures && pageCourante.total === 0
+                ? `Aucune facture impayée ne correspond à « ${rechercheFactures} ». Vérifiez le numéro ou le nom de l’espace, ou effacez la recherche.`
+                : billing.factures_impayees_pagination.total
+                  ? `Les ${billing.factures_impayees_pagination.total} factures impayées existent : la page demandée n’en rapporte aucune. Revenez à la première page.`
+                  : "Aucune facture ouverte ni irrécouvrable n’est enregistrée dans la base."
+            }
+          >
+            {rechercheFactures && pageCourante.total === 0 ? (
+              <div className="actions">
+                <Bouton variante="text" type="button" onClick={effacerRechercheFactures}>
+                  Effacer la recherche
+                </Bouton>
+              </div>
+            ) : billing.factures_impayees_pagination.total ? (
+              <div className="actions">
+                <Bouton
+                  variante="text"
+                  type="button"
+                  onClick={() => void demanderFactures(1, pageCourante.taille)}
+                >
+                  Revenir à la première page
+                </Bouton>
+              </div>
+            ) : null}
+          </EtatVide>
+        ) : (
+          <SuiviDossiers type="billing_invoice" ids={factures.map((facture) => facture.id)}>
+          <TableauDonnees
+            lignes={factures}
+            cleLigne={(f) => f.id}
+            resume={
+              pageCourante.total
+                ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}, de la plus ancienne échéance à la plus récente.`
+                : "Aucune facture en attente."
+            }
+            colonnes={[
+              {
+                cle: "numero",
+                titre: "Numéro",
+                rendu: (f) => (
+                  <>
+                    <strong className={styles.numero}>{f.number}</strong>
+                    <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
+                    {factureEpingleeId === f.id ? <small>Facture cherchée depuis la recherche globale</small> : null}
+                  </>
+                ),
+              },
+              {
+                cle: "emise",
+                titre: "Émise le",
+                rendu: (f) => date(f.issued_at),
+              },
+              {
+                cle: "echeance",
+                titre: "Échéance",
+                rendu: (f) => {
+                  const depassee = echue(f.due_at);
+                  return (
+                    <>
+                      {date(f.due_at)}
+                      {depassee ? <small>échue</small> : null}
+                    </>
+                  );
+                },
+              },
+              {
+                cle: "statut",
+                titre: "Statut",
+                rendu: (f) => (
+                  <>
+                    <Badge ton={TON_STATUT_FACTURE_ABONNEMENT[f.status] ?? "neutre"}>{libelleFactureAbonnement(f.status)}</Badge>
+                    <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} lectureSeule={!peutGerer} />
+                  </>
+                ),
+              },
+              {
+                cle: "montant",
+                titre: "Montant",
+                aligne: "droite",
+                rendu: (f) => <strong>{montant(f.amount_cents, f.currency)}</strong>,
+              },
+              {
+                cle: "actions",
+                titre: "Actions",
+                rendu: (f) => (
+                  <div className="actions">
+                    <Bouton
+                      disabled={!peutGerer || busy || relanceEnCoursId !== null}
+                      chargement={relanceEnCoursId === f.id}
+                      title={
+                        peutGerer
+                          ? undefined
+                          : "Lecture seule : la relance exige le droit de facturation."
+                      }
+                      onClick={() => setOperation({ genre: "relancer", facture: f })}
+                    >
+                      {relanceEnCoursId === f.id ? "Relance en cours…" : "Relancer"}
+                    </Bouton>
+                    {peutGerer ? (
+                      <Bouton
+                        disabled={busy}
+                        onClick={() =>
+                          setOperation({
+                            genre: "encaisser",
+                            id: f.id,
+                            numero: f.number,
+                            montant: montant(f.amount_cents, f.currency),
+                          })
+                        }
+                      >
+                        Marquer payée
+                      </Bouton>
+                    ) : (
+                      <span className="muted" aria-label="Aucune action disponible">—</span>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+          </SuiviDossiers>
+        )}
+
+        <div className={styles.barre}>
+          <Pagination
+            page={pageCourante.page}
+            pages={pageCourante.pages}
+            total={pageCourante.total}
+            taille={pageCourante.taille}
+            libelle="factures"
+            onPage={(page) => void demanderFactures(page, pageCourante.taille)}
+            onTaille={(taille) => void demanderFactures(1, taille)}
+            tailles={TAILLES_FACTURES}
+            /* `pages` vaut 0 quand la dette est vide ; une borne basse a 1 evite
+               d'annoncer « page 1 sur 0 » sur un registre vide. */
+            totalApproximatif={false}
+          />
+          <p className="muted">
+            {pageLocale ? (
+              <>
+                Page lue par cet écran, en dehors du décompte global : les abonnements
+                ci-dessus et le revenu mensuel restent ceux des espaces affichés par le
+                tableau de bord.
+              </>
+            ) : (
+              <>
+                Ces factures sont le registre des dettes de la base entière ; la liste
+                ci-dessus n’en montre qu’une page, et le montant total n’est jamais
+                tronqué.
+              </>
+            )}
+          </p>
+        </div>
+      </PanneauConsole>
+
+      <PanneauConsole
         titre={rechercheEspace && nomEspaceAbonnement ? `Abonnements · ${nomEspaceAbonnement}` : "Abonnements"}
         description="Recherchez un espace dans le champ au-dessus pour consulter son abonnement. À l’échéance, le renouvellement émet une facture ; aucun prélèvement récurrent n’est lancé automatiquement.">
         {!rechercheEspace ? (
@@ -1307,7 +1523,7 @@ export function AdminBillingPanel({
             La grâce prolonge l’accès après échéance, au lieu de le couper
             brutalement.
           </p>
-          <Bouton disabled={busy} type="submit">Créer l’abonnement</Bouton>
+          <Bouton variante="secondary" disabled={busy} type="submit">Créer l’abonnement</Bouton>
         </form>
       </PanneauConsole>
 
@@ -1386,15 +1602,15 @@ export function AdminBillingPanel({
           <label htmlFor="invoice-debut">Début de période</label>
           <input
             id="invoice-debut"
-            type="date"
+            type="date" lang="fr"
             required
             value={debut}
             onChange={(e) => setDebut(e.target.value)}
           />
           <label htmlFor="invoice-fin">Fin de période</label>
-          <input id="invoice-fin" type="date" required value={fin} onChange={(e) => setFin(e.target.value)} />
+          <input id="invoice-fin" type="date" lang="fr" required value={fin} onChange={(e) => setFin(e.target.value)} />
 
-          <Bouton disabled={busy} type="submit">Émettre la facture</Bouton>
+          <Bouton variante="secondary" disabled={busy} type="submit">Émettre la facture</Bouton>
         </form>
       </PanneauConsole>
       </div> : null}
@@ -1413,222 +1629,6 @@ export function AdminBillingPanel({
       ) : null}
 
       <AdminBillingFormules peutGerer={peutGerer} />
-
-      <PanneauConsole
-        id="factures-impayees"
-        titre="Factures d’abonnement impayées"
-        description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
-        actions={
-          <Bouton
-            className="ui-bouton-fantome"
-            type="button"
-            disabled={!factures.length || lectureEnCours}
-            onClick={exporterPageFactures}>
-            Exporter cette page en CSV ({factures.length})
-          </Bouton>
-        }>
-        <div className={styles.rechercheFactures}>
-          <div className={styles.rechercheFacturesChamp}>
-            <ChampRecherche
-              valeur={saisieFactures}
-              onChange={setSaisieFactures}
-              onClear={effacerRechercheFactures}
-              libelle="Rechercher une facture impayée par numéro ou par espace"
-              placeholder="Rechercher par numéro ou espace…"
-            />
-          </div>
-          {rechercheFacturesActive ? (
-            <Bouton variante="ghost" type="button" onClick={effacerRechercheFactures}>
-              Effacer
-            </Bouton>
-          ) : null}
-        </div>
-
-        {panneFactures ? (
-          <>
-            <p className="notice warning" role="alert">
-              Factures illisibles : {panneFactures} La liste ci-dessous reste celle de la
-              dernière lecture réussie : elle ne correspond peut-être plus à la base.
-            </p>
-            <div className="actions">
-              <Bouton
-                variante="text"
-                type="button"
-                disabled={lectureEnCours}
-                onClick={() => void demanderFactures(pageCourante.page, pageCourante.taille)}
-              >
-                Réessayer de lire cette page
-              </Bouton>
-            </div>
-          </>
-        ) : null}
-
-        {lectureEnCours && !factures.length ? <Squelette lignes={6} colonnes={4} /> : null}
-
-        {!lectureEnCours && factures.length === 0 ? (
-          <EtatVide
-            titre={
-              rechercheFactures && pageCourante.total === 0
-                ? "Aucune facture impayée pour cette recherche."
-                : billing.factures_impayees_pagination.total
-                  ? "Aucune facture sur cette page."
-                  : "Aucune facture en attente."
-            }
-            description={
-              rechercheFactures && pageCourante.total === 0
-                ? `Aucune facture impayée ne correspond à « ${rechercheFactures} ». Vérifiez le numéro ou le nom de l’espace, ou effacez la recherche.`
-                : billing.factures_impayees_pagination.total
-                  ? `Les ${billing.factures_impayees_pagination.total} factures impayées existent : la page demandée n’en rapporte aucune. Revenez à la première page.`
-                  : "Aucune facture ouverte ni irrécouvrable n’est enregistrée dans la base."
-            }
-          >
-            {rechercheFactures && pageCourante.total === 0 ? (
-              <div className="actions">
-                <Bouton variante="text" type="button" onClick={effacerRechercheFactures}>
-                  Effacer la recherche
-                </Bouton>
-              </div>
-            ) : billing.factures_impayees_pagination.total ? (
-              <div className="actions">
-                <Bouton
-                  variante="text"
-                  type="button"
-                  onClick={() => void demanderFactures(1, pageCourante.taille)}
-                >
-                  Revenir à la première page
-                </Bouton>
-              </div>
-            ) : null}
-          </EtatVide>
-        ) : (
-          <SuiviDossiers type="billing_invoice" ids={factures.map((facture) => facture.id)}>
-          <TableauDonnees
-            lignes={factures}
-            cleLigne={(f) => f.id}
-            resume={
-              pageCourante.total
-                ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}, de la plus ancienne échéance à la plus récente.`
-                : "Aucune facture en attente."
-            }
-            colonnes={[
-              {
-                cle: "numero",
-                titre: "Numéro",
-                rendu: (f) => (
-                  <>
-                    <strong className={styles.numero}>{f.number}</strong>
-                    <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
-                    {factureEpingleeId === f.id ? <small>Facture cherchée depuis la recherche globale</small> : null}
-                  </>
-                ),
-              },
-              {
-                cle: "emise",
-                titre: "Émise le",
-                rendu: (f) => date(f.issued_at),
-              },
-              {
-                cle: "echeance",
-                titre: "Échéance",
-                rendu: (f) => {
-                  const depassee = echue(f.due_at);
-                  return (
-                    <>
-                      {date(f.due_at)}
-                      {depassee ? <small>échue</small> : null}
-                    </>
-                  );
-                },
-              },
-              {
-                cle: "statut",
-                titre: "Statut",
-                rendu: (f) => (
-                  <>
-                    <Badge ton={TON_STATUT_FACTURE_ABONNEMENT[f.status] ?? "neutre"}>{libelleFactureAbonnement(f.status)}</Badge>
-                    <SelecteurSuivi id={f.id} libelle={`la facture ${f.number}`} lectureSeule={!peutGerer} />
-                  </>
-                ),
-              },
-              {
-                cle: "montant",
-                titre: "Montant",
-                aligne: "droite",
-                rendu: (f) => <strong>{montant(f.amount_cents, f.currency)}</strong>,
-              },
-              {
-                cle: "actions",
-                titre: "Actions",
-                rendu: (f) => (
-                  <div className="actions">
-                    <Bouton
-                      disabled={!peutGerer || busy || relanceEnCoursId !== null}
-                      chargement={relanceEnCoursId === f.id}
-                      title={
-                        peutGerer
-                          ? undefined
-                          : "Lecture seule : la relance exige le droit de facturation."
-                      }
-                      onClick={() => setOperation({ genre: "relancer", facture: f })}
-                    >
-                      {relanceEnCoursId === f.id ? "Relance en cours…" : "Relancer"}
-                    </Bouton>
-                    {peutGerer ? (
-                      <Bouton
-                        disabled={busy}
-                        onClick={() =>
-                          setOperation({
-                            genre: "encaisser",
-                            id: f.id,
-                            numero: f.number,
-                            montant: montant(f.amount_cents, f.currency),
-                          })
-                        }
-                      >
-                        Marquer payée
-                      </Bouton>
-                    ) : (
-                      <span className="muted" aria-label="Aucune action disponible">—</span>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
-          </SuiviDossiers>
-        )}
-
-        <div className={styles.barre}>
-          <Pagination
-            page={pageCourante.page}
-            pages={pageCourante.pages}
-            total={pageCourante.total}
-            taille={pageCourante.taille}
-            libelle="factures"
-            onPage={(page) => void demanderFactures(page, pageCourante.taille)}
-            onTaille={(taille) => void demanderFactures(1, taille)}
-            tailles={TAILLES_FACTURES}
-            /* `pages` vaut 0 quand la dette est vide ; une borne basse a 1 evite
-               d'annoncer « page 1 sur 0 » sur un registre vide. */
-            totalApproximatif={false}
-          />
-          <p className="muted">
-            {pageLocale ? (
-              <>
-                Page lue par cet écran, en dehors du décompte global : les abonnements
-                ci-dessus et le revenu mensuel restent ceux des espaces affichés par le
-                tableau de bord.
-              </>
-            ) : (
-              <>
-                Ces factures sont le registre des dettes de la base entière ; la liste
-                ci-dessus n’en montre qu’une page, et le montant total n’est jamais
-                tronqué.
-              </>
-            )}
-          </p>
-        </div>
-      </PanneauConsole>
 
       <Confirmation
         ouvert={operation !== null}

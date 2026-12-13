@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { FAMILLES_NAVIGATION, TABS } from "../components/admin/contrat.ts";
+import { placeholderRechercheGlobale } from "../lib/admin-search-access.ts";
+
+const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
+const contrat = lire("../components/admin/contrat.ts");
+
+test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'onglet", () => {
+  const parId = new Map(TABS.map((item) => [item.id, item.label]));
+  assert.equal(parId.get("client_activity"), "Activité des boutiques");
+  // Aucun id d'onglet ni de famille renomme : deep links et notifications intacts.
+  assert.deepEqual(
+    FAMILLES_NAVIGATION.map((famille) => famille.label),
+    ["Aujourd’hui", "Sites", "Clients", "Messages", "Argent", "Réglages"],
+  );
+  assert.match(contrat, /id: "client_activity", label: "Activité des boutiques", group: "Réglages"/);
+
+  const ecrans = [
+    ["../components/admin/panneau-annonces.tsx", "CONSOLE · RÉGLAGES", "Annonces"],
+    ["../components/admin/panneau-clients.tsx", "CONSOLE · CLIENTS", "Clients"],
+    ["../components/admin/panneau-commerce.tsx", "CONSOLE · CLIENTS", "Boutiques"],
+    ["../components/admin/panneau-demandes.tsx", "CONSOLE · MESSAGES", "Messages et demandes"],
+    ["../components/admin/panneau-developpement.tsx", "CONSOLE · SITES", "Code et mise en ligne"],
+    ["../components/admin/panneau-facturation.tsx", "CONSOLE · ARGENT", "Argent et factures"],
+    ["../components/admin/panneau-propositions.tsx", "CONSOLE · RÉGLAGES", "Suggestions"],
+    ["../components/admin-activite-clients.tsx", "CONSOLE · RÉGLAGES", "Activité des boutiques"],
+    ["../components/admin-agency.tsx", "CONSOLE · ARGENT", "Offres et prix"],
+    ["../components/admin-journal.tsx", "CONSOLE · RÉGLAGES", "Journal des actions"],
+    ["../components/admin-securite.tsx", "CONSOLE · RÉGLAGES", "Clés et sécurité"],
+    ["../components/admin-vitrine.tsx", "CONSOLE · RÉGLAGES", "Votre vitrine"],
+    ["../components/admin/guide-centre-controle.tsx", "CONSOLE · RÉGLAGES", "Aide"],
+    ["../components/admin/registre-admins.tsx", "CONSOLE · CLIENTS", "Accès des clients"],
+  ];
+  for (const [chemin, eyebrow, titre] of ecrans) {
+    const source = lire(chemin);
+    assert.ok(source.includes(`surtitre="${eyebrow}"`), `${chemin} : eyebrow ${eyebrow}`);
+    assert.ok(source.includes(`titre="${titre}"`), `${chemin} : titre ${titre}`);
+  }
+  const sites = lire("../components/admin/tableau-sites.tsx");
+  assert.match(sites, /CONSOLE · SITES/);
+  assert.match(sites, /<h2>\s*\n?\s*Sites\s*\n?\s*<span className=\{styles\.compteurTitre\}/);
+  assert.doesNotMatch(sites, /Sites &amp; déploiements/);
+});
+
+test("2 : Argent — impayees en premier bloc, une seule primaire, Actualiser locaux supprimes", () => {
+  const billing = lire("../components/admin-billing.tsx");
+  const impayees = billing.indexOf('id="factures-impayees"');
+  const abonnements = billing.indexOf('titre={rechercheEspace');
+  const messages = billing.indexOf("<FileMessages");
+  assert.ok(messages > 0 && impayees > messages && impayees < abonnements, "impayees avant Abonnements");
+  // Ordre relatif des autres panneaux conserve.
+  const preuves = billing.indexOf("<PanneauPreuvesPaiement");
+  const formules = billing.indexOf("<AdminBillingFormules");
+  assert.ok(abonnements < preuves && preuves < formules, "ordre relatif conserve");
+  // Une seule pleine : le reglement (preuves) la garde, les deux creations passent en secondary.
+  assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Créer l’abonnement<\/Bouton>/);
+  assert.match(billing, /<Bouton variante="secondary" disabled=\{busy\} type="submit">Émettre la facture<\/Bouton>/);
+  const preuvesSource = lire("../components/admin-preuves-paiement.tsx");
+  assert.match(preuvesSource, /<Bouton type="submit" disabled=\{[^>]*>\s*\n?\s*\{comptoirOccupe \? "Enregistrement…" : "Enregistrer le règlement"\}/);
+  assert.doesNotMatch(preuvesSource, /<Bouton[^>]*>Actualiser<\/Bouton>/);
+  const formulesSource = lire("../components/admin-billing-formules.tsx");
+  assert.doesNotMatch(formulesSource, /Actualiser/);
+  // Les handlers restent : lectures relancees par montage et apres ecriture, pas par ces boutons.
+  assert.match(preuvesSource, /void lire\(\)/);
+  assert.match(formulesSource, /await relire\(\)/);
+});
+
+test("3 : Messages — segment tout/devis/tickets masque via hidden, actions en Bouton text/danger", () => {
+  const demandes = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(demandes, /<div hidden=\{vue === "tickets"\}>/);
+  assert.match(demandes, /<div hidden=\{vue === "demandes"\}>/);
+  assert.doesNotMatch(demandes, /vue === "tout" \? undefined : \{ gridTemplateColumns/);
+  assert.match(demandes, /gridTemplateColumns: "minmax\(0, 1fr\)"/);
+  // Archivage / suppression : Bouton text et danger existants, handlers inchanges.
+  assert.match(demandes, /variante="text"[\s\S]{0,200}demanderChangementArchiveDevis\(devis\)/);
+  assert.match(demandes, /variante="text"\s*\n\s*danger[\s\S]{0,200}demanderSuppressionDevis\(devis\)/);
+  assert.match(demandes, /variante="text"[\s\S]{0,200}demanderChangementArchiveTicket\(ticket\)/);
+  assert.match(demandes, /variante="text"\s*\n\s*danger[\s\S]{0,200}demanderSuppressionTicket\(ticket\)/);
+  assert.doesNotMatch(demandes, /className="text-button"/);
+});
+
+test("4 : Actualiser unique — copies accueil/assistant supprimees, synonymes uniformises", () => {
+  const accueil = lire("../components/admin/accueil.tsx");
+  assert.doesNotMatch(accueil, /Actualisation…/);
+  assert.match(accueil, /onClick: onReessayer/);
+  const assistant = lire("../components/admin/panneau-assistant-proprietaire.tsx");
+  assert.doesNotMatch(assistant, /Rafraîchir/);
+  assert.match(assistant, /Réessayer/);
+  const base = lire("../components/admin/base-de-donnees-production.tsx");
+  assert.match(base, /"Actualiser"/);
+  assert.doesNotMatch(base, /"Actualiser l’état"/);
+  const dashboard = lire("../components/admin-dashboard.tsx");
+  assert.match(dashboard, /\{actualisationEnCours \? "Actualisation…" : "Actualiser"\}/);
+});
+
+test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () => {
+  for (const chemin of [
+    "../components/admin-agency-requests.tsx",
+    "../components/admin-billing.tsx",
+    "../components/admin-journal.tsx",
+    "../components/admin/panneau-annonces.tsx",
+  ]) {
+    const source = lire(chemin);
+    assert.doesNotMatch(source, /type="(?:date|datetime-local)"(?! lang="fr")/, chemin);
+  }
+  const annonces = lire("../components/admin/panneau-annonces.tsx");
+  assert.match(annonces, /type="datetime-local" lang="fr"/);
+  const css = lire("../components/admin-preuves-paiement.module.css");
+  assert.match(css, /input\[type="file"\]::file-selector-button\s*\{[^}]*border-radius: var\(--rayon\)/s);
+  assert.match(css, /background: var\(--surface-2\)/);
+});
+
+test("6 : Sites — cartes a 1280px, en-tete abrege, onglets fiche site en flex-wrap", () => {
+  const css = lire("../components/admin/panneau-sites.module.css");
+  assert.match(css, /@media \(max-width: 1280px\) \{[\s\S]*?\.tableau thead\s*\{\s*display: none/s);
+  assert.doesNotMatch(css, /@media \(max-width: 900px\)/);
+  const tableau = lire("../components/admin/tableau-sites.tsx");
+  assert.match(tableau, /Dernier appel\s*<span className=\{styles\.flecheTri\}/);
+  // Le signal complet reste nomme dans les cartes (data-label), pas tronque au milieu d'un mot.
+  assert.match(tableau, /data-label="Dernier appel authentifié"/);
+  const ficheCss = lire("../components/admin/fiche-site.module.css");
+  assert.match(ficheCss, /\.navigation\s*\{[^}]*flex-wrap: wrap/s);
+});
+
+test("7 : Reglages — defaut vitrine, Activite des boutiques, H2 avant les onglets internes", () => {
+  const reglages = FAMILLES_NAVIGATION.find((famille) => famille.label === "Réglages");
+  assert.equal(reglages.defaut, "vitrine");
+  assert.ok(reglages.membres.includes("security"));
+  const onglets = lire("../components/admin/onglets-plateforme.tsx");
+  const h2 = onglets.indexOf('titre="Comptes de l’équipe"');
+  const tabs = onglets.indexOf("<Tabs");
+  assert.ok(h2 > 0 && tabs > h2, "H2 avant les onglets internes");
+  assert.match(onglets, /surtitre="CONSOLE · RÉGLAGES"/);
+  const registre = lire("../components/admin-registre.tsx");
+  assert.doesNotMatch(registre, /titre="Accès plateforme"/);
+  const accueil = lire("../components/admin/accueil.tsx");
+  assert.match(accueil, /<strong>Activité des boutiques<\/strong>/);
+  assert.doesNotMatch(accueil, /Connexions récentes/);
+});
+
+test("8 : libelles bruts — taches, journal, acces donnees, dates relatives, KPI honnete, features en liste", () => {
+  const affichage = lire("../components/admin/affichage.tsx");
+  assert.match(affichage, /completed: "Terminée"/);
+  assert.match(affichage, /failed: "Échouée"/);
+  assert.match(affichage, /export function libelleEtatTache/);
+  const taches = lire("../components/admin/vue-taches-systeme.tsx");
+  assert.match(taches, /\{libelleEtatTache\(tache\.state\)\}/);
+  assert.doesNotMatch(taches, /\{valeurTexte\(tache\.state\)\}/);
+
+  const journal = lire("../components/admin-journal.tsx");
+  assert.match(journal, /acces_donnees_personnelles: "Accès aux données personnelles"/);
+  assert.match(journal, /<Horodatage valeur=\{entree\.at\} \/>/);
+  assert.match(journal, /libelle="Entrées sur cette page"/);
+
+  const accueil = lire("../components/admin/accueil.tsx");
+  assert.match(accueil, /libelleAction\(entree\.action\)/);
+  assert.match(accueil, /libelleCible\(entree\.cible\)/);
+
+  const formulesCss = lire("../components/admin-billing-formules.module.css");
+  assert.match(formulesCss, /\.caracteristiques\s*\{[^}]*flex-direction: column/s);
+});
+
+test("9 : densite voisins — KPI clients, actions activite en barre d'outils, boutiques, fiche client", () => {
+  const clients = lire("../components/admin/panneau-clients.tsx");
+  assert.match(clients, /<GrilleKpi auto>/);
+  assert.match(clients, /libelle="Comptes clients"/);
+  assert.match(clients, /libelle="Sur cette page"/);
+  assert.match(clients, /valeur=\{nombre\(clientsActifs\.length\)\}/);
+
+  const activite = lire("../components/admin-activite-clients.tsx");
+  const actions = activite.slice(activite.indexOf('<PanneauConsole\n      titre="Flux d’activité"'));
+  const entete = actions.slice(0, actions.indexOf('aria-label="Type d’activité"'));
+  assert.match(entete, /Exporter en CSV/);
+  assert.match(entete, /Actualiser/);
+
+  const commerce = lire("../components/admin/panneau-commerce.tsx");
+  assert.match(commerce, /libelleVisible="Rechercher une boutique"/);
+  assert.match(commerce, /data-metrique-principale=/);
+  const liste = lire("../components/admin/liste-espaces.tsx");
+  assert.match(liste, /libelleVisible/);
+
+  const fiche = lire("../components/admin/fiche-client.tsx");
+  assert.match(fiche, /const titre = utilisateur \? nomAffiche\(utilisateur\)/);
+  assert.doesNotMatch(fiche, /Fiche client · /);
+  assert.match(fiche, /className=\{styles\.navigationClient\}/);
+  assert.match(fiche, /href="#fiche-client-espaces"/);
+  // Handlers de la fiche inchanges.
+  assert.match(fiche, /onClick=\{\(\) => void envoyerLienConnexion\(\)\}/);
+  assert.match(fiche, /onOuvrirDossier \? \(id\) => onOuvrirDossier\("devis", id\)/);
+});
+
+test("10 : micro — placeholder court, eyebrows, outline inset, rayons de l'editeur", () => {
+  assert.equal(placeholderRechercheGlobale("owner"), "Rechercher…");
+  assert.equal(placeholderRechercheGlobale("support"), "Rechercher…");
+  const propositions = lire("../components/admin/panneau-propositions.tsx");
+  assert.match(propositions, /surtitre="CONSOLE · RÉGLAGES"/);
+  const resume = lire("../components/admin/panneau-resume-executif.tsx");
+  assert.match(resume, /<p className="eyebrow">CONSOLE · AUJOURD’HUI<\/p>/);
+  const globals = lire("../app/globals.css");
+  assert.match(globals, /\.panneau:focus-visible\s*\{[^}]*outline-offset: -2px/);
+  const editeur = lire("../components/admin/editeur-code.module.css");
+  assert.doesNotMatch(editeur, /border-radius: 8px;/);
+});

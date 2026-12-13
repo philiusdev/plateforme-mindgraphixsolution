@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 
 import styles from "./admin-journal.module.css";
+import { Horodatage, displayRelatif } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import { exporterListeCsv } from "./admin/export-csv";
 
@@ -161,6 +162,7 @@ const CIBLES_CONNUES = [
  * et l'operateur voit toujours de quoi il s'agit.
  */
 const LIBELLES_ACTION: Record<string, string> = {
+  acces_donnees_personnelles: "Accès aux données personnelles",
   facture_payee: "Facture marquée payée",
   facture_creee: "Facture créée",
   facture_statut_changee: "Statut de facture modifié",
@@ -308,7 +310,7 @@ function libelleActionEntree(entree: Pick<Entree, "action" | "apres">): string {
   return libelleAction(entree.action);
 }
 
-function libelleCible(cible: string): string {
+export function libelleCible(cible: string): string {
   return LIBELLES_CIBLE[cible] ?? humaniser(cible);
 }
 
@@ -683,7 +685,7 @@ export function AdminJournal() {
       titre: "Quand",
       rendu: (entree) => (
         <span className={styles.quand}>
-          <time dateTime={entree.at} title={`UTC : ${dateUtc(entree.at)}`}>{dateLisible(entree.at)}</time>
+          <Horodatage valeur={entree.at} />
           <small className={styles.cibleId}>entrée #{entree.id}</small>
         </span>
       ),
@@ -761,10 +763,10 @@ export function AdminJournal() {
     : entrees.find((entree) => entree.id === detailOuvert) ?? null;
 
   return (
-    <section className={`console-page ${styles.journal}`} aria-label="Journal d’administration">
+    <section className={`console-page ${styles.journal}`} aria-label="Journal des actions">
       <EnTeteConsole
-        surtitre="Console · Journal"
-        titre="Journal d’administration"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Journal des actions"
         compteur={nombreFr(pagination.total)}
         description="Chaque ligne dit l’action, son auteur et ce qui a changé. Un filtre ne supprime jamais l’historique : il en change seulement la page."
       />
@@ -843,7 +845,7 @@ export function AdminJournal() {
           <label htmlFor={`${idDetail}-depuis`}>Depuis le</label>
           <input
             id={`${idDetail}-depuis`}
-            type="date"
+            type="date" lang="fr"
             value={saisies.depuis}
             onChange={(evenement) => poserFiltre("depuis", evenement.target.value)}
           />
@@ -852,7 +854,7 @@ export function AdminJournal() {
           <label htmlFor={`${idDetail}-jusqua`}>Jusqu’au</label>
           <input
             id={`${idDetail}-jusqua`}
-            type="date"
+            type="date" lang="fr"
             value={saisies.jusqua}
             onChange={(evenement) => poserFiltre("jusqua", evenement.target.value)}
           />
@@ -901,7 +903,7 @@ export function AdminJournal() {
                 : "tout l’historique disponible"
             }
           />
-          <KpiConsole icone="espaces" ton="vert" libelle="Page courante" valeur={entrees.length} note={`page ${pagination.page} sur ${pagination.pages}`} />
+          <KpiConsole icone="espaces" ton="vert" libelle="Entrées sur cette page" valeur={entrees.length} note={`page ${pagination.page} sur ${pagination.pages}`} />
           <KpiConsole icone="securite" ton="neutre" libelle="Filtres actifs" valeur={filtresActifs ? "Oui" : "Non"} note="la recherche ne vide jamais l’historique" />
         </GrilleKpi>
       ) : null}
@@ -966,7 +968,7 @@ export function AdminJournal() {
             title={entreeDetail
               ? `Entrée #${entreeDetail.id} · ${libelleActionEntree(entreeDetail)} · ${libelleCible(entreeDetail.cible)}${entreeDetail.cible_nom ? ` · ${entreeDetail.cible_nom}` : ""}${entreeDetail.cible_id ? ` (${entreeDetail.cible_id})` : ""}`
               : "Détail du journal"}
-            description={entreeDetail ? `${dateLisible(entreeDetail.at)} par ${entreeDetail.acteur} · UTC ${dateUtc(entreeDetail.at)}` : undefined}
+            description={entreeDetail ? `${displayRelatif(entreeDetail.at)} par ${entreeDetail.acteur}` : undefined}
             onClose={() => setDetailOuvert(null)}>
             {entreeDetail ? <DetailEntree entree={entreeDetail} /> : null}
           </Drawer>

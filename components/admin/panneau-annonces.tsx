@@ -501,7 +501,7 @@ export function PanneauAnnonces({
     <SuiviDossiers type="announcement" ids={listeAffichee.map((annonce) => annonce.id)}>
     <section className="console-page">
       <EnTeteConsole
-        surtitre="Console · Communication"
+        surtitre="CONSOLE · RÉGLAGES"
         titre="Annonces"
         compteur={pagination?.total ?? listeAffichee.length}
         description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."
@@ -597,7 +597,7 @@ export function PanneauAnnonces({
           <label htmlFor="annonce-fin">Fin de diffusion (facultatif)</label>
           <input
             id="annonce-fin"
-            type="datetime-local"
+            type="datetime-local" lang="fr"
             value={fin}
             onChange={(evenement) => setFin(evenement.target.value)}
           />

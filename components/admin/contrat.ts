@@ -331,7 +331,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "agency", label: "Offres et prix", group: "Argent" },
   { id: "vitrine", label: "Votre vitrine", group: "Réglages" },
   { id: "announcements", label: "Annonces", group: "Réglages" },
-  { id: "client_activity", label: "Connexions récentes", group: "Réglages" },
+  { id: "client_activity", label: "Activité des boutiques", group: "Réglages" },
   { id: "journal", label: "Journal des actions", group: "Réglages" },
   { id: "security", label: "Clés et sécurité", group: "Réglages" },
   { id: "registre", label: "Comptes de l’équipe", group: "Réglages" },
@@ -362,7 +362,7 @@ export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
   { label: "Argent", defaut: "billing", membres: ["billing", "agency"] },
   {
     label: "Réglages",
-    defaut: "security",
+    defaut: "vitrine",
     membres: ["security", "vitrine", "announcements", "journal", "registre", "client_activity", "propositions", "guide"],
   },
 ];

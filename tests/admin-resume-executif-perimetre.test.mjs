@@ -68,7 +68,7 @@ test("panneau : prop presente, URL bornee au tenant, titre et note scopes", () =
 
 test("panneau : prop absente, URL et titre inchanges, seul appelant fiche mis a jour", () => {
   assert.match(panneau, /: "\/api\/admin\/resume-executif";/);
-  assert.match(panneau, /"Clients en ligne — maintenant"/);
+  assert.match(panneau, /: "Clients en ligne"\}/);
   assert.match(consoleAdmin, /<PanneauResumeExecutif \/>/);
   assert.match(ficheSite, /<PanneauResumeExecutif tenantSlug=\{detail\.tenant\?\.slug\} \/>/);
   assert.doesNotMatch(panneau, /_boutique|boutique\?:/);

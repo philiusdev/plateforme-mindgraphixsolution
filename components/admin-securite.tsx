@@ -162,8 +162,8 @@ export function AdminSecurite({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Console · Paramètres et accès"
-        titre="Accès API"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Clés et sécurité"
         compteur={donnees?.acces ? nombre(donnees.acces.pagination.total) : undefined}
         description="Les appels authentifiés des sites et l’état de leurs identifiants. Aucune clé, aucun secret, aucune empreinte réseau n’est affiché ici."
         actions={

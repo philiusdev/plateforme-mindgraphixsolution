@@ -67,7 +67,7 @@ export function PanneauCommerce({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Console · Boutiques"
+        surtitre="CONSOLE · CLIENTS"
         titre="Boutiques"
         compteur={nombre(pagination.total)}
         description="Vue consolidée des catalogues et commandes du backend partagé. La liste est paginée : utilisez les filtres pour cibler un espace."
@@ -109,7 +109,7 @@ export function PanneauCommerce({
             {compter(pagination.total, "espace", "espaces")} au total
           </span>
         }>
-        <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} />
+        <BarreEspaces suffixe="commerce" filtres={filtres} onFiltres={onFiltres} libelleVisible="Rechercher une boutique" placeholder="Nom ou identifiant de la boutique" />
         {erreurLecture ? (
           <div className="notice error" role="alert">
             <p>{erreurLecture}</p>
@@ -157,12 +157,12 @@ export function PanneauCommerce({
                   titre={boutique.name}
                   sousTitre={boutique.slug}
                   note="Pour modifier produits et commandes, utilisez l’administration de la boutique.">
-                  <div className="commerce-stats">
+                  <div className="commerce-stats" data-metrique-principale={boutique.orders > boutique.products ? "commandes" : "produits"}>
                     <span>
-                      <strong>{nombre(boutique.products)}</strong> produits
+                      <strong>{nombre(Math.max(boutique.products, boutique.orders))}</strong> {boutique.orders > boutique.products ? "commandes" : "produits"}
                     </span>
                     <span>
-                      <strong>{nombre(boutique.orders)}</strong> commandes
+                      <strong>{nombre(Math.min(boutique.products, boutique.orders))}</strong> {boutique.orders > boutique.products ? "produits" : "commandes"}
                     </span>
                   </div>
                 </CarteConsole>

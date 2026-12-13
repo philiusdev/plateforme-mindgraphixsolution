@@ -217,6 +217,34 @@ export function libelleMembre(membre: Membre): { principal: string; detail?: str
   return { principal: "Adresse inconnue", detail: "L’identité est résolue mais ne porte aucune adresse.", ton: "orange" };
 }
 
+/** Etats de taches en arriere-plan, en francais : les libelles sont ceux deja
+ *  utilises ailleurs dans la console pour le meme concept (tickets, preuves). */
+export const LIBELLES_ETAT_TACHE: Record<string, string> = {
+  completed: "Terminée",
+  complete: "Terminée",
+  success: "Terminée",
+  succeeded: "Terminée",
+  done: "Terminée",
+  failed: "Échouée",
+  failure: "Échouée",
+  error: "Échouée",
+  dead: "Échouée",
+  active: "En cours",
+  running: "En cours",
+  processing: "En cours",
+  en_cours: "En cours",
+  pending: "En attente",
+  queued: "En attente",
+  retry: "En attente",
+  cancelled: "Annulée",
+  canceled: "Annulée",
+};
+
+export function libelleEtatTache(etat: string | null | undefined): string {
+  const cle = typeof etat === "string" ? etat.trim().toLowerCase() : "";
+  return LIBELLES_ETAT_TACHE[cle] ?? (cle || "Non renseigné");
+}
+
 /** Ce qu'une ligne dit du compte, en plus de son adresse. */
 export function precisionMembre(membre: Membre) {
   if (membre.identite !== "connue" || membre.confirmed === null) return null;

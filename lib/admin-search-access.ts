@@ -39,26 +39,7 @@ export function famillesRechercheAutorisees(role: NiveauAdministration): Famille
   );
 }
 
-/** Ce que le placeholder de la recherche globale peut promettre, par famille. */
-const LIBELLE_FAMILLE_RECHERCHE: Record<FamilleRecherche, string> = {
-  sites: "un site",
-  espaces: "un espace client",
-  activite: "une activité client",
-  devis: "une demande de devis",
-  tickets: "un ticket",
-  demandes: "une demande d’agence",
-  factures: "une facture",
-};
-
-/**
- * Le placeholder ne promet que les familles autorisees au role : un support
- * ne voit jamais « une facture » dans le champ, puisque la route ne la
- * cherchera pas pour lui. Sans role connu (montage autonome), aucun nom de
- * famille n'est promis.
- */
-export function placeholderRechercheGlobale(role?: NiveauAdministration | null): string {
-  if (!role) return "Rechercher…";
-  const familles = famillesRechercheAutorisees(role);
-  if (familles.length === 0) return "Rechercher…";
-  return `Rechercher ${familles.map((famille) => LIBELLE_FAMILLE_RECHERCHE[famille]).join(", ")}…`;
+export function placeholderRechercheGlobale(_role?: NiveauAdministration | null): string {
+  void _role;
+  return "Rechercher…";
 }

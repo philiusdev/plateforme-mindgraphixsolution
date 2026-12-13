@@ -451,7 +451,7 @@
 /* En disposition fixe, les largeurs de l'en-tete decident de tout le tableau :
    la colonne d'actions garde sa place au lieu de chevaucher ses voisines, et
    l'URL, seule colonne sans largeur, prend le reste. L'en-tete est masque en
-   cartes (900 px et moins), ces largeurs n'y valent donc plus. */
+   cartes (1280 px et moins), ces largeurs n'y valent donc plus. */
 .tableau th:nth-child(1) {
   width: 230px;
 }
@@ -1314,7 +1314,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1280px) {
   .filtres {
     align-items: stretch;
   }
