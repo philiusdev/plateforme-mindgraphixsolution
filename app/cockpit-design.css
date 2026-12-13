@@ -125,8 +125,8 @@ main.auth-shell .auth-login-step--email input[type="email"]:hover:not(:disabled)
 }
 
 main.auth-shell .auth-login-step--email input[type="email"]:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+  border-color: var(--console-accent-texte);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent-texte) 28%, transparent);
 }
 
 main.auth-shell .auth-login-step--email input[type="email"]:-webkit-autofill,

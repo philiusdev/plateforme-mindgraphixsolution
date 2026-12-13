@@ -14,13 +14,14 @@ const globals = readFileSync(
   "utf8",
 );
 
-/** Extrait le corps du bloc `selecteur { ... }` de premier niveau (non imbriqué). */
+/** Extrait le corps du bloc du `selecteur` de premier niveau (non imbrique). */
 function extraireBloc(css, selecteur) {
-  const debut = css.indexOf(`${selecteur} {`);
+  const debut = css.indexOf(selecteur);
   assert.notEqual(debut, -1, `le bloc ${selecteur} doit exister dans globals.css`);
-  const fin = css.indexOf("\n}", debut);
+  const ouverture = css.indexOf("{", debut);
+  const fin = css.indexOf("\n}", ouverture);
   assert.notEqual(fin, -1, `le bloc ${selecteur} doit se fermer`);
-  return css.slice(debut, fin);
+  return css.slice(ouverture, fin);
 }
 
 function extraireHex(bloc, propriete) {
@@ -51,13 +52,30 @@ function contraste(premier, second) {
   return (clair + 0.05) / (sombre + 0.05);
 }
 
-const blocObscur = extraireBloc(globals, ":root");
-const blocClair = extraireBloc(globals, '[data-theme="light"]');
+const blocClair = extraireBloc(globals, ":root");
+const blocObscur = extraireBloc(globals, '[data-theme="sombre"]');
 
-const surfaceObscure = extraireHex(blocObscur, "--surface");
-const mutedObscure = extraireHex(blocObscur, "--muted");
-const surfaceClaire = extraireHex(blocClair, "--surface");
-const mutedClaire = extraireHex(blocClair, "--muted");
+/* --console-doux clair est un rgba de l'encre : sa couleur effective sur la
+   surface est le melange alpha par-dessus la surface, c'est elle que le
+   lecteur voit. En sombre, --console-doux est un hex plein. */
+function mutedEffectif(bloc, surfaceHex) {
+  const brut = bloc.match(/--console-doux:\s*([^;]+);/)[1].trim();
+  if (brut.startsWith("#")) return brut.toLowerCase();
+  const rgba = brut.match(/rgb\((\d+) (\d+) (\d+)\/([\d.]+)\)/);
+  assert.ok(rgba, `--console-doux non reconnu : ${brut}`);
+  const fond = canaux(surfaceHex);
+  const canauxMelanges = [1, 2, 3].map((i) => {
+    const dessus = Number(rgba[i]);
+    const alpha = Number(rgba[4]);
+    return Math.round(alpha * dessus + (1 - alpha) * fond[i - 1]);
+  });
+  return `#${canauxMelanges.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+const surfaceObscure = extraireHex(blocObscur, "--console-surface");
+const mutedObscure = mutedEffectif(blocObscur, surfaceObscure);
+const surfaceClaire = extraireHex(blocClair, "--console-surface");
+const mutedClaire = mutedEffectif(blocClair, surfaceClaire);
 
 test("thème sombre : muted sur surface atteint AA (>= 4.5)", () => {
   const ratio = contraste(mutedObscure, surfaceObscure);
@@ -87,8 +105,8 @@ test("les deux thèmes déclarent la même cible de contraste pour le texte seco
 });
 
 test("encre principale sur surface : AA dans les deux thèmes", () => {
-  const inkObscur = extraireHex(blocObscur, "--ink");
-  const inkClair = extraireHex(blocClair, "--ink");
+  const inkObscur = extraireHex(blocObscur, "--console-encre");
+  const inkClair = extraireHex(blocClair, "--console-encre");
   assert.ok(contraste(inkObscur, surfaceObscure) >= 4.5, "ink sombre");
   assert.ok(contraste(inkClair, surfaceClaire) >= 4.5, "ink clair");
 });
