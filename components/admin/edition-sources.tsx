@@ -251,7 +251,7 @@ export function EditeurSource({
                   Recharger
                 </button>
               </div>
-              {fichier.avertissement && <p className="notice warning">{fichier.avertissement}</p>}
+              {fichier.avertissement && <p className="notice warning" role="status">{fichier.avertissement}</p>}
               <CodeMirror
                 className={styles.code}
                 value={texte}

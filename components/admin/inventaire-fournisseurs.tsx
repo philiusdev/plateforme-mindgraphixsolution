@@ -417,7 +417,13 @@ export function HistoriqueDeploiementsVercel({
           <button type="button" className="ui-bouton-fantome" onClick={onClose}>Fermer</button>
         </div>
       )}
-      {loading && <p className="notice" role="status">Lecture des déploiements…</p>}
+      {loading && (
+        <ChargementConsole
+          variante="ligne"
+          titre="Lecture des déploiements"
+          description="Lecture des déploiements Vercel du projet…"
+        />
+      )}
       {error && <p className="notice warning" role="alert">{error}</p>}
       {!loading && !error && deploiements.length === 0 && (
         <p className="muted">Aucun déploiement accessible pour ce projet.</p>
@@ -586,7 +592,13 @@ export function InventaireFournisseurs({
           </div>
         }>
         {github.error && <p className="notice warning" role="status">{github.error}</p>}
-        {github.loading && <p className="notice" role="status">Lecture des dépôts liés aux sites…</p>}
+        {github.loading && (
+          <ChargementConsole
+            variante="ligne"
+            titre="Lecture des dépôts liés aux sites"
+            description="Lecture des dépôts GitHub associés aux sites…"
+          />
+        )}
         {!github.loading && !github.error && depotsFiltres.length === 0 && (
           <p className="muted">
             {recherche
@@ -675,7 +687,13 @@ export function InventaireFournisseurs({
           </div>
         }>
         {vercel.error && <p className="notice warning" role="status">{vercel.error}</p>}
-        {vercel.loading && <p className="notice" role="status">Lecture des projets accessibles…</p>}
+        {vercel.loading && (
+          <ChargementConsole
+            variante="ligne"
+            titre="Lecture des projets accessibles"
+            description="Lecture des projets Vercel de l’équipe…"
+          />
+        )}
         {!vercel.loading && !vercel.error && projetsFiltres.length === 0 && (
           <p className="muted">{recherche ? "Aucun projet chargé ne correspond." : "Aucun projet accessible."}</p>
         )}

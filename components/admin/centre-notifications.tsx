@@ -157,6 +157,8 @@ export function CentreNotifications({
   const generation = useRef(0);
   /** Les cles deja vues ; `null` tant qu'aucune liste de reference n'est lue. */
   const clesConnues = useRef<Set<string> | null>(null);
+  /** Empreinte de la derniere lecture reussie : la sonde d'une minute ne re-rend la liste que si elle a change. */
+  const empreinteLecture = useRef<string | null>(null);
   const derniereLecture = useRef(0);
   const ouvertRef = useRef(false);
   const relire = useRef<() => void>(() => {});
@@ -288,6 +290,11 @@ export function CentreNotifications({
         derniereLecture.current = Date.now();
         setErreur(null);
         setNonConfigure(false);
+        // Sonde minute : une reponse identique a la precedente ne reconstruit
+        // ni l'etat ni la liste — rien n'a change, aucun rendu n'est du.
+        const empreinte = JSON.stringify([payload.notifications, payload.unread_count, payload.preferences]);
+        if (empreinteLecture.current === empreinte) return;
+        empreinteLecture.current = empreinte;
         setReponse({
           notifications,
           unread_count: payload.unread_count,
@@ -569,7 +576,7 @@ export function CentreNotifications({
             ref={panneau}
             style={{ top: positionPanneau?.haut ?? 64, right: positionPanneau?.droite ?? 12 }}>
           <header className={styles.entetePanneau}>
-            <strong>Notifications</strong>
+            <h2>Notifications</h2>
             <div className={styles.actionsEntete}>
               {aTraiter.length > 0 && (
                 <button

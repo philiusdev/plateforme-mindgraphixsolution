@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./admin-dashboard.module.css";
 import { AccueilConsole } from "./admin/accueil";
 import { AdminRecherche, type ResultatRecherche } from "./admin-recherche";
-import { GuideCentreControle } from "./admin/guide-centre-controle";
 import { AideRaccourcis } from "./admin/aide-raccourcis";
 import { GestionnaireVues } from "./admin/vues";
 import { PaletteCommandes } from "./admin/palette-commandes";
@@ -169,6 +168,13 @@ const AdminActiviteClients = dynamic(
 );
 const AdminSecurite = dynamic(
   () => import("./admin-securite").then((module) => module.AdminSecurite),
+  { ssr: false, loading: chargementPanneau },
+);
+// Le guide n'est rendu que dans son onglet (`onglet === "guide"` plus bas) :
+// meme traitement que les panneaux ci-dessus, il ne doit pas arriver avec
+// la coquille et l'accueil.
+const GuideCentreControle = dynamic(
+  () => import("./admin/guide-centre-controle").then((module) => module.GuideCentreControle),
   { ssr: false, loading: chargementPanneau },
 );
 
@@ -2277,6 +2283,9 @@ export function AdminDashboard({
       {onglet === "resume" && (
         <PanneauOnglet id="resume" occupe={false}>
           {proprietaire ? <PanneauAssistantProprietaire /> : null}
+          {/* Sans l'assistant du proprietaire (h2), la synthese ouvrirait la page
+              sur un h3 : le h1 cache sauterait un niveau. */}
+          {!proprietaire && <h2 className="visually-hidden">Synthèse</h2>}
           <PanneauResumeExecutif />
         </PanneauOnglet>
       )}

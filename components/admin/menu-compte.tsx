@@ -4,8 +4,22 @@ import { useEffect, useRef, useState } from "react";
 
 import { ChargementConsole, Drawer } from "@/components/ui";
 
-import { ParametresComptesPersonnels } from "./comptes-fournisseurs";
+import dynamic from "next/dynamic";
+
 import styles from "./menu-compte.module.css";
+
+/**
+ * Parametres personnels en chargement a la demande.
+ *
+ * Le panneau ne s'affiche que dans le tiroir « Profil et comptes connectes »,
+ * que le Drawer ne rend que s'il est ouvert : le module des comptes
+ * fournisseurs (plus de mille lignes) n'a donc pas a arriver avec l'en-tete,
+ * qui est monte sur chaque page de la console.
+ */
+const ParametresComptesPersonnels = dynamic(
+  () => import("./comptes-fournisseurs").then((module) => module.ParametresComptesPersonnels),
+  { ssr: false, loading: () => <p className="muted" role="status">Chargement…</p> },
+);
 
 /**
  * L'adresse et la sortie de session derriere un seul bouton.

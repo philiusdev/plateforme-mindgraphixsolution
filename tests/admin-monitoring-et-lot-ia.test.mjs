@@ -214,7 +214,8 @@ test("monitoring PATCH acquittement : origine, sites.manage, code personnel, pui
 // ---------------------------------------------------------------------------
 
 test("fiche Sante : panneau monte si sites.view, acquittement si sites.manage", () => {
-  assert.match(fiche, /import \{ PanneauSiteMonitoring \} from "\.\/panneau-site-monitoring"/);
+  // Chargement a la demande (passe pro) : le module n'arrive qu'avec la section Sante.
+  assert.match(fiche, /import\("\.\/panneau-site-monitoring"\)\.then\(\(module\) => module\.PanneauSiteMonitoring\)/);
   assert.match(fiche, /section === "health"/);
   assert.match(fiche, /roleAutorisePermission\(role, "sites\.view"\) && \(\s*<PanneauSiteMonitoring/);
   assert.match(fiche, /peutAcquitter=\{permissions\?\.sites_manage === true\}/);

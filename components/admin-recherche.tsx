@@ -569,7 +569,7 @@ export function AdminRecherche({
         <div className={styles.panneau} id={idListe} role="region" aria-label="Résultats de la recherche">
           {groupesAffiches.map((groupe) => (
             <section key={groupe.famille} className={styles.famille} aria-label={groupe.libelle}>
-              <h3 className={styles.familleTitre}>
+              <h2 className={styles.familleTitre}>
                 {groupe.libelle}
                 {groupe.lisible ? (
                   <Badge ton={groupe.tronque ? "orange" : "neutre"}>
@@ -580,7 +580,7 @@ export function AdminRecherche({
                 ) : (
                   <Badge ton="orange">non lisible</Badge>
                 )}
-              </h3>
+              </h2>
 
               {groupe.lisible ? (
                 <ul className={styles.liste}>
