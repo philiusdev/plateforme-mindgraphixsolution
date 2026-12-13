@@ -67,6 +67,15 @@ test("2 : Argent — impayees en premier bloc, puis encaissement, abonnements/fo
   assert.doesNotMatch(preuvesSource, /<Bouton[^>]*>Actualiser<\/Bouton>/);
   const formulesSource = lire("../components/admin-billing-formules.tsx");
   assert.doesNotMatch(formulesSource, /Actualiser/);
+  // Lot Argent : impayees en tableau Vercel-like (Espace separe, « Émise »),
+  // dette globale nommee, forfaits en grille de cartes vitrine.
+  assert.match(billing, /cle: "espace",\s*\n\s*titre: "Espace"/);
+  assert.match(billing, /cle: "emise",\s*\n\s*titre: "Émise"/);
+  assert.match(billing, /Dette globale :/);
+  assert.match(billing, /montant\(billing\.total_impaye_cents, devise\)/);
+  assert.match(formulesSource, /styles\.grilleCartes/);
+  assert.match(formulesSource, /"Sans abonnement mensuel"/);
+  assert.match(preuvesSource, /styles\.fichierInfo/);
   // Les handlers restent : lectures relancees par montage et apres ecriture, pas par ces boutons.
   assert.match(preuvesSource, /void lire\(\)/);
   assert.match(formulesSource, /await relire\(\)/);
@@ -116,8 +125,8 @@ test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () =
   const annonces = lire("../components/admin/panneau-annonces.tsx");
   assert.match(annonces, /type="datetime-local" lang="fr"/);
   const css = lire("../components/admin-preuves-paiement.module.css");
-  assert.match(css, /input\[type="file"\]::file-selector-button\s*\{[^}]*border-radius: var\(--rayon\)/s);
-  assert.match(css, /background: var\(--surface-2\)/);
+  assert.match(css, /input\[type="file"\]::file-selector-button\s*\{[^}]*border-radius: 999px/s);
+  assert.match(css, /background: var\(--console-surface-2, var\(--surface-2\)\)/);
 });
 
 test("6 : Sites — cartes a 1280px, en-tete abrege, onglets fiche site en flex-wrap", () => {

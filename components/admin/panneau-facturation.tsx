@@ -144,9 +144,9 @@ export function PanneauFacturation({
         <KpiConsole
           icone="archive"
           ton="neutre"
-          libelle="Montant dû"
+          libelle="Dette globale"
           valeur={facturationDisponible ? montant(facturation.total_impaye_cents, devise) : "—"}
-          note={facturationDisponible ? "somme exacte, pages comprises" : "lecture indisponible"}
+          note={facturationDisponible ? "somme exacte de toutes les factures impayées, pages comprises" : "lecture indisponible"}
         />
       </GrilleKpi>
       {factureEpingleeAbsente && factureEpinglee ? (

@@ -1,40 +1,46 @@
 /*
- * Preuves de paiement : une ligne par recu, dense et sobre. Le montant et la
- * date sont en chiffres tabulaires, la reference en mono discret dans un
- * cadre borde, et l'acces au fichier dans un cadre sobre de meme famille.
- * La concordance du montant ne porte sa couleur que dans la pastille avant
- * son texte, jamais dans le texte entier.
+ * Encaissement : une carte sobre par preuve, le comptoir en carte distincte
+ * (surface-2). Jetons communs --console-* (repli sur les jetons actuels),
+ * rayon carte 16px, pilules 999px, montants tabulaires.
  */
 .onglet {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--console-doux, var(--muted));
   background: transparent;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  padding: 6px 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  padding: 6px 14px;
   cursor: pointer;
+  touch-action: manipulation;
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease), color var(--transition) var(--ease);
 }
 
 .onglet:hover:not(:disabled) {
-  border-color: var(--line-fort);
-  background: var(--surface-2);
-  color: var(--ink);
+  border-color: var(--console-bord, var(--line-fort));
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-encre, var(--ink));
 }
 
 .ongletActif {
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line-fort);
-  border-radius: var(--rayon);
-  padding: 6px 12px;
+  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2, var(--surface-2));
+  border: 1px solid var(--console-bord, var(--line-fort));
+  border-radius: 999px;
+  padding: 6px 14px;
   cursor: pointer;
-  box-shadow: inset 0 -2px 0 var(--primary);
+  box-shadow: inset 0 -2px 0 var(--console-accent, var(--primary));
+}
+
+.onglet:focus-visible,
+.ongletActif:focus-visible,
+.lienVoir:focus-visible {
+  outline: 2px solid var(--console-accent, var(--primary));
+  outline-offset: 2px;
 }
 
 .actionsHaut {
@@ -52,24 +58,18 @@
 }
 
 .ligne {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface, var(--carte));
+  font-family: var(--police-modele, var(--font-sans));
 }
 
 .ligne:hover {
-  border-color: var(--line-fort);
-}
-
-@media (max-width: 920px) {
-  .ligne {
-    grid-template-columns: 1fr;
-  }
+  border-color: var(--console-bord, var(--line-fort));
 }
 
 .colPrincipale {
@@ -80,7 +80,7 @@
 }
 
 .colPrincipale strong {
-  color: var(--ink);
+  color: var(--console-encre, var(--ink));
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-weight: 600;
@@ -88,19 +88,26 @@
   overflow-wrap: anywhere;
 }
 
+.fichierInfo {
+  color: var(--console-doux, var(--ink-doux));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .colMontant {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .colMontant strong {
-  color: var(--ink);
-  font-size: 14px;
+  color: var(--console-encre, var(--ink));
+  font-size: 15px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .ok,
@@ -109,7 +116,7 @@
   align-items: center;
   gap: 6px;
   width: fit-content;
-  color: var(--ink-doux);
+  color: var(--console-doux, var(--ink-doux));
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -123,13 +130,14 @@
   flex: none;
 }
 
-.ok::before { background: var(--success); }
-.ko::before { background: var(--warning); }
+.ok::before { background: var(--console-succes, var(--success)); }
+.ko::before { background: var(--console-accent, var(--primary)); }
 
 .colMeta {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -139,11 +147,11 @@
   max-width: 100%;
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: var(--ink-doux);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  color: var(--console-doux, var(--ink-doux));
+  background: var(--console-surface-2, var(--surface-2));
+  border: 1px solid var(--console-bord, var(--line));
   padding: 3px 8px;
-  border-radius: var(--rayon);
+  border-radius: 999px;
   word-break: break-all;
 }
 
@@ -152,6 +160,8 @@
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--console-bord, var(--line));
 }
 
 .lienVoir {
@@ -159,11 +169,11 @@
   align-items: center;
   justify-content: center;
   min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface-2);
-  color: var(--ink-doux);
+  padding: 6px 14px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--ink-doux));
   font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
@@ -171,64 +181,55 @@
 }
 
 .lienVoir:hover {
-  border-color: var(--line-fort);
-  background: var(--surface-3);
-  color: var(--ink);
+  border-color: var(--console-bord, var(--line-fort));
+  color: var(--console-encre, var(--ink));
   text-decoration: none;
-}
-
-.lienVoir:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 .champRejet {
   min-height: 36px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  color: var(--ink);
+  padding: 7px 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface, var(--surface));
+  color: var(--console-encre, var(--ink));
   font-size: 13px;
-  min-width: 180px;
+  min-width: min(220px, 100%);
+  flex: 1 1 180px;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 
 .champRejet::placeholder {
-  color: var(--muted);
+  color: var(--console-doux, var(--muted));
 }
 
 .champRejet:hover:not(:disabled) {
-  border-color: var(--line-fort);
+  border-color: var(--console-bord, var(--line-fort));
 }
 
 .champRejet:focus-visible {
   outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: var(--console-accent, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent, var(--primary)) 14%, transparent);
 }
 
-/*
- * Formulaire comptoir : meme carte bordee que les lignes de preuves, grille
- * des champs resserree sur deux colonnes quand la place le permet. Les
- * controles partagent le cadre des champs de rejet : bordure fine, focus
- * accent avec halo discret, chiffres tabulaires pour le montant.
- */
+/* Comptoir : carte distincte (surface-2) au sein du panneau d'encaissement. */
 .comptoir {
   display: grid;
   gap: 12px;
   margin-bottom: 14px;
-  padding: 14px;
-  border: 1px solid var(--carte-border);
-  border-radius: var(--carte-rayon);
-  background: var(--carte);
+  padding: 16px;
+  border: 1px solid var(--console-bord, var(--carte-border));
+  border-radius: 16px;
+  background: var(--console-surface-2, var(--surface-2));
+  font-family: var(--police-modele, var(--font-sans));
   font-variant-numeric: tabular-nums;
 }
 
 .comptoir h3 {
   margin: 0;
-  color: var(--ink);
-  font-size: 13px;
+  color: var(--console-encre, var(--ink));
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -245,22 +246,20 @@
 }
 
 .champComptoir label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--console-doux, var(--muted));
 }
 
 .comptoir input,
 .comptoir select {
   width: 100%;
   min-height: 36px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  color: var(--ink);
+  padding: 7px 12px;
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  background: var(--console-surface, var(--surface));
+  color: var(--console-encre, var(--ink));
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
@@ -272,46 +271,47 @@
 
 .comptoir input:hover:not(:disabled),
 .comptoir select:hover:not(:disabled) {
-  border-color: var(--line-fort);
+  border-color: var(--console-bord, var(--line-fort));
 }
 
 .comptoir input:focus-visible,
 .comptoir select:focus-visible {
   outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+  border-color: var(--console-accent, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent, var(--primary)) 14%, transparent);
 }
 
 .comptoir input:disabled,
 .comptoir select:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: var(--console-surface-2, var(--surface-2));
+  color: var(--console-doux, var(--muted));
 }
 
-/* Les boutons desactives gardent un texte lisible en ton attenue. */
 .ligne :global(button:disabled),
 .comptoir :global(button:disabled) {
-  border-color: var(--line);
-  background: var(--surface-2);
-  color: var(--muted);
+  border-color: var(--console-bord, var(--line));
+  background: var(--console-surface, var(--surface-2));
+  color: var(--console-doux, var(--muted));
   opacity: 1;
 }
 
-/* Bouton de fichier natif aux jetons console : meme cadre que les champs du comptoir. */
 .comptoir input[type="file"]::file-selector-button {
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ink);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  padding: 5px 10px;
+  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2, var(--surface-2));
+  border: 1px solid var(--console-bord, var(--line));
+  border-radius: 999px;
+  padding: 5px 12px;
   margin-right: 10px;
   cursor: pointer;
 }
 
 .comptoir input[type="file"]:not(:disabled)::file-selector-button:hover {
-  border-color: var(--line-fort);
-  background: var(--surface-3);
+  border-color: var(--console-bord, var(--line-fort));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onglet, .lienVoir, .champRejet, .comptoir input, .comptoir select { transition: none; }
 }

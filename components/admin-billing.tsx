@@ -1070,6 +1070,12 @@ export function AdminBillingPanel({
           ) : null}
         </div>
 
+        <p className={styles.dette}>
+          Dette globale :{" "}
+          <strong>{montant(billing.total_impaye_cents, devise)}</strong> — somme exacte de
+          toutes les factures impayées, toutes pages comprises.
+        </p>
+
         {panneFactures ? (
           <>
             <p className="notice warning" role="alert">
@@ -1136,6 +1142,7 @@ export function AdminBillingPanel({
                 ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}, de la plus ancienne échéance à la plus récente.`
                 : "Aucune facture en attente."
             }
+            carteMobile={{ titre: (f) => f.number }}
             colonnes={[
               {
                 cle: "numero",
@@ -1143,14 +1150,18 @@ export function AdminBillingPanel({
                 rendu: (f) => (
                   <>
                     <strong className={styles.numero}>{f.number}</strong>
-                    <small>{f.tenant?.name ?? nomDe(f.tenant_id)}</small>
                     {factureEpingleeId === f.id ? <small>Facture cherchée depuis la recherche globale</small> : null}
                   </>
                 ),
               },
               {
+                cle: "espace",
+                titre: "Espace",
+                rendu: (f) => f.tenant?.name ?? nomDe(f.tenant_id),
+              },
+              {
                 cle: "emise",
-                titre: "Émise le",
+                titre: "Émise",
                 rendu: (f) => date(f.issued_at),
               },
               {
@@ -1180,7 +1191,7 @@ export function AdminBillingPanel({
                 cle: "montant",
                 titre: "Montant",
                 aligne: "droite",
-                rendu: (f) => <strong>{montant(f.amount_cents, f.currency)}</strong>,
+                rendu: (f) => <strong className={styles.montant}>{montant(f.amount_cents, f.currency)}</strong>,
               },
               {
                 cle: "actions",
@@ -1188,6 +1199,7 @@ export function AdminBillingPanel({
                 rendu: (f) => (
                   <div className="actions">
                     <Bouton
+                      variante="text"
                       disabled={!peutGerer || busy || relanceEnCoursId !== null}
                       chargement={relanceEnCoursId === f.id}
                       title={

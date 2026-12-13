@@ -463,7 +463,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       ) : null}
 
       {formules.length > 0 ? (
-        <ul className={styles.liste}>
+        <ul className={styles.grilleCartes}>
           {formules.map((formule) => {
             // Les libelles viennent de `decrireStatutAbonnement`, comme sur les
             // sites clients : un statut ecrit ici serait inevitably le premier
@@ -472,7 +472,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
               .map(([statut, nombre]) => `${nombre} ${decrireStatutAbonnement(statut).toLowerCase()}`)
               .join(" · ");
             return (
-              <li key={formule.id} className={styles.ligne}>
+              <li key={formule.id} className={styles.carte}>
                 <div className={styles.resume}>
                   <div className={styles.nom}>
                     <strong>{formule.name}</strong>
@@ -480,20 +480,23 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   </div>
                   <code>{formule.code}</code>
                   {formule.description ? <p>{formule.description}</p> : null}
-                  <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
+                  <p className={styles.prix}>
+                    {/* Une formule a prix nul n'a pas d'abonnement mensuel :
+                        « Sans abonnement mensuel », comme sur la vitrine, au
+                        lieu d'un « 0 F CFA ». Les autres gardent
+                        `formaterTarif` (montant, devise, periode). */}
+                    {formule.price_cents === 0 ? "Sans abonnement mensuel" : formaterTarif(formule)}
+                  </p>
                   <p className="muted">
                     Création du site : {formule.setup_price_cents === null || formule.setup_price_cents === undefined
                       ? "aucun frais publié"
                       : `${new Intl.NumberFormat("fr-FR").format(formule.setup_price_cents / 100)} F CFA, une fois`}
                   </p>
-                  <p className={styles.prix}>
-                    {/* `formaterTarif` porte le montant, la devise et la
-                        periode, et dit « Inclus » pour une formule gratuite au
-                        lieu d'annoncer un prix de zero. */}
-                    {formaterTarif(formule)}
-                    {formule.trial_days > 0 ? ` · essai ${formule.trial_days} jours` : " · sans essai"}
+                  <p className="muted">
+                    {formule.trial_days > 0 ? `Essai ${formule.trial_days} jours` : "Sans essai"}
                   </p>
                   {formule.features.length > 0 ? <ul className={styles.caracteristiques}>{formule.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
+                  <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
                   <p className="muted">
                     {formule.abonnements_tronque
                       ? `Au moins ${formule.abonnements_plafond} abonnements; compte tronqué.`

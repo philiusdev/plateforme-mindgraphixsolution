@@ -425,6 +425,7 @@ export function PanneauPreuvesPaiement({
           <button
             key={valeur}
             className={valeur === statut ? styles.ongletActif : styles.onglet}
+            aria-pressed={valeur === statut}
             onClick={() => setStatut(valeur)}
             type="button"
           >
@@ -600,6 +601,9 @@ export function PanneauPreuvesPaiement({
                     {p.invoice_kind === "agency_invoices" ? " · Facture de prestation" : null}
                     {p.invoice_kind === "billing_invoices" ? " · Facture d’abonnement" : null}
                   </span>
+                  <span className={styles.fichierInfo}>
+                    Fichier : {p.file_name ?? "sans nom"} · {ext} · {(p.file_bytes / 1024).toFixed(0)} Ko
+                  </span>
                 </div>
                 <div className={styles.colMontant}>
                   <strong>{euro(p.amount_declared)}</strong>
@@ -611,7 +615,7 @@ export function PanneauPreuvesPaiement({
                 </div>
                 <div className={styles.colMeta}>
                   <code className={styles.reference}>{p.transaction_ref}</code>
-                  <span className="muted">{dateFr(p.created_at)} · {ext} · {(p.file_bytes / 1024).toFixed(0)} Ko</span>
+                  <span className="muted">{dateFr(p.created_at)}</span>
                   {p.rejection_reason ? <span className="muted">Motif du rejet : {p.rejection_reason}</span> : null}
                 </div>
                 <div className={styles.colActions}>
