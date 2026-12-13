@@ -54,7 +54,7 @@ const QUESTIONS: { question: string; options: string[]; bon: number; xp: number 
 const ETAPES = [
   {
     titre: "1. Lire la situation",
-    description: "Commencez par la Vue d’ensemble. Repérez les alertes, les sites injoignables et les demandes en attente.",
+    description: "Commencez par Aujourd’hui, puis « À traiter ». Repérez les alertes, les sites injoignables et les demandes en attente.",
     xp: 20,
   },
   {
@@ -89,9 +89,9 @@ const SCENARIOS = [
     titre: "Un site semble indisponible",
     xp: 30,
     etapes: [
-      "Repérez l’alerte dans la Vue d’ensemble.",
+      "Repérez l’alerte dans « À traiter » sur Aujourd’hui.",
       "Dans Sites, retrouvez le site et vérifiez son état et la dernière mesure disponible.",
-      "Dans Développement, consultez l’intégration et les journaux du dernier déploiement si vous y avez accès.",
+      "Dans « Code et mise en ligne », consultez l’intégration et les journaux du dernier déploiement si vous y avez accès.",
       "N’utilisez pas la suspension ou la suppression comme dépannage; transmettez les éléments observés si une action dépasse vos droits.",
     ],
   },
@@ -99,7 +99,7 @@ const SCENARIOS = [
     titre: "Traiter un ticket",
     xp: 30,
     etapes: [
-      "Ouvrez Demandes et tickets et choisissez la file des tickets.",
+      "Ouvrez « Messages et demandes » et choisissez la file des tickets.",
       "Lisez le sujet et le message, puis recherchez dans les pages si le ticket n’est pas dans la première liste.",
       "Mettez à jour le statut, la priorité ou l’attribution selon le traitement convenu.",
       "Archivez un ticket terminé si vous souhaitez le retirer de la file active; la suppression est différente et définitive.",
@@ -110,16 +110,16 @@ const SCENARIOS = [
     xp: 30,
     etapes: [
       "Confirmez l’identité de la personne et l’espace client à administrer.",
-      "Dans Accès clients, choisissez cet espace, puis nommez la personne avec le rôle nécessaire.",
+      "Dans « Accès des clients », choisissez cet espace, puis nommez la personne avec le rôle nécessaire.",
       "Vérifiez que le panneau confirme l’envoi de l’invitation et que la personne apparaît dans la liste.",
-      "N’utilisez pas Accès plateforme pour un accès boutique : ce registre ouvre l’administration MGS.",
+      "N’utilisez pas « Comptes de l’équipe » pour un accès boutique : ce registre ouvre l’administration MGS.",
     ],
   },
   {
     titre: "Publier une modification de la vitrine",
     xp: 30,
     etapes: [
-      "Utilisez Mon agence pour vérifier les informations et les offres; utilisez Vitrine pour les textes et sections du site public.",
+      "Utilisez « Offres et prix » pour vérifier les informations et les offres; utilisez « Votre vitrine » pour les textes et sections du site public.",
       "Modifiez uniquement les champs concernés et relisez le contenu avant de publier.",
       "Enregistrez et publiez, puis vérifiez le résultat sur le site public.",
       "Consultez l’historique de la vitrine pour retrouver une version précédente ou comprendre un changement.",
@@ -136,14 +136,14 @@ const RUBRIQUES: {
   vigilance?: string;
   xp: number;
 }[] = [
-  { id: "home", onglet: "home", titre: "Vue d’ensemble", resume: "Le tableau de bord résume la santé de la plateforme et les éléments qui demandent votre attention.", xp: 25,
+  { id: "home", onglet: "home", titre: "Aujourd’hui", resume: "Le résumé du jour : les points à traiter en premier, puis les chiffres de la plateforme.", xp: 25,
     gestes: [
       "Commencez par les indicateurs et les alertes, puis ouvrez la section liée au problème.",
       "Utilisez les raccourcis proposés pour aller directement vers les sites, demandes ou tickets concernés.",
       "Un tiret indique une donnée indisponible ou non encore lue, pas nécessairement une valeur nulle.",
     ],
   },
-  { id: "resume", onglet: "resume", titre: "Synthèse", resume: "Lisez la présence client (clients distincts vus dans les fenêtres indiquées) et la synthèse exécutive de la plateforme.", xp: 25,
+  { id: "resume", onglet: "resume", titre: "Clients en ligne", resume: "Lisez la présence client (clients distincts vus dans les fenêtres indiquées) et la synthèse exécutive de la plateforme.", xp: 25,
     gestes: [
       "Lisez les fenêtres telles qu’elles sont nommées : ce sont des clients distincts connectés dans la fenêtre, pas une présence en temps réel.",
       "Les sites joignables se lisent au dernier sondage connu ; une mesure absente reste indisponible plutôt que zéro.",
@@ -164,7 +164,7 @@ const RUBRIQUES: {
       "Un compte créé sur un site client (FasoMode, Royal Shop, vitrine…) apparaît dès qu’il appartient à un espace.",
     ],
   },
-  { id: "development", onglet: "development", titre: "Développement", resume: "Suivez les intégrations GitHub, Vercel et les données MGS, les demandes de fusion et les déploiements.", xp: 25,
+  { id: "development", onglet: "development", titre: "Code et mise en ligne", resume: "Suivez les intégrations GitHub, Vercel et les données MGS, les demandes de fusion et les mises en ligne.", xp: 25,
     gestes: [
       "Filtrez par site ou par fournisseur, puis lisez le statut et l’horodatage avant d’intervenir.",
       "Ouvrez les détails ou les journaux d’un déploiement pour comprendre un échec plutôt que de relancer à l’aveugle.",
@@ -183,7 +183,7 @@ const RUBRIQUES: {
       "Cette vue sert au suivi; pour les actions sur une commande, utilisez les outils métier du site concerné.",
     ],
   },
-  { id: "admins", onglet: "admins", titre: "Accès clients", resume: "Gérez les personnes autorisées à accéder aux espaces clients.", xp: 25,
+  { id: "admins", onglet: "admins", titre: "Accès des clients", resume: "Gérez les personnes autorisées à accéder aux espaces clients.", xp: 25,
     gestes: [
       "Sélectionnez le bon espace avant de nommer ou retirer une personne.",
       "Vérifiez l’adresse e-mail et le rôle choisi; le panneau confirme si l’invitation a bien été envoyée à cette adresse.",
@@ -191,7 +191,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Ces droits concernent un espace client. Ils ne donnent pas accès à l’administration de la plateforme MGS.",
   },
-  { id: "support", onglet: "support", titre: "Demandes et tickets", resume: "Traitez les demandes de devis et les tickets d’assistance depuis leurs files respectives.", xp: 25,
+  { id: "support", onglet: "support", titre: "Messages et demandes", resume: "Traitez les demandes et les tickets d’assistance depuis leurs files respectives.", xp: 25,
     gestes: [
       "Choisissez la file, examinez le contenu et l’historique avant de changer un statut.",
       "Pour un ticket, ajustez la priorité ou l’attribution lorsque cela facilite le suivi.",
@@ -200,7 +200,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Archiver retire un élément de la file active et permet de le restaurer. La suppression le retire définitivement.",
   },
-  { id: "billing", onglet: "billing", titre: "Facturation", resume: "Consultez les abonnements, factures et paramètres de facturation des espaces.", xp: 25,
+  { id: "billing", onglet: "billing", titre: "Argent et factures", resume: "Consultez les abonnements, factures et paramètres de facturation des espaces.", xp: 25,
     gestes: [
       "Recherchez l’espace concerné et vérifiez la facture ou l’abonnement avant de modifier son état.",
       "Utilisez les filtres et les pages pour repérer les éléments à traiter.",
@@ -208,13 +208,13 @@ const RUBRIQUES: {
     ],
     vigilance: "Une action de facturation peut avoir des conséquences financières. Vérifiez le client et le document avant de confirmer.",
   },
-  { id: "agency", onglet: "agency", titre: "Mon agence", resume: "Gérez les informations de l’agence et les offres présentées aux clients.", xp: 25,
+  { id: "agency", onglet: "agency", titre: "Offres et prix", resume: "Gérez les informations de l’agence et les offres présentées aux clients.", xp: 25,
     gestes: [
       "Relisez les libellés, montants et détails avant d’enregistrer une modification.",
       "Vérifiez ensuite la présentation publiée et la cohérence avec les offres affichées sur la vitrine.",
     ],
   },
-  { id: "vitrine", onglet: "vitrine", titre: "Vitrine", resume: "Modifiez le contenu public de la vitrine MGS par sections.", xp: 25,
+  { id: "vitrine", onglet: "vitrine", titre: "Votre vitrine", resume: "Modifiez le contenu public de votre site par sections.", xp: 25,
     gestes: [
       "Choisissez la section à modifier; les champs correspondent aux textes et contenus du site public.",
       "Enregistrez et publiez lorsque le brouillon est prêt, puis contrôlez le résultat sur la vitrine.",
@@ -228,19 +228,19 @@ const RUBRIQUES: {
       "Relisez la cible et le texte avant de publier; supprimez une annonce uniquement si elle ne doit plus être conservée.",
     ],
   },
-  { id: "client_activity", onglet: "client_activity", titre: "Activité clients", resume: "Suivez l’activité métier des boutiques, notamment les événements et les achats disponibles.", xp: 25,
+  { id: "client_activity", onglet: "client_activity", titre: "Connexions récentes", resume: "Suivez qui s’est connecté et les actions récentes des boutiques, notamment les achats disponibles.", xp: 25,
     gestes: [
       "Choisissez les achats ou toutes les actions, puis filtrez par boutique ou par recherche. Les indicateurs précisent la période couverte.",
       "Utilisez les statistiques comme un résumé; ouvrez les lignes pour vérifier le détail avant toute décision.",
     ],
   },
-  { id: "journal", onglet: "journal", titre: "Journal", resume: "Consultez les opérations d’administration enregistrées pour comprendre qui a fait quoi et quand.", xp: 25,
+  { id: "journal", onglet: "journal", titre: "Journal des actions", resume: "Consultez les opérations d’administration enregistrées pour comprendre qui a fait quoi et quand.", xp: 25,
     gestes: [
       "Filtrez la période et recherchez l’action ou la cible concernée.",
       "Après une modification importante, vérifiez le journal si votre rôle y donne accès.",
     ],
   },
-  { id: "security", onglet: "security", titre: "Accès API", resume: "Surveillez les appels authentifiés des sites, l’état des identifiants et les alertes de configuration.", xp: 25,
+  { id: "security", onglet: "security", titre: "Clés et sécurité", resume: "Surveillez les connexions des sites, l’état des identifiants et les alertes de configuration.", xp: 25,
     gestes: [
       "Choisissez une période cohérente avec l’incident que vous recherchez.",
       "Examinez les accès refusés et l’état des identifiants; cette vue ne révèle pas les secrets.",
@@ -249,7 +249,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Ne copiez jamais un secret dans un ticket, une annonce ou un message. Cette console n’affiche pas les valeurs des clés.",
   },
-  { id: "registre", onglet: "registre", titre: "Accès plateforme", resume: "Gérez les comptes administrateurs et le mode de publication global de la plateforme MGS.", xp: 25,
+  { id: "registre", onglet: "registre", titre: "Comptes de l’équipe", resume: "Gérez les comptes administrateurs et le mode de publication global de la plateforme MGS.", xp: 25,
     gestes: [
       "Attribuez à chaque personne le rôle le plus limité qui lui permet d’effectuer son travail.",
       "Vérifiez l’adresse et le rôle avant d’ajouter, modifier ou retirer un administrateur.",
@@ -258,7 +258,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Cette section donne accès aux réglages globaux de publication et au registre des administrateurs. L’inscription à ce registre est un privilège élevé; ne l’utilisez pas pour nommer un simple administrateur de boutique.",
   },
-  { id: "propositions", onglet: "propositions", titre: "Propositions", resume: "Remontez une correction à l’équipe et suivez son statut : ouverte, traitée ou refusée.", xp: 25,
+  { id: "propositions", onglet: "propositions", titre: "Suggestions", resume: "Proposez une correction à l’équipe et suivez son statut : ouverte, traitée ou refusée.", xp: 25,
     gestes: [
       "Décrivez le défaut observé avec une catégorie, un titre et un détail concret plutôt qu’une remarque vague.",
       "Vous voyez vos propositions ; le compte propriétaire voit toutes les lignes et tranche leur statut.",
@@ -271,7 +271,7 @@ const RACCOURCIS: { touche: string; description: string }[] = [
   { touche: "Ctrl/Cmd + K", description: "Ouvrir la recherche globale si elle est autorisée pour votre profil." },
   { touche: "Ctrl/Cmd + Maj + K", description: "Ouvrir la palette de commandes." },
   { touche: "H", description: "Ouvrir le diagnostic de santé de la plateforme." },
-  { touche: "Alt + 1…9", description: "Ouvrir l’un des neuf premiers onglets visibles pour votre rôle." },
+  { touche: "Alt + 1…6", description: "Ouvrir l’une des six entrées visibles (Aujourd’hui, Sites, Clients, Messages, Argent, Réglages) pour votre rôle." },
   { touche: "R", description: "Actualiser les mesures et la section ouverte." },
   { touche: "F", description: "Basculer en mode plein écran / Kiosk pour monitoring." },
   { touche: "M", description: "Activer ou couper le son des alertes et notifications." },

@@ -300,25 +300,73 @@ export type Tab =
  * les clients ou les administrateurs, pas a traiter la plateforme.
  */
 export const TABS: { id: Tab; label: string; group: string }[] = [
-  { id: "home", label: "Vue d’ensemble", group: "Accueil" },
-  { id: "resume", label: "Synthèse", group: "Accueil" },
-  { id: "sites", label: "Sites", group: "Clients et sites" },
-  { id: "clients", label: "Clients", group: "Clients et sites" },
-  { id: "development", label: "Développement", group: "Clients et sites" },
-  { id: "commerce", label: "Boutiques", group: "Clients et sites" },
-  { id: "admins", label: "Accès clients", group: "Clients et sites" },
-  { id: "support", label: "Demandes et tickets", group: "Support" },
-  { id: "billing", label: "Facturation", group: "Facturation et abonnements" },
-  { id: "agency", label: "Mon agence", group: "Agence" },
-  { id: "vitrine", label: "Vitrine", group: "Agence" },
-  { id: "announcements", label: "Annonces", group: "Agence" },
-  { id: "client_activity", label: "Activité clients", group: "Activité et journal" },
-  { id: "journal", label: "Journal", group: "Activité et journal" },
-  { id: "security", label: "Accès API", group: "Paramètres et accès" },
-  { id: "registre", label: "Accès plateforme", group: "Paramètres et accès" },
-  { id: "propositions", label: "Propositions", group: "Paramètres et accès" },
-  { id: "guide", label: "Guide", group: "Aide" },
+  { id: "home", label: "Aujourd’hui", group: "Aujourd’hui" },
+  { id: "resume", label: "Clients en ligne", group: "Aujourd’hui" },
+  { id: "sites", label: "Sites", group: "Sites" },
+  { id: "clients", label: "Clients", group: "Clients" },
+  { id: "development", label: "Code et mise en ligne", group: "Sites" },
+  { id: "commerce", label: "Boutiques", group: "Clients" },
+  { id: "admins", label: "Accès des clients", group: "Clients" },
+  { id: "support", label: "Messages et demandes", group: "Messages" },
+  { id: "billing", label: "Argent et factures", group: "Argent" },
+  { id: "agency", label: "Offres et prix", group: "Argent" },
+  { id: "vitrine", label: "Votre vitrine", group: "Réglages" },
+  { id: "announcements", label: "Annonces", group: "Réglages" },
+  { id: "client_activity", label: "Connexions récentes", group: "Réglages" },
+  { id: "journal", label: "Journal des actions", group: "Réglages" },
+  { id: "security", label: "Clés et sécurité", group: "Réglages" },
+  { id: "registre", label: "Comptes de l’équipe", group: "Réglages" },
+  { id: "propositions", label: "Suggestions", group: "Réglages" },
+  { id: "guide", label: "Aide", group: "Réglages" },
 ];
+
+/**
+ * Les six entrees visibles de la navigation, dans l'ordre ou leurs premiers
+ * membres apparaissent dans `TABS` : lordre relatif ne change pas, donc
+ * « Alt + 1 » a « Alt + 6 » visent les entrees dans le meme ordre que les
+ * anciens onglets correspondants. Chaque onglet reste affiche dans les
+ * sous-entrees de sa famille quand elle est ouverte : aucun identifiant ne
+ * disparait, et les fragments `#sites`, `#billing`, `#support`, `#agency`,
+ * `#registre` et `#development` ouvrent toujours leur panneau.
+ *
+ * `defaut` est longlet ouvert au clic sur lentree. Quand le role ne le voit
+ * pas, le repli suit `membres` dans son ordre : une famille affichee a donc
+ * toujours au moins un onglet ouvrable, jamais une entree morte.
+ */
+export type FamilleNavigation = { label: string; defaut: Tab; membres: Tab[] };
+
+export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
+  { label: "Aujourd’hui", defaut: "home", membres: ["home", "resume"] },
+  { label: "Sites", defaut: "sites", membres: ["sites", "development"] },
+  { label: "Clients", defaut: "clients", membres: ["clients", "commerce", "admins"] },
+  { label: "Messages", defaut: "support", membres: ["support"] },
+  { label: "Argent", defaut: "billing", membres: ["billing", "agency"] },
+  {
+    label: "Réglages",
+    defaut: "security",
+    membres: ["security", "vitrine", "announcements", "journal", "registre", "client_activity", "propositions", "guide"],
+  },
+];
+
+/** Les familles qui ont au moins un membre visible, avec leur onglet d'ouverture. */
+export function famillesVisibles(
+  visibles: readonly { id: Tab }[],
+): { label: string; defaut: Tab; membres: Tab[] }[] {
+  const presents = new Set(visibles.map((item) => item.id));
+  const familles: { label: string; defaut: Tab; membres: Tab[] }[] = [];
+  for (const famille of FAMILLES_NAVIGATION) {
+    const membres = famille.membres.filter((id) => presents.has(id));
+    if (membres.length === 0) continue;
+    const defaut = [famille.defaut, ...famille.membres].find((id) => presents.has(id)) ?? membres[0];
+    familles.push({ label: famille.label, defaut, membres });
+  }
+  return familles;
+}
+
+/** Les onglets portes par les entrees visibles : la liste visee par « Alt + chiffre ». */
+export function ongletsPrimaires(visibles: readonly { id: Tab }[]): { id: Tab }[] {
+  return famillesVisibles(visibles).map((famille) => ({ id: famille.defaut }));
+}
 
 /**
  * Niveau exigé pour voir un onglet.

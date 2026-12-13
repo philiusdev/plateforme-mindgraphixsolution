@@ -108,7 +108,7 @@ test("notifications : les lignes hors champ du panneau sont sautees par le navig
 test("titres : un seul h1, et aucun saut h1 vers h3 sur les surfaces corrigees", () => {
   const dashboard = lire("../components/admin-dashboard.tsx");
   // Sans assistant proprietaire, un h2 cache porte la synthese (h3) avant saut.
-  assert.match(dashboard, /\{!proprietaire && <h2 className="visually-hidden">Synthèse<\/h2>\}/);
+  assert.match(dashboard, /\{!proprietaire && <h2 className="visually-hidden">Clients en ligne<\/h2>\}/);
 
   const recherche = lire("../components/admin-recherche.tsx");
   assert.match(recherche, /<h2 className=\{styles\.familleTitre\}>/);

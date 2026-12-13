@@ -13,7 +13,7 @@ const panneau = lire("../components/admin/panneau-clients.tsx");
 
 test("l’onglet Clients est visible pres de Sites, garde par clients.view, sans section /api/admin", () => {
   assert.match(contrat, /\| "home" \| "sites" \| "clients" \|/);
-  assert.match(contrat, /\{ id: "clients", label: "Clients", group: "Clients et sites" \}/);
+  assert.match(contrat, /\{ id: "clients", label: "Clients", group: "Clients" \}/);
   const positionSites = contrat.indexOf('{ id: "sites"');
   const positionClients = contrat.indexOf('{ id: "clients"');
   const positionDeveloppement = contrat.indexOf('{ id: "development"');

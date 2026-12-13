@@ -358,7 +358,7 @@ export function AccueilConsole({
       ton: "neutre",
       icone: "ticket",
       texte: "La mesure des tickets est indisponible.",
-      detail: "La file support n’a pas pu être comptée.",
+      detail: "Les tickets n’ont pas pu être comptés.",
       action: { libelle: "Réessayer", onClick: onReessayer, desactive: actualisation },
     });
   }
@@ -368,7 +368,7 @@ export function AccueilConsole({
       ton: "orange",
       icone: "ticket",
       texte: compter(ticketsOuverts, "ticket ouvert", "tickets ouverts"),
-      detail: "Des demandes attendent une première réponse.",
+      detail: "Des personnes attendent une première réponse.",
       action: {
         libelle: "Ouvrir les tickets",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("tickets") : onNaviguer("support")),
@@ -380,8 +380,8 @@ export function AccueilConsole({
       id: "demandes-indisponibles",
       ton: "neutre",
       icone: "agence",
-      texte: "La mesure des demandes commerciales est indisponible.",
-      detail: "La file des demandes n’a pas pu être comptée.",
+      texte: "La mesure des demandes est indisponible.",
+      detail: "Les demandes n’ont pas pu être comptées.",
       action: { libelle: "Réessayer", onClick: onReessayer, desactive: actualisation },
     });
   }
@@ -390,8 +390,8 @@ export function AccueilConsole({
       id: "demandes-ouvertes",
       ton: "bleu",
       icone: "agence",
-      texte: compter(demandesOuvertes, "demande commerciale", "demandes commerciales"),
-      detail: "Des prospects attendent un suivi.",
+      texte: compter(demandesOuvertes, "demande en attente", "demandes en attente"),
+      detail: "Des personnes attendent une réponse.",
       action: {
         libelle: "Voir les demandes",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("demandes") : onNaviguer("support")),
@@ -461,7 +461,7 @@ export function AccueilConsole({
       icone: "facture",
       texte: "Données de facturation indisponibles.",
       detail: "La source de facturation n’a pas pu être lue.",
-      action: { libelle: "Ouvrir la facturation", onClick: () => onNaviguer("billing") },
+      action: { libelle: "Voir les factures", onClick: () => onNaviguer("billing") },
     });
   }
   if (voirFacturation && facturation?.disponible && facturesImpayees !== null && facturesImpayees > 0) {
@@ -471,32 +471,30 @@ export function AccueilConsole({
       icone: "facture",
       texte: compter(facturesImpayees, "facture impayée", "factures impayées"),
       detail: "Un règlement ou une relance est attendu.",
-      action: { libelle: "Ouvrir la facturation", onClick: () => onNaviguer("billing") },
+      action: { libelle: "Voir les factures", onClick: () => onNaviguer("billing") },
     });
   }
 
   return (
-    <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Vue d’ensemble">
+    <section className={`${classesConsole.conteneur} ${styles.accueil}`} aria-label="Aujourd’hui">
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
-            <h2>Vue d’ensemble</h2>
+            <h2>Aujourd’hui</h2>
             <p>{resumePlateforme}</p>
           </div>
           <div className={styles.heroActions}>
+            <button
+              className={classesConsole.boutonSecondaire}
+              type="button"
+              onClick={onReessayer}
+              disabled={actualisation}
+              aria-busy={actualisation}>
+              {actualisation ? "Actualisation…" : "Actualiser"}
+            </button>
             {onExporterRapport ? (
-              <button className={classesConsole.boutonPrimaire} type="button" onClick={onExporterRapport}>
+              <button className={classesConsole.boutonSecondaire} type="button" onClick={onExporterRapport}>
                 Exporter le rapport
-              </button>
-            ) : null}
-            {!onExporterRapport ? (
-              <button
-                className={classesConsole.boutonSecondaire}
-                type="button"
-                onClick={onReessayer}
-                disabled={actualisation}
-                aria-busy={actualisation}>
-                {actualisation ? "Actualisation…" : "Actualiser"}
               </button>
             ) : null}
           </div>
@@ -509,6 +507,55 @@ export function AccueilConsole({
           impossible, pas une plateforme vide : rechargez avant d’en tirer une conclusion.
         </p>
       )}
+
+      <section className={styles.panneau} aria-labelledby="titre-priorites">
+        <header className={styles.entetePanneau}>
+          <div className={styles.titrePanneau}>
+            <h3 id="titre-priorites">
+              À traiter
+              <span className={styles.compteurPanneau}>{lignesTraitement.length}</span>
+            </h3>
+            <p>Commencez ici : les points qui demandent une décision maintenant.</p>
+          </div>
+        </header>
+
+        {lignesTraitement.length > 0 ? (
+          <ul className={styles.listePriorites}>
+            {lignesTraitement.map((ligne) => (
+              <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
+                <span className={styles.iconePriorite} aria-hidden="true">
+                  <IconeConsole nom={ligne.icone} />
+                </span>
+                <div className={styles.textePriorite}>
+                  <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
+                  <strong>{ligne.texte}</strong>
+                  {ligne.detail ? <span>{ligne.detail}</span> : null}
+                </div>
+                {ligne.action ? (
+                  <button
+                    className={styles.boutonLigne}
+                    type="button"
+                    onClick={ligne.action.onClick}
+                    disabled={ligne.action.desactive}>
+                    {ligne.action.libelle}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : mesuresDisponibles ? (
+          <div className={styles.corpsPanneau}>
+            <EtatVide
+              titre="Rien à traiter pour le moment."
+              description="Aucune priorité détectée dans les sections accessibles."
+            />
+          </div>
+        ) : (
+          <div className={styles.corpsPanneau}>
+            <Squelette lignes={4} colonnes={3} />
+          </div>
+        )}
+      </section>
 
       <GrilleKpi auto>
         {voirClients ? (
@@ -601,55 +648,6 @@ export function AccueilConsole({
 
       <div className={styles.grillePrincipale} data-journal={voirJournal ? "visible" : "masque"}>
         <div className={styles.colonnePrincipale}>
-          <section className={styles.panneau} aria-labelledby="titre-priorites">
-            <header className={styles.entetePanneau}>
-              <div className={styles.titrePanneau}>
-                <span className={styles.surtitrePanneau}>Priorités</span>
-                <h3 id="titre-priorites">
-                  À traiter
-                  <span className={styles.compteurPanneau}>{lignesTraitement.length}</span>
-                </h3>
-                <p>Les points qui demandent une décision maintenant.</p>
-              </div>
-            </header>
-
-            {lignesTraitement.length > 0 ? (
-              <ul className={styles.listePriorites}>
-                {lignesTraitement.map((ligne) => (
-                  <li className={styles.priorite} data-ton={ligne.ton} key={ligne.id}>
-                    <span className={styles.iconePriorite} aria-hidden="true">
-                      <IconeConsole nom={ligne.icone} />
-                    </span>
-                    <div className={styles.textePriorite}>
-                      <Badge ton={TON_BADGE[ligne.ton]}>{LIBELLE_TON[ligne.ton]}</Badge>
-                      <strong>{ligne.texte}</strong>
-                      {ligne.detail ? <span>{ligne.detail}</span> : null}
-                    </div>
-                    {ligne.action ? (
-                      <button
-                        className={styles.boutonLigne}
-                        type="button"
-                        onClick={ligne.action.onClick}
-                        disabled={ligne.action.desactive}>
-                        {ligne.action.libelle}
-                      </button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : mesuresDisponibles ? (
-              <div className={styles.corpsPanneau}>
-                <EtatVide
-                  titre="Rien à traiter pour le moment."
-                  description="Aucune priorité détectée dans les sections accessibles."
-                />
-              </div>
-            ) : (
-              <div className={styles.corpsPanneau}>
-                <Squelette lignes={4} colonnes={3} />
-              </div>
-            )}
-          </section>
           <section className={styles.panneau} aria-labelledby="titre-raccourcis">
             <header className={styles.entetePanneau}>
               <div className={styles.titrePanneau}>
@@ -661,8 +659,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("sites")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="sites" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Gérer les sites</strong>
-                    <small>Disponibilité, domaines, clés</small>
+                    <strong>Voir les sites</strong>
+                    <small>Adresses, état, clés d’accès</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -671,8 +669,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("registre")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="registre" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Accès plateforme</strong>
-                    <small>Rôles et membres MGS</small>
+                    <strong>Comptes de l’équipe</strong>
+                    <small>Qui travaille sur MGS</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -681,8 +679,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("announcements")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="annonce" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Publier une annonce</strong>
-                    <small>Communication aux boutiques</small>
+                    <strong>Écrire une annonce</strong>
+                    <small>Un message pour vos clients</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -691,8 +689,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("vitrine")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="vitrine" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Éditer la vitrine</strong>
-                    <small>Contenus, médias et référencement</small>
+                    <strong>Modifier votre vitrine</strong>
+                    <small>Textes et images de votre site public</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -701,8 +699,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("support")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="ticket" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>File support</strong>
-                    <small>{compter(ticketsOuverts, "ticket en attente", "tickets en attente")}</small>
+                    <strong>Messages et demandes</strong>
+                    <small>{compter(ticketsOuverts === null || demandesOuvertes === null ? null : ticketsOuverts + demandesOuvertes, "message en attente", "messages en attente")}</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -711,7 +709,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("billing")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="facture" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Facturation</strong>
+                    <strong>Argent et factures</strong>
                     <small>
                       {facturationIndisponible
                         ? "Indisponible"
@@ -725,8 +723,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("journal")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="journal" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Ouvrir le journal</strong>
-                    <small>Actions récentes de la plateforme</small>
+                    <strong>Journal des actions</strong>
+                    <small>Ce que l’équipe a fait récemment</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -735,8 +733,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("client_activity")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="activite" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Activité clients</strong>
-                    <small>Sessions et usages récents</small>
+                    <strong>Connexions récentes</strong>
+                    <small>Qui s’est connecté récemment</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -745,8 +743,8 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("security")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="securite" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Accès API</strong>
-                    <small>Clés, secrets et vérifications</small>
+                    <strong>Clés et sécurité</strong>
+                    <small>Clés d’accès et vérifications</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
                 </button>
@@ -759,7 +757,6 @@ export function AccueilConsole({
           <section className={styles.panneau} aria-labelledby="titre-activite">
             <header className={styles.entetePanneau}>
               <div className={styles.titrePanneau}>
-                <span className={styles.surtitrePanneau}>Journal</span>
                 <h3 id="titre-activite">Activité récente</h3>
                 <p>Les cinq dernières actions enregistrées.</p>
               </div>
