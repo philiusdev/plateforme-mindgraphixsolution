@@ -26,6 +26,11 @@ import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
 
 import { libelleFacturePrestation, montant } from "./admin-billing";
 import { bornerRecherche } from "./admin/contrat";
+import {
+  construireLienWhatsAppDevis,
+  messageErreurPdf,
+  nomFichierPdfDevis,
+} from "./admin/devis-transmission";
 import { useFileMessages } from "./admin/etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { messageRefusRelance, messageRelanceDetaillee } from "./admin/relance-facture";
@@ -103,6 +108,12 @@ type Detail = {
   lignes?: LigneDevis[];
   contrat: Contrat | null;
   factures: Facture[];
+  // Demande liee si le backend l'expose dans le detail : le DTO actuel
+  // (`presenterDevis`, sans la demande) ne rend ni demandeur ni telephone,
+  // donc ces champs restent absents et le bouton WhatsApp reste desactive.
+  demande?: { requester_name?: string | null; requester_phone?: string | null } | null;
+  requester_name?: string | null;
+  requester_phone?: string | null;
 };
 
 type PaginationDevis = {
@@ -782,6 +793,48 @@ function DevisDetail({
     }
   }
 
+  /**
+   * Telechargement du PDF : lecture seule relaiee en flux binaire (garde
+   * `agency.view` du relais console, la meme que le detail de ce tiroir — pas
+   * `peutGerer`, qui reserve l'envoi et la decision). Le nom du fichier vient
+   * du `Content-Disposition` du backend. Un refus s'affiche dans le patron
+   * d'erreur du tiroir, avec le motif du backend quand il est lisible.
+   */
+  async function telechargerPdf() {
+    if (occupe !== null) return;
+    setOccupe("pdf");
+    try {
+      const reponse = await fetch(`/api/admin/agency/devis/${devisId}/pdf`, { cache: "no-store" });
+      if (!reponse.ok) {
+        ajouter("rouge", messageErreurPdf(await reponse.json().catch(() => null), reponse.status));
+        return;
+      }
+      const blob = await reponse.blob();
+      const url = URL.createObjectURL(blob);
+      const lien = document.createElement("a");
+      lien.href = url;
+      lien.download = nomFichierPdfDevis(reponse.headers.get("content-disposition"), devis.number);
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch {
+      ajouter("rouge", "Le PDF du devis n’a pas pu être téléchargé. Réessayez dans un instant.");
+    } finally {
+      setOccupe(null);
+    }
+  }
+
+  // Lien WhatsApp construit depuis les donnees deja lues : numero du
+  // demandeur seulement s'il est expose, nom du demandeur sinon celui du
+  // signataire du contrat. Sans numero, `null` et bouton desactive.
+  const lienWhatsAppDevis = construireLienWhatsAppDevis({
+    telephone: detail.demande?.requester_phone ?? detail.requester_phone ?? null,
+    nom: detail.demande?.requester_name ?? detail.requester_name ?? contrat?.signed_by_name ?? null,
+    numero: devis.number,
+    montantTexte: devis.total_cents === null ? null : montant(devis.total_cents, devis.currency),
+  });
+
   return (
     <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null || confirmer !== null}>
       <section className={styles.detail}>
@@ -895,6 +948,37 @@ function DevisDetail({
         ) : null}
 
         <div className={styles.actions}>
+          <Bouton
+            type="button"
+            variante="secondary"
+            chargement={occupe === "pdf"}
+            disabled={occupe !== null || lecturePerimee}
+            onClick={() => void telechargerPdf()}
+          >
+            {occupe === "pdf" ? "Téléchargement…" : "Télécharger le PDF"}
+          </Bouton>
+
+          {lienWhatsAppDevis ? (
+            <Bouton
+              variante="secondary"
+              href={lienWhatsAppDevis}
+              target="_blank"
+              rel="noreferrer"
+              title="Ouvre la conversation WhatsApp avec le message du devis prêt à envoyer : joignez-y à la main le PDF téléchargé."
+            >
+              Envoyer par WhatsApp
+            </Bouton>
+          ) : (
+            <Bouton
+              type="button"
+              variante="secondary"
+              disabled
+              title="Aucun numéro de téléphone n’est connu pour ce devis : la conversation WhatsApp ne peut pas être ouverte."
+            >
+              Envoyer par WhatsApp
+            </Bouton>
+          )}
+
           <Bouton
             type="button"
             variante="secondary"
