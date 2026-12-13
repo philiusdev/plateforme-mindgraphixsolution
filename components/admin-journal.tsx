@@ -924,7 +924,7 @@ export function AdminJournal() {
           <p>{erreurCourante}</p>
           <button
             type="button"
-            className="ui-bouton"
+            className="ui-bouton-fantome"
             onClick={() => {
               setErreurLecture(null);
               setReponse(null);

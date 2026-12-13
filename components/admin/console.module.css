@@ -7,7 +7,7 @@
 .conteneur {
   display: flex;
   flex-direction: column;
-  gap: var(--espace-4);
+  gap: var(--espace-5);
   width: 100%;
   min-width: 0;
 }
@@ -169,13 +169,15 @@
   min-width: 0;
 }
 
+/* Indicateur en retrait : la mesure suit le titre et l'action, elle ne les
+   concurrence plus. Meme carte, padding et valeur reduces. */
 .kpiCard {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   overflow: hidden;
-  padding: 16px 17px;
+  padding: var(--espace-3) var(--espace-4);
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
@@ -190,16 +192,16 @@
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface-2);
 }
 
 .kpiIcone svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .kpiIconeBleu { color: var(--info); }
@@ -229,9 +231,9 @@
 
 .kpiValeur {
   color: var(--ink);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.05;
+  line-height: 1.1;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
@@ -263,6 +265,10 @@
   gap: var(--espace-3) var(--espace-5);
   padding: var(--espace-4) var(--espace-5);
   border-bottom: 1px solid var(--line);
+}
+
+.panneauEntete h3 {
+  text-wrap: balance;
 }
 
 .panneauTitre {
@@ -298,7 +304,7 @@
 .panneauCorps {
   display: flex;
   flex-direction: column;
-  gap: var(--espace-4);
+  gap: var(--espace-5);
   min-width: 0;
   padding: var(--espace-5);
 }

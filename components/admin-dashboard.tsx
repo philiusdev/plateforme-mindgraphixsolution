@@ -2088,6 +2088,7 @@ export function AdminDashboard({
             facturation={etatFacturation}
             role={role}
             compteurs={compteurs}
+            toutesLesSousEntrees={feuilleSections}
             onChange={(cible) => {
               setFeuilleSections(false);
               naviguerVersOnglet(cible);

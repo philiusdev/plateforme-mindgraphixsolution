@@ -167,12 +167,17 @@ export function NavigationOnglets({
   facturation,
   role,
   compteurs = {},
+  toutesLesSousEntrees = false,
   onChange,
 }: {
   onglet: Tab;
   facturation: EtatFacturation;
   role: NiveauAdministration;
   compteurs?: Partial<Record<Tab, CompteurOnglet>>;
+  // Feuille mobile ouverte : chaque famille deplie ses sous-entrees, au lieu
+  // de la seule famille active — sinon une sous-entree d'une autre famille
+  // n'est ouvrable qu'en deux temps, invisible depuis la feuille.
+  toutesLesSousEntrees?: boolean;
   onChange: (onglet: Tab) => void;
 }) {
   // Les boutons d'onglet, indexes par identifiant, pour la navigation aux
@@ -198,7 +203,7 @@ export function NavigationOnglets({
   // cet ordre affiche, jamais la liste complete des onglets declares.
   const affiches: Tab[] = familles.flatMap((famille) => [
     famille.defaut,
-    ...(familleActive(famille) ? famille.membres.filter((id) => id !== famille.defaut) : []),
+    ...(toutesLesSousEntrees || familleActive(famille) ? famille.membres.filter((id) => id !== famille.defaut) : []),
   ]);
   // La position dans les entrees visibles vaut « Alt + suivant » : c'est la
   // position qui compte, pas l'adresse dans TABS, parce qu'un role ne voit pas
@@ -281,7 +286,7 @@ export function NavigationOnglets({
   return (
     <div className="tabs" role="tablist" aria-label="Sections du centre de contrôle" onKeyDown={surTouche}>
       {familles.map((famille) => {
-        const ouverte = familleActive(famille);
+        const ouverte = familleActive(famille) || toutesLesSousEntrees;
         const sousEntrees = famille.membres.filter((id) => id !== famille.defaut);
         return (
           <div key={famille.label} className={styles.groupeOnglets} role="group" aria-label={famille.label}>

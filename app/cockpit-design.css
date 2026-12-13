@@ -480,6 +480,28 @@ body [class*="_modalBoite"],
   }
 }
 
+/* Declutter des panneaux authentifies : rythme unique entre panneaux
+   voisins, lignes aerees (titre en premier, metadonnees en retrait via les
+   regles existantes de `.record small`), aucun jeton nouveau. Le scope
+   `main.dashboard` laisse la connexion intacte. */
+main.dashboard .panneau .panel-contenu {
+  gap: var(--espace-5);
+}
+
+main.dashboard .panneau .record {
+  padding-block: var(--espace-4);
+}
+
+main.dashboard .panneau :is(h2, h3) {
+  text-wrap: balance;
+}
+
+@media (max-width: 700px) {
+  main.dashboard .panneau .record .actions :is(button, a) {
+    min-height: var(--cible-tactile);
+  }
+}
+
 @media print {
   .cockpit-progression {
     display: none !important;

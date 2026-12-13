@@ -947,8 +947,15 @@
     display: none;
   }
 
-  /* En barre basse, les sous-entrees de la famille ouverte se lisent en ligne,
-     dans le meme defilement horizontal que les entrees. */
+  /* Barre basse fermee : les six entrees seulement. Les sous-entrees de la
+     famille ouverte vivaient dans le meme defilement horizontal (sept
+     boutons de plus pour Reglages, hors champ et illisibles) ; elles
+     s'ouvrent dans la feuille « Toutes les sections », ou la liste est
+     verticale et complete. */
+  .navigationConsole:not([data-sections-ouvertes="true"]) .sousOngletsOnglets {
+    display: none;
+  }
+
   .sousOngletsOnglets {
     display: flex;
     gap: var(--espace-1);
@@ -984,11 +991,17 @@
   }
 
   .navigationConsole :global(.tabs button) {
-    flex: 1 0 auto;
-    min-width: 108px;
-    min-height: 44px;
-    justify-content: center;
+    min-height: var(--cible-tactile);
     border-radius: var(--rayon);
+  }
+
+  /* Six entrees qui tiennent dans la largeur : a 108 px minimum, la barre
+     defilait et la derniere entree n'existait pas au premier regard. */
+  .navigationConsole:not([data-sections-ouvertes="true"]) :global(.tabs button) {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: var(--espace-1);
   }
 
   .navigationConsole :global(.tabs button.active) {
@@ -1980,6 +1993,25 @@
   .navigationConsole[data-sections-ouvertes="true"] .libelleOnglet {
     flex: 1 1 auto;
     white-space: normal;
+  }
+}
+
+/* Telephone etroit, barre fermee : six entrees avec leur libelle ne
+   tiennent pas a 390 px (« Aujourd'hui » tronque). Icones seules, libelle
+   garde pour les lecteurs d'ecran comme dans le mode replie du bureau ;
+   la feuille ouverte redonne les libelles complets. */
+@media (max-width: 560px) {
+  .navigationConsole:not([data-sections-ouvertes="true"]) .libelleOnglet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .navigationConsole:not([data-sections-ouvertes="true"]) :global(.tabs button) {
+    position: relative;
   }
 }
 
