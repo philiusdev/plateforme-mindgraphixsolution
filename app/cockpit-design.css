@@ -131,7 +131,8 @@ main.auth-shell .auth-login-step--email input[type="email"] {
   border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 14px;
+  /* 16px minimum : sous ce seuil, iOS Safari zoome au focus du champ. */
+  font-size: 16px;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 
