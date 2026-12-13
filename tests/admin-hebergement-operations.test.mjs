@@ -4,7 +4,6 @@ import test from "node:test";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
-const vercelOps = lire("../lib/vercel-operations.ts");
 const redeploy = lire("../app/api/admin/sites/[siteId]/redeploy/route.ts");
 const env = lire("../app/api/admin/sites/[siteId]/env/route.ts");
 const envVar = lire("../app/api/admin/sites/[siteId]/env/[varId]/route.ts");
@@ -18,30 +17,12 @@ const baseDeDonnees = lire("../app/api/admin/development/base-de-donnees/route.t
 const sauvegarde = lire("../.github/workflows/sauvegarde-production.yml");
 const baseDeDonneesWorkflow = lire("../.github/workflows/base-de-donnees.yml");
 
-test("les valeurs des variables d'environnement ne quittent jamais le serveur", () => {
-  assert.match(vercelOps, /delete entree\.value/);
-  assert.match(vercelOps, /type: "encrypted"/);
-  // La reponse de creation Vercel a la forme { created: { id }, failed: [] } ;
-  // l'identifiant est lu au bon endroit et `failed` non vide est un refus.
-  assert.match(vercelOps, /corps\.created/);
-  assert.match(vercelOps, /corps\.failed/);
-  // Aucun retour de l'API ne doit porter une cle « value » cote lecture.
-  assert.doesNotMatch(vercelOps, /return\s*\{[^}]*\bvalue\b/);
-  // La valeur ne part jamais dans un log (ni a la creation ni au remplacement).
-  assert.doesNotMatch(vercelOps, /console\.(log|info|debug|error)\([^)]*(coros|vars?|value)/i);
-});
-
 test("le redéploiement exige le droit Vercel, le code personnel et journalise", () => {
   assert.match(redeploy, /requirePlatformPermission\(request, "vercel\.deploy"\)/);
   assert.match(redeploy, /exigerReauthentification\(request, authorization\.email\)/);
   // Journalisation (`site_redeploie_production`) : mgs-vps.
   assert.match(redeploy, /proxyAdmin\(request, \{[\s\S]{0,140}redeploy/);
   assert.doesNotMatch(redeploy, /journaliserAction|site_redeploie_production|getAdminClient/);
-  assert.match(vercelOps, /AbortSignal\.timeout/);
-  // Redeploiement de la derniere production READY, jamais d’une tete de branche arbitraire.
-  assert.match(vercelOps, /deploymentId/);
-  assert.match(vercelOps, /forceNew", "1"/);
-  assert.match(vercelOps, /target: "production"/);
 });
 
 test("la liste des variables est ouverte à la lecture, l’écriture est double-gatée", () => {
@@ -49,10 +30,9 @@ test("la liste des variables est ouverte à la lecture, l’écriture est double
   assert.match(env, /requirePlatformPermission\(request, "sites\.credentials\.manage"\)/);
   assert.match(env, /roleAutorisePermission\(authorization\.role, "secrets\.manage"\)/);
   assert.match(env, /exigerReauthentification\(request, authorization\.email\)/);
-  // Cle, cibles (`CIBLES_ENV`) et chiffrement (`encrypted`) sont controles
-  // par mgs-vps et `lib/vercel-operations` ; journalisation cote API.
+  // Cle, cibles et chiffrement sont controles par mgs-vps ;
+  // journalisation cote API.
   assert.match(env, /proxyAdmin/);
-  assert.match(vercelOps, /CIBLES_ENV/);
   assert.doesNotMatch(env, /journaliserAction|encrypted|CLE_ENV_ECART|getAdminClient/);
 });
 
@@ -131,8 +111,6 @@ test("rétablir la production exige le propriétaire, vérifie le projet et jour
   // journalisation (`production_retablie_sur_deploiement`) : mgs-vps.
   assert.match(promote, /proxyAdmin\(request, \{[\s\S]{0,200}promote/);
   assert.doesNotMatch(promote, /projectId !== site\.vercelProjectId|production_retablie_sur_deploiement|journaliserAction|getAdminClient/);
-  // L'operation ne declenche jamais de rebuild : elle repinte uniquement les alias.
-  assert.match(vercelOps, /promote\/\{deploiement\}/);
 });
 
 test("annuler un déploiement en cours ne vise jamais un déploiement d’un autre projet", () => {
@@ -142,6 +120,4 @@ test("annuler un déploiement en cours ne vise jamais un déploiement d’un aut
   // (`deploiement_annule`) : mgs-vps.
   assert.match(annulation, /proxyAdmin\(request, \{[\s\S]{0,200}cancel/);
   assert.doesNotMatch(annulation, /projectId !== site\.vercelProjectId|deploiement_annule|journaliserAction|getAdminClient/);
-  assert.match(vercelOps, /deployments\/\{varId\}\/cancel/);
-  assert.match(vercelOps, /method: "PATCH"/);
 });

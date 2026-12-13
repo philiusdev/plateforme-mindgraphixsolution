@@ -30,10 +30,6 @@ const routeAgenceClient = await readFile(
   new URL("../app/api/v1/agency/route.ts", import.meta.url),
   "utf8",
 );
-const serviceAgence = await readFile(
-  new URL("../lib/agency-service-couche.ts", import.meta.url),
-  "utf8",
-);
 const contratAgence = await readFile(
   new URL("../lib/agency-shared-contract.ts", import.meta.url),
   "utf8",
@@ -140,11 +136,7 @@ test("Site web traverse l'écriture agence et le contrat lu par les sites client
   assert.doesNotMatch(routeConfig, /website: videCommeNull|\.from\("agency_settings"\)/);
   // La lecture publique de l'agence garde son contrat : le site client reçoit
   // toujours `site_web` depuis la même source.
-  // La couche de lecture locale est retiree : refus explicite NON_PORTEE,
-  // la lecture publique passe par le relais proxySite ci-dessous.
-  assert.doesNotMatch(serviceAgence, /\.from\("agency_settings"\)|COLONNES_AGENCE/);
-  assert.match(serviceAgence, /NON_PORTEE/);
-  assert.match(serviceAgence, /export async function lireAgence/);
+  // La lecture publique passe par le relais proxySite ci-dessous.
   assert.match(contratAgence, /site_web: siteWeb/);
   assert.match(routeAgenceClient, /proxySite\(request, "\/api\/v1\/agency"\)/);
   // Preuve métier de la lecture : `mgs-vps/tests/agence-public.test.ts`. La

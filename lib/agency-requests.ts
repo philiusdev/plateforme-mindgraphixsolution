@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 
 import {
-  STATUTS_TERMINAUX_DEMANDE,
-  decrireEvenement,
   decrireStatut,
   decrireStatutAgent,
   decrirePrix as decrirePrixContrat,
@@ -10,9 +8,6 @@ import {
   type LigneDemande as LigneDemandeContrat,
   type LigneEvenement as LigneEvenementContrat,
 } from "@/lib/agency-shared-contract";
-import {
-  type ActionCharge,
-} from "@/lib/agency-validation";
 import type { PermissionAdministration } from "@/lib/permissions-administration";
 
 /**
@@ -135,75 +130,6 @@ function serviceLie(valeur: LigneDemande["service"]): ServiceLie | null {
   return valeur;
 }
 
-/**
- * Meme demande, presentee pour le tableau de bord de l'agence.
- *
- * Elle garde les colonnes telles quelles — `status`, `quoted_price_cents`,
- * `is_paid`, `created_at` — parce que l'agent trie, filtre et compare sur ces
- * grandeurs, et qu'un libelle traduit ne se trie pas. Les libelles viennent en
- * plus, jamais a la place : c'est l'affichage qui les consomme.
- */
-export function presenterDemandeAgent(
-  demande: LigneDemande,
-  evenements: LigneEvenement[],
-  libelles: { espace?: string | null; site?: string | null } = {},
-) {
-  const service = serviceLie(demande.service);
-  return {
-    id: demande.id,
-    reference: demande.id.slice(0, 8).toUpperCase(),
-    subject: demande.subject,
-    description: demande.description,
-    status: demande.status,
-    statut_libelle: libelleStatut(demande.status, "agent"),
-    service_id: demande.service_id,
-    service_code: service?.code ?? null,
-    service_title: service?.title ?? null,
-    site_id: demande.site_id,
-    site_name: libelles.site ?? null,
-    tenant_id: demande.tenant_id,
-    espace: libelles.espace ?? null,
-    requester_name: demande.requester_name,
-    requester_email: demande.requester_email,
-    requester_phone: demande.requester_phone,
-    requester_user_id: demande.requester_user_id,
-    quoted_price_cents: demande.quoted_price_cents,
-    currency: demande.currency,
-    prix: prixDemande(demande),
-    is_paid: demande.is_paid,
-    site_creation_purchase: demande.site_creation_purchase,
-    formation_initiale_incluse: demande.formation_initiale_incluse,
-    paid_at: demande.paid_at,
-    due_at: demande.due_at,
-    paiement: {
-      reglee: demande.is_paid,
-      payee_le: demande.paid_at,
-      echeance: demande.due_at,
-    },
-    /**
-     * Indicatif, pas une autorisation : c'est la meme regle que celle de la
-     * base, appliquee ici pour que l'agent sache quoi proposer. La fonction
-     * `agency_demande_peut_etre_cloturee` reste seule fait foi, et elle est
-     * rappelee au moment de livrer.
-     */
-    peut_etre_cloturee:
-      !STATUTS_TERMINAUX_DEMANDE.includes(demande.status) &&
-      (prixDemande(demande).gratuite || demande.is_paid),
-    created_at: demande.created_at,
-    updated_at: demande.updated_at,
-    archived_at: demande.archived_at ?? null,
-    evenements: evenements.map((evenement) => ({
-      id: evenement.id,
-      event_type: evenement.event_type,
-      event_label: decrireEvenement(evenement.event_type),
-      actor_type: evenement.actor_type,
-      actor_label: evenement.actor_label,
-      detail: evenement.detail,
-      created_at: evenement.created_at,
-    })),
-  };
-}
-
 export type Agent = {
   email: string;
   userId: string | null;
@@ -243,44 +169,9 @@ export type ResultatAction =
   | { ok: true; demandes: LigneDemande[] }
   | { ok: false; statut: 503; message: string; ids: string[] };
 
-export async function chargerDemandeAgent(
-  _agent: Agent,
-  _id: string,
-): Promise<
-  | { ok: true; demande: LigneDemande; libelles: { espace: string | null; site: string | null } }
-  | { ok: false; statut: 503; message: string }
-> {
-  return { ok: false, statut: 503, message: MESSAGE_NON_PORTE };
-}
-
-export async function appliquerActions(
-  _agent: Agent,
-  _charge: ActionCharge,
-  ids: string[],
-): Promise<ResultatAction> {
-  return { ok: false, statut: 503, message: MESSAGE_NON_PORTE, ids: [...new Set(ids)] };
-}
-
 /** Reponse d'un client a un devis : `accepte` ou `refuse`. */
 export type ReponseClient = "accepte" | "refuse";
 
 export type ResultatReponseClient =
   | { ok: true; demande: LigneDemandeContrat }
   | { ok: false; statut: 503; message: string };
-
-export async function appliquerReponseClient(
-  _clientIgnore: unknown,
-  _tenantId: string,
-  _siteId: string,
-  _id: string,
-  _reponse: ReponseClient,
-  _motif: string | null,
-): Promise<ResultatReponseClient> {
-  return {
-    ok: false,
-    statut: 503,
-    message:
-      "La réponse du client à un devis passe par POST /api/v1/agency/requests/[id]/reponse " +
-      "sur mgs-vps. Aucune réponse n’a été enregistrée ici.",
-  };
-}

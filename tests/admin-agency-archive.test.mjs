@@ -38,5 +38,4 @@ test("la migration conserve les demandes agence dans les deux files", () => {
   assert.match(migration, /agency_requests_actives_created_at_idx[\s\S]*?where archived_at is null/);
   assert.match(migration, /agency_requests_archives_created_at_idx[\s\S]*?where archived_at is not null/);
   assert.match(modele, /archived_at\?: string \| null/);
-  assert.match(modele, /archived_at: demande\.archived_at \?\? null/);
 });

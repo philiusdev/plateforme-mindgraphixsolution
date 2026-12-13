@@ -32,7 +32,6 @@ export const PERIODE_MAX_JOURS = 90;
 /** Borne haute de la page : coherent avec le systeme de fenetrage serveur. */
 export const PAGE_MAX = 10_000;
 export const TAILLE_PAGE_MAX = 100;
-export const TAILLE_BOUTIQUES = 20;
 /** Nombre maximal d'espaces remontes par l'agregation, quelle que soit la plateforme. */
 export const AGREGAT_LIMITE = 100;
 export const AGREGAT_LIMITE_MAX = 500;

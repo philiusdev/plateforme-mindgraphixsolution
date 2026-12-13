@@ -625,20 +625,6 @@ export function bornerRecherche(valeur: string): string {
   return valeur.slice(0, RECHERCHE_MAX);
 }
 
-/* ========================================================================= *
- * LE VOCABULAIRE AFFICHE
- * ========================================================================= */
-
-export const ETATS_SITE = [
-  { valeur: "", libelle: "Tous les états" },
-  { valeur: "joignable", libelle: "En service (dernier test)" },
-  { valeur: "injoignable", libelle: "Ne répond pas (dernier test)" },
-  { valeur: "inconnu", libelle: "Jamais testé" },
-  { valeur: "actif", libelle: "Appel authentifié récent" },
-  { valeur: "sans-visite", libelle: "Sans activité" },
-  { valeur: "jamais-appele", libelle: "Jamais appelée" },
-];
-
 export const ETATS_ESPACE = [
   { valeur: "", libelle: "Tous les états" },
   { valeur: "active", libelle: "Actif" },

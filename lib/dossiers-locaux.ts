@@ -55,13 +55,6 @@ export class ErreurDossierLocal extends Error {
   }
 }
 
-/** La racine configuree, ou `null` quand le mode local est desactive. */
-export function racineDossiersLocaux(): string | null {
-  if (process.env.VERCEL) return null;
-  const racine = process.env.MGS_DOSSIERS_LOCAUX_RACINE?.trim();
-  return racine && racine.startsWith("/") ? racine : null;
-}
-
 export type ProjetLocal = {
   id: string;
   chemin: string;
@@ -241,19 +234,4 @@ export async function ecrireFichierLocal(
     throw error;
   }
   return { chemin, version: empreinte(octets), taille: octets.length, cree: !actuel };
-}
-
-export async function statutGitLocal(racine: string, id: string) {
-  const dossier = await dossierProjet(racine, id);
-  const [branche, statut] = await Promise.all([
-    git(dossier, ["rev-parse", "--abbrev-ref", "HEAD"]),
-    git(dossier, ["status", "--porcelain=v1"]),
-  ]);
-  return {
-    branche: branche?.trim() || null,
-    fichiers: (statut ?? "").split("\n").filter(Boolean).slice(0, 200).map((ligne) => ({
-      etat: ligne.slice(0, 2).trim() || "?",
-      chemin: ligne.slice(3),
-    })),
-  };
 }

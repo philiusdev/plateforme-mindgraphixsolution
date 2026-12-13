@@ -329,13 +329,6 @@ export async function sonderSites(
 }
 
 /**
- * Teste un site seul, sans budget de lot : pour un site demande isolement.
- */
-export async function testerSite(site: SiteATester): Promise<ResultatProbe> {
-  return mesurerSite(site, null, Number.POSITIVE_INFINITY);
-}
-
-/**
  * Applique `tache` a chaque entree, avec au plus `concurrences` taches en vol,
  * et rend les resultats dans l'ordre des entrees.
  *

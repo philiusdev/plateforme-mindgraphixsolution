@@ -110,9 +110,7 @@ test("activite : nommee par le signal mesure, actif ou non", () => {
 test("grep-bannis : le mot visite a disparu des badges, filtres et libelles chiffres", () => {
   assert.doesNotMatch(affichage, /Sans visite/);
   assert.doesNotMatch(contrat, /\{ valeur: "sans-visite", libelle: "Sans visite" \}/);
-  assert.match(contrat, /\{ valeur: "sans-visite", libelle: "Sans activité" \}/);
   assert.doesNotMatch(bandeau, /Sites sans visite/);
-  assert.match(bandeau, /libelle="Sites sans activité"/);
   assert.doesNotMatch(accueil, /sans visite récente/);
   assert.doesNotMatch(causes, /"Les visites publiques ne sont pas comptées ici"/);
   assert.doesNotMatch(tableau, />Sans visite<|"Sans visite"/);

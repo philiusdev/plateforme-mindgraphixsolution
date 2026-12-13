@@ -22,7 +22,7 @@ import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { nonRenseigneAccorde } from "./console-pro";
 
-import type { Membre, Mesures, Site } from "./contrat";
+import type { Membre, Site } from "./contrat";
 
 export function displayDate(value: string | null) {
   return formaterDateAdmin(value);
@@ -93,11 +93,6 @@ export function Horodatage({ valeur, prefixe }: { valeur: string | null; prefixe
   );
 }
 
-/** La meme horloge, pour dater une lecture : « dernier relevé le … ». */
-export function displayHorodatage(value: string | null) {
-  return formaterDateAdmin(value);
-}
-
 const FORMAT_COMPACT = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Un nombre lisible, ou la marque de l'illisible — jamais un zero de remplacement. */
@@ -127,12 +122,6 @@ export const LIBELLES_ROLES: Record<NiveauAdministration, string> = {
   accounting: "Comptabilité",
   read_only: "Lecture seule",
 };
-
-/** « 12/34 » de sites joignables au dernier test, ou « — » si inconnu. */
-export function ratioSitesJoignables(mesures: Mesures) {
-  if (mesures.live_sites === null || mesures.total_sites === null) return "—";
-  return `${nombre(mesures.live_sites)}/${nombre(mesures.total_sites)}`;
-}
 
 /**
  * Verdict de disponibilite d'un site : un seul fait, celui du dernier test.

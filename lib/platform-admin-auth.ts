@@ -110,30 +110,6 @@ export async function roleAdministrationPlateforme(
 }
 
 /**
- * Verifie l'inscription d'une adresse avant d'envoyer un lien.
- *
- * Retiree avec la lecture directe du registre : `POST /v1/admin/connexion`
- * cote `mgs-vps` est la seule porte, avec la meme reponse pour une adresse
- * connue et inconnue (anti-enumeration). Sans requete a relayer, la console
- * ne peut donc rien confirmer : `false`, jamais une inscription supposee.
- */
-export async function emailInscritAuRegistre(
-  _email: string | null | undefined,
-): Promise<boolean> {
-  return false;
-}
-
-/**
- * Reponse unique renvoyee quand le registre ne connait pas l'adresse.
- *
- * Elle ne dit ni que le registre existe, ni qu'une inscription y est
- * possible : un refus d'acces qui explique la regle invite a la contourner.
- * Le constat precis reste dans les journaux serveur.
- */
-export const MESSAGE_ACCES_REFUSE =
-  "Accès refusé. Contactez un administrateur si vous pensez que vos accès devraient être actifs.";
-
-/**
  * Refus d'une session devenue inactive.
  *
  * `401` et non `403` : le client sait deja interpreter ce statut comme « la

@@ -129,10 +129,8 @@ test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est 
   assert.match(fichiers, /requirePlatformPermission\(request, "development\.edit"\)/);
   assert.match(fichiers, /roleAutorisePermission\(authorization\.role, "github\.manage"\)/);
   assert.match(fichiers, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
-  // Le parcours dossier local n'est pas encore porte : sa garde reste dans la console.
   const local = lireSource("../app/api/admin/development/local/route.ts");
   assert.match(local, /requirePlatformPermission\(request, "development\.edit"\)/);
-  assert.match(lireSource("../lib/dossiers-locaux.ts"), /if \(process\.env\.VERCEL\) return null;/);
   // La branche de collaboration, le masquage et la confirmation sont appliques
   // par mgs-vps, qui possede les tests correspondants.
   assert.match(interfaceComptes, /github\.com\/settings\/personal-access-tokens\/new/);
