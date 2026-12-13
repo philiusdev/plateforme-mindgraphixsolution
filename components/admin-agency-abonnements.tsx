@@ -16,7 +16,7 @@ import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
  * LA QUESTION QUE LES TROIS AUTRES ONGLETS NE POSENT PAS
  * ---------------------------------------------------------------------------
  * L'onglet catalogue dit, prestation par prestation, quelle formule la couvre.
- * L'onglet Facturation dit, formule par formule, combien d'abonnements elle
+ * L'onglet Argent dit, formule par formule, combien d'abonnements elle
  * porte, et gere ces abonnements. Aucun des deux ne dit de quelles prestations
  * UNE formule est faite — le sens inverse, qui est le seul qui engage
  * l'agence, parce que c'est lui qui promet au client ce qu'il a paye.
@@ -341,7 +341,7 @@ export function AdminAgencyAbonnements() {
     <PanneauConsole
       className={styles.panneau}
       titre="Ce que couvrent les formules"
-      description="Les forfaits se créent et les abonnements se gèrent dans l’onglet Facturation. Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
+      description="Les forfaits se créent et les abonnements se gèrent dans « Argent ». Cet écran répond à l’autre question, celle qui engage l’agence : quelles prestations du catalogue chaque formule promet, et qui la porte."
       actions={
         <Bouton type="button" variante="secondary" chargement={chargement} onClick={relire}>
           {chargement ? "Lecture en cours…" : "Actualiser"}
@@ -395,7 +395,7 @@ export function AdminAgencyAbonnements() {
           {couverture.formules.length === 0 ? (
             <EtatVide
               titre="Aucune formule dans la base"
-              description="C’est bien une absence et non une panne : la lecture a abouti et la table des formules est vide. Les forfaits se créent dans l’onglet Facturation." />
+              description="C’est bien une absence et non une panne : la lecture a abouti et la table des formules est vide. Les forfaits se créent dans « Argent »." />
           ) : (
             <div className={styles.formules}>
               {couverture.formules.map((formule) => {
@@ -512,7 +512,7 @@ export function AdminAgencyAbonnements() {
                                 reste,
                                 "autre dossier sur cette formule n’est pas listé ici",
                                 "autres dossiers sur cette formule ne sont pas listés ici",
-                              )} ; la liste complète des abonnements est dans l’onglet Facturation.
+                              )} ; la liste complète des abonnements est dans « Argent ».
                             </p>
                           ) : null}
                         </>

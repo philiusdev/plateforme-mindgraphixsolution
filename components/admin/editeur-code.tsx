@@ -2207,7 +2207,7 @@ export function EditeurCode({
       <div className={styles.boite} data-theme={themeSombre ? "dark" : "light"} ref={boite} tabIndex={-1}>
         <header className={styles.entete}>
           <div className={styles.titre}>
-            <h2 id="editeur-code-titre">Développement · {site.name}</h2>
+            <h2 id="editeur-code-titre">Code et mise en ligne · {site.name}</h2>
             <p>
               {branche ?? "Aucune branche"}
               {surBranchePrincipale ? " · l’enregistrement créera une branche dédiée" : ""}

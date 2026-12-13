@@ -961,7 +961,7 @@ export function AdminBillingPanel({
   if (!billing.disponible) {
     return (
       <PanneauConsole
-        titre="Facturation indisponible"
+        titre="Argent indisponible"
         description="La configuration de facturation ne peut pas être lue pour le moment.">
         <div className="notice warning" role="alert">
           <p>Les données de facturation sont indisponibles. La configuration peut être absente ou la lecture temporairement impossible.</p>

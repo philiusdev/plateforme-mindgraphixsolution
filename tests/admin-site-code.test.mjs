@@ -356,7 +356,7 @@ test("les actions de developpement sont journalisees", () => {
 });
 
 test("la fiche site ouvre un editeur de code dans une section dediee", () => {
-  assert.match(ficheSite, /id: "development", label: "Développement"/);
+  assert.match(ficheSite, /id: "development", label: "Code et mise en ligne"/);
   assert.match(ficheSite, /Ouvrir l’éditeur de code/);
   assert.match(ficheSite, /<EditeurCode/);
   assert.match(ficheSite, /canEdit=\{permissions\?\.development_edit === true\}/);
