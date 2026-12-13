@@ -317,7 +317,7 @@ export function PanneauAssistantProprietaire() {
       <header className={classesConsole.enteteSection}>
         <div className={classesConsole.titreLigne}>
           <div className={classesConsole.titreBloc}>
-            <span className={classesConsole.surtitre}>Assistant personnel · Philippe</span>
+            <span className={classesConsole.surtitre}>CONSOLE · Assistant personnel · Philippe</span>
             <h2 className={styles.titreTete}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true">
                 <path d="M12 3l1.9 5.7 5.7 1.9-5.7 1.9L12 18.2l-1.9-5.7-5.7-1.9 5.7-1.9L12 3z" />

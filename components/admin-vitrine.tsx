@@ -461,7 +461,7 @@ function ChampImage({
           {envoi ? "Envoi…" : "Envoyer une image"}
           <input
             id={fichierId}
-            type="file"
+            type="file" lang="fr"
             accept="image/jpeg,image/png,image/webp,image/avif"
             disabled={envoi}
             onChange={(event) => void choisirFichier(event)}
@@ -788,7 +788,7 @@ function EditeurJson({
           Importer un fichier
           <input
             id={fichierId}
-            type="file"
+            type="file" lang="fr"
             accept="application/json,.json"
             onChange={(event) => void importer(event)}
           />
@@ -1609,7 +1609,7 @@ function EditeurVitrine({
               <label className={styles.boutonFichier}>
                 {envoi ? "Envoi…" : "Ajouter une image"}
                 <input
-                  type="file"
+                  type="file" lang="fr"
                   accept="image/jpeg,image/png,image/webp,image/avif"
                   onChange={(event) => void envoyerImage(event)}
                   disabled={envoi}

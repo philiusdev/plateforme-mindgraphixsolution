@@ -569,6 +569,7 @@ export function AccueilConsole({
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
+            <p className="eyebrow">CONSOLE · AUJOURD’HUI</p>
             <h2>Aujourd’hui</h2>
             <p className={styles.dateJour} suppressHydrationWarning>{dateJour}</p>
             <p>{resumePlateforme}</p>

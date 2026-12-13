@@ -1059,6 +1059,31 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   }
 }
 
+/* Liste des espaces : a 1280 px, la barre laterale laisse environ 980 px au
+   contenu et le tableau six colonnes en nowrap depasse, colonne d'action
+   hors champ. Les cartes du meme patron ui-data-card prennent le relais
+   tot pour cette liste seule ; meme rendu de cellule, handlers et tris
+   inchanges. La vue « Projets et sites » de l'ecran Sites est deja en
+   cartes (grilleCartes de panneau-sites.module.css). */
+@media (max-width: 1280px) {
+  .tableau-espaces-cartes > .ui-tableau--cartes > .table-wrap {
+    display: none;
+  }
+
+  .tableau-espaces-cartes > .ui-tableau--cartes > .ui-card-list {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+
+  /* En cellule, les details secondaires (slug, responsable, adresse d'un
+     site lie) s'empilent grace a la regle `td small` ; en carte, le meme
+     rendu les rejoue en flux inline : on leur rend l'empilement. */
+  .tableau-espaces-cartes .ui-data-card small {
+    display: block;
+    margin-top: 5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-tabs *,
   .ui-drawer-overlay *,

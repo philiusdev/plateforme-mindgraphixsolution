@@ -608,7 +608,7 @@ export function PanneauPreuvesPaiement({
             <label htmlFor="comptoir-fichier">Fichier justificatif (JPEG, PNG ou PDF, 5 Mo maximum)</label>
             <input
               id="comptoir-fichier"
-              type="file"
+              type="file" lang="fr"
               accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
               disabled={!peutGerer || comptoirOccupe}
               onChange={(evenement) => {

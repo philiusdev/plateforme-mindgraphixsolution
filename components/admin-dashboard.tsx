@@ -2093,6 +2093,15 @@ export function AdminDashboard({
             className={styles.logoConsole}
             aria-hidden="true"
           />
+          <Image
+            src="/images/logo-mark-clair.png"
+            alt=""
+            width={368}
+            height={400}
+            priority
+            className={styles.logoConsoleClair}
+            aria-hidden="true"
+          />
           <div>
             <strong>MindGraphixSolution</strong>
           </div>
@@ -2103,6 +2112,7 @@ export function AdminDashboard({
           className={styles.boutonSections}
           aria-expanded={feuilleSections}
           aria-controls="navigation-sections"
+          title={feuilleSections ? "Fermer la liste des sections" : "Toutes les sections"}
           onClick={() => setFeuilleSections((ouverte) => !ouverte)}>
           <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
             {feuilleSections ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
