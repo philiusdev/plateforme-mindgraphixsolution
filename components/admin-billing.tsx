@@ -257,6 +257,7 @@ const ID_LIGNE_REGLAGES = true;
 type Operation =
   | { genre: "resilier"; id: string; nom: string; offre: string }
   | { genre: "encaisser"; id: string; numero: string; montant: string }
+  | { genre: "relancer"; facture: Facture }
   | { genre: "couper_acces" };
 
 /**
@@ -601,6 +602,12 @@ const TEXTES_OPERATION: Record<Operation["genre"], { titre: string; description:
       "La facture sera marquée payée, avec la date du jour. L’encaissement sera inscrit au registre d’administration : il vaut déclaration de l’administrateur, pas preuve bancaire.",
     valider: "Marquer la facture payée",
   },
+  relancer: {
+    titre: "Relancer le paiement d’une facture",
+    description:
+      "Un e-mail de relance sera envoyé au client pour cette facture. Vérifiez que le règlement n’a pas déjà été reçu avant de confirmer.",
+    valider: "Envoyer la relance",
+  },
   couper_acces: {
     titre: "Bloquer l’accès des espaces sans abonnement",
     description:
@@ -619,6 +626,7 @@ export function AdminBillingPanel({
   onActionCorps,
   onReessayer,
   factureEpingleeId = null,
+  rechercheFacturesEpinglee = null,
 }: {
   billing: Facturation;
   espaces: Espace[];
@@ -640,6 +648,8 @@ export function AdminBillingPanel({
   ) => Promise<{ ok: true; corps: Record<string, unknown> | null } | { ok: false; corps: null }>;
   /** Facture designee par la recherche globale, quand elle est dans la page affichee. */
   factureEpingleeId?: string | null;
+  /** Numero de la facture epinglee par la recherche globale : il amorce la recherche serveur des impayees. */
+  rechercheFacturesEpinglee?: string | null;
 }) {
   const [espaceChoisi, setEspaceChoisi] = useState<{ id: string; nom: string } | null>(null);
   const [planId, setPlanId] = useState("");
@@ -671,8 +681,19 @@ export function AdminBillingPanel({
    * l'ecran garde donc les resultats de la recherche precedente au lieu de
    * retomber sur la page non filtree du tableau de bord.
    */
-  const [saisieFactures, setSaisieFactures] = useState("");
+  const [saisieFactures, setSaisieFactures] = useState(rechercheFacturesEpinglee ?? "");
   const [rechercheFactures, setRechercheFactures] = useState("");
+  // Une facture epinglee apres le montage (recherche globale alors que
+  // l'onglet Facturation est deja ouvert) amorce a nouveau la saisie : le
+  // debounce existant en fait la recherche serveur, au lieu du seul
+  // surlignage de la page courante.
+  const epingleePrecedente = useRef<string | null>(null);
+  useEffect(() => {
+    if (rechercheFacturesEpinglee && epingleePrecedente.current !== rechercheFacturesEpinglee) {
+      epingleePrecedente.current = rechercheFacturesEpinglee;
+      setSaisieFactures(rechercheFacturesEpinglee);
+    }
+  }, [rechercheFacturesEpinglee]);
   const rechercheFacturesActive =
     normaliserRechercheFactures(saisieFactures) !== "" || rechercheFactures !== "";
   /**
@@ -1003,6 +1024,9 @@ export function AdminBillingPanel({
           paid_at: new Date().toISOString(),
         });
       }
+      if (operation.genre === "relancer") {
+        await relancerFacture(operation.facture);
+      }
       if (operation.genre === "couper_acces") {
         await ecrire({ kind: "billing_settings", id: ID_LIGNE_REGLAGES, require_active_subscription: true });
       }
@@ -1048,7 +1072,7 @@ export function AdminBillingPanel({
               },
               {
                 cle: "offre",
-                titre: "Offre",
+                titre: "Forfait",
                 rendu: (a) =>
                   a.plan ? (
                     <>
@@ -1058,7 +1082,7 @@ export function AdminBillingPanel({
                       </small>
                     </>
                   ) : (
-                    <span className="muted">Aucune offre</span>
+                    <span className="muted">Aucun forfait</span>
                   ),
               },
               {
@@ -1174,6 +1198,9 @@ export function AdminBillingPanel({
       </PanneauConsole>
 
       <div className="panel-grid">
+      {/* Reste nomme : le selecteur du comptoir suit la page courante des
+          impayees ; y brancher sa propre recherche serveur des impayees
+          (meme endpoint/page que la liste factures_q) est un lot separe. */}
       <PanneauPreuvesPaiement peutGerer={peutGerer} facturesImpayees={factures} />
 
       <PanneauConsole titre="Encaissement" description={billing.situation?.message}>
@@ -1226,11 +1253,11 @@ export function AdminBillingPanel({
           onSubmit={async (event) => {
             event.preventDefault();
             if (offreObsolete) {
-              avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
+              avertir("Ce forfait n’est plus au catalogue. Choisissez un forfait actif.");
               return;
             }
             if (!espaceChoisi || !planId) {
-              avertir("Choisissez un espace et une offre.");
+              avertir("Choisissez un espace et un forfait.");
               return;
             }
             const ok = await ecrire({
@@ -1257,7 +1284,7 @@ export function AdminBillingPanel({
             aScroller={amene}
           />
 
-          <label htmlFor="billing-plan">Offre</label>
+          <label htmlFor="billing-plan">Forfait</label>
           <select id="billing-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">—</option>
             {offres.map((p) => (
@@ -1292,11 +1319,11 @@ export function AdminBillingPanel({
           onSubmit={async (event) => {
             event.preventDefault();
             if (offreObsolete) {
-              avertir("Cette offre n’est plus au catalogue. Choisissez une offre active.");
+              avertir("Ce forfait n’est plus au catalogue. Choisissez un forfait actif.");
               return;
             }
             if (!espaceChoisi || !planId) {
-              avertir("Choisissez un espace et une offre à facturer.");
+              avertir("Choisissez un espace et un forfait à facturer.");
               return;
             }
             if (fin < debut) {
@@ -1346,7 +1373,7 @@ export function AdminBillingPanel({
             aScroller={false}
           />
 
-          <label htmlFor="invoice-plan">Offre facturée</label>
+          <label htmlFor="invoice-plan">Forfait facturé</label>
           <select id="invoice-plan" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">—</option>
             {offres.map((p) => (
@@ -1388,6 +1415,7 @@ export function AdminBillingPanel({
       <AdminBillingFormules peutGerer={peutGerer} />
 
       <PanneauConsole
+        id="factures-impayees"
         titre="Factures d’abonnement impayées"
         description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
@@ -1541,7 +1569,7 @@ export function AdminBillingPanel({
                           ? undefined
                           : "Lecture seule : la relance exige le droit de facturation."
                       }
-                      onClick={() => void relancerFacture(f)}
+                      onClick={() => setOperation({ genre: "relancer", facture: f })}
                     >
                       {relanceEnCoursId === f.id ? "Relance en cours…" : "Relancer"}
                     </Bouton>
@@ -1606,10 +1634,14 @@ export function AdminBillingPanel({
         ouvert={operation !== null}
         titre={operation?.genre === "resilier"
           ? `Résilier l’abonnement de « ${operation.nom} » ?`
-          : operation ? TEXTES_OPERATION[operation.genre].titre : ""}
+          : operation?.genre === "relancer"
+            ? `Relancer la facture « ${operation.facture.number} » ?`
+            : operation ? TEXTES_OPERATION[operation.genre].titre : ""}
         description={operation?.genre === "resilier"
           ? `${operation.offre} · ${TEXTES_OPERATION.resilier.description}`
-          : operation ? TEXTES_OPERATION[operation.genre].description : undefined}
+          : operation?.genre === "relancer"
+            ? `${operation.facture.tenant?.name ?? nomDe(operation.facture.tenant_id)} · ${montant(operation.facture.amount_cents, operation.facture.currency)} · ${TEXTES_OPERATION.relancer.description}`
+            : operation ? TEXTES_OPERATION[operation.genre].description : undefined}
         libelleConfirmer={operation ? TEXTES_OPERATION[operation.genre].valider : undefined}
         ton="rouge"
         enCours={enCours || busy}

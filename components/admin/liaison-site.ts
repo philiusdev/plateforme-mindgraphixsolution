@@ -19,7 +19,8 @@
  *      le deploiement donne son URL reelle au site) ;
  *   2. pas de projet Vercel — deployer (reprise), ou lier le projet detecte ;
  *   3. pas de depot GitHub — lier le depot detecte, sinon la fiche ;
- *   4. ne repond pas avec un projet lie — redeployer directement.
+ *   4. ne repond pas, ou dernier deploiement en erreur, avec un projet lie —
+ *      redeployer directement.
  *
  * Une seule action primaire par ligne : la premiere de cette liste que le
  * role de l'operateur autorise, rendue executable (`propositionsExecutables`
@@ -219,7 +220,7 @@ export function propositionsSite(site: Site): PropositionSite[] {
   if (!aDepot) {
     propositions.push({ kind: "depot", libelle: LIBELLES_PROPOSITIONS.depot });
   }
-  if (site.joignable === "injoignable" && aProjetVercel) {
+  if ((site.joignable === "injoignable" || site.deploiement?.statut === "error") && aProjetVercel) {
     propositions.push({ kind: "redeployer", libelle: LIBELLES_PROPOSITIONS.redeployer });
   }
   return propositions;

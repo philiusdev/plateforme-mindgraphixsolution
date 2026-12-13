@@ -419,6 +419,11 @@ export function AdminDashboard({
   // Recherche globale : demande d'agence visee par id, et terme a appliquer
   // a la vue d'activite des clients.
   const [demandeAgenceRechercheId, setDemandeAgenceRechercheId] = useState<string | null>(null);
+  // Clic accueil « clients en attente de votre reponse » : incremente a chaque
+  // clic, la file agence rouvre filtree meme si le filtre venait d'etre retire.
+  const [demandeAgenceAttenteNonce, setDemandeAgenceAttenteNonce] = useState(0);
+  // Section de fiche visee par une alerte (deploiement en echec : `development`).
+  const [sectionSiteRecherche, setSectionSiteRecherche] = useState<"development" | null>(null);
   // Client vise depuis une alerte : le panneau clients ouvre sa fiche par user_id.
   const [clientCible, setClientCible] = useState<{ userId: string; libelle?: string } | null>(null);
   const [termeActiviteRecherche, setTermeActiviteRecherche] = useState("");
@@ -657,6 +662,7 @@ export function AdminDashboard({
   function ouvrirCibleAlerte(cible: CibleAlerte) {
     if (cible.famille === "site") {
       setSiteRechercheId(cible.id);
+      setSectionSiteRecherche(cible.section ?? null);
       patcherSites({ saisie: cible.libelle ?? "", etat: "", archive: "tous", page: 1 });
       naviguerVersOnglet("sites");
       return;
@@ -683,6 +689,7 @@ export function AdminDashboard({
     controleurRecherche.current = null;
     setSelectionDemandeRecherche(null);
     setSiteRechercheId(null);
+    setSectionSiteRecherche(null);
     setEspaceRechercheId(null);
     setDemandeAgenceRechercheId(null);
     setClientCible(null);
@@ -2294,6 +2301,12 @@ export function AdminDashboard({
             onReessayer={rafraichir}
             onFiltrerSites={filtrerSitesEtOuvrir}
             onOuvrirSupport={(vue) => naviguerVersOnglet("support", vue)}
+            onOuvrirAttenteReponse={() => {
+              setDemandeAgenceRechercheId(null);
+              setDemandeAgenceAttenteNonce((valeur) => valeur + 1);
+              naviguerVersOnglet("agency");
+            }}
+            onVoirFacturesImpayees={() => allerSection("billing", "factures-impayees")}
             onExporterRapport={exporterRapportSante}
             onOuvrirFicheSite={(siteId, nom) =>
               ouvrirCibleAlerte({ famille: "site", id: siteId, libelle: nom })}
@@ -2322,6 +2335,7 @@ export function AdminDashboard({
           <PanneauSites
             sites={sites.lignes}
             siteRechercheId={siteRechercheId}
+            sectionSiteRecherche={sectionSiteRecherche}
             onSiteRechercheOuvert={() => setSiteRechercheId(null)}
             espaceRechercheId={espaceRechercheId}
             onEspaceRechercheOuvert={() => setEspaceRechercheId(null)}
@@ -2396,7 +2410,7 @@ export function AdminDashboard({
       */}
       {onglet === "clients" && (
         <PanneauOnglet id="clients" occupe={false}>
-          <PanneauClients clientCible={clientCible} />
+          <PanneauClients clientCible={clientCible} onOuvrirDossier={ouvrirDossier} />
         </PanneauOnglet>
       )}
 
@@ -2517,6 +2531,14 @@ export function AdminDashboard({
                   ? `La demande de ${devis.name} a été transférée à l’agence. Émettez un devis puis enregistrez son acceptation pour créer le contrat.`
                   : `La demande de ${devis.name} a été transférée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.`,
               );
+              // La demande agence creee (`request_id` du relais, relu tel
+              // quel) s'epingle comme celle d'une alerte ou d'une recherche :
+              // l'operateur arrive sur la carte creee, pas sur un toast seul.
+              const demandeCreeeId = typeof resultat.corps?.request_id === "string" ? resultat.corps.request_id : null;
+              if (demandeCreeeId) {
+                setDemandeAgenceRechercheId(demandeCreeeId);
+                naviguerVersOnglet("agency");
+              }
               return true;
             }}
             onArchiverDevis={(devis, archive) =>
@@ -2601,6 +2623,7 @@ export function AdminDashboard({
             peutFacturer={roleAutorisePermission(dashboard.admin_role, "billing.manage")}
             peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
             demandeRechercheId={demandeAgenceRechercheId}
+            clientAttendReponseNonce={demandeAgenceAttenteNonce}
           />
         </PanneauOnglet>
       )}

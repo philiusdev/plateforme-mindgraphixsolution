@@ -48,7 +48,7 @@ test("cloche : chaque alerte offre un bouton cliquable vers sa cible, avec un re
   // Le meme geste depuis la ligne et depuis le bouton : une seule fonction.
   assert.match(panneau, /function ouvrir\(notification: Notification\)/);
   // La cible du serveur est validee avant usage, jamais crue telle quelle.
-  assert.match(panneau, /cible: lireCibleAlerte\(alerte\.cible\)/);
+  assert.match(panneau, /const cibleLue = lireCibleAlerte\(alerte\.cible\);/);
 });
 
 test("cloche : le parent cable onOuvrirCible sur la profondeur de chaque dossier", () => {

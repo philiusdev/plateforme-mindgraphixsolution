@@ -32,7 +32,7 @@ import {
   type NomIcone,
   type TonKpi,
 } from "./console-ui";
-import type { Mesures, Tab } from "./contrat";
+import { lireCompteurAttenteReponse, type Mesures, type Tab } from "./contrat";
 
 type EntreeJournal = {
   id: string;
@@ -147,6 +147,8 @@ export function AccueilConsole({
   onReessayer,
   onFiltrerSites,
   onOuvrirSupport,
+  onOuvrirAttenteReponse,
+  onVoirFacturesImpayees,
   onExporterRapport,
   onOuvrirFicheSite,
 }: {
@@ -161,6 +163,10 @@ export function AccueilConsole({
   onFiltrerSites?: (etat: string) => void;
   /** Ouvre le support directement sur la file nommee. */
   onOuvrirSupport?: (vue: "demandes" | "tickets") => void;
+  /** Ouvre la file agence filtree sur les clients qui attendent une reponse. */
+  onOuvrirAttenteReponse?: () => void;
+  /** Ouvre l'onglet Argent ancre sur le panneau des factures impayees. */
+  onVoirFacturesImpayees?: () => void;
   onExporterRapport?: () => void;
   /** Epingle un site par son identifiant et ouvre sa fiche (diagnostic de sante). */
   onOuvrirFicheSite?: (siteId: string, nom?: string) => void;
@@ -252,6 +258,10 @@ export function AccueilConsole({
   const operationsEchouees = voirSites ? mesures?.failed_operations ?? null : null;
   const demandesOuvertes = voirSupport ? mesures?.open_leads ?? null : null;
   const ticketsOuverts = voirSupport ? mesures?.open_tickets ?? null : null;
+  // Compteur additif du backend (lot parallele) : absent ou non numerique,
+  // `null` et la ligne reste masquee — jamais un zero invente. La ligne ne
+  // vise que la file agence, donc elle exige l'acces a son onglet.
+  const clientsAttenteReponse = acces("agency") ? lireCompteurAttenteReponse(mesures) : null;
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
@@ -333,9 +343,14 @@ export function AccueilConsole({
       detail:
         "Une opération de site a échoué ou n’a réussi que partiellement (30 derniers jours). "
         + "La cloche mène à la fiche concernée.",
+      // Meme patron que les sites injoignables (`filtrerSitesEtOuvrir`) : la
+      // recherche et la vue archives sont remises a zero avant d'ouvrir la
+      // liste. Aucun etat serveur ne filtre les operations echouees — en
+      // inventer un validerait un refus 400 cote mgs — donc l'ouverture
+      // repartee par ce patron reste le geste borne derriere cette ligne.
       action: {
-        libelle: "Voir les sites",
-        onClick: () => onNaviguer("sites"),
+        libelle: "Examiner les sites",
+        onClick: () => (onFiltrerSites ? onFiltrerSites("") : onNaviguer("sites")),
       },
     });
   }
@@ -395,6 +410,19 @@ export function AccueilConsole({
       action: {
         libelle: "Voir les demandes",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("demandes") : onNaviguer("support")),
+      },
+    });
+  }
+  if (clientsAttenteReponse !== null && clientsAttenteReponse > 0) {
+    lignesTraitement.push({
+      id: "clients-attente-reponse",
+      ton: "orange",
+      icone: "agence",
+      texte: compter(clientsAttenteReponse, "client en attente de votre réponse", "clients en attente de votre réponse"),
+      detail: "Des clients attendent une réponse de l’agence.",
+      action: {
+        libelle: "Voir ces demandes",
+        onClick: () => (onOuvrirAttenteReponse ? onOuvrirAttenteReponse() : onNaviguer("agency")),
       },
     });
   }
@@ -471,7 +499,10 @@ export function AccueilConsole({
       icone: "facture",
       texte: compter(facturesImpayees, "facture impayée", "factures impayées"),
       detail: "Un règlement ou une relance est attendu.",
-      action: { libelle: "Voir les factures", onClick: () => onNaviguer("billing") },
+      action: {
+        libelle: "Voir les factures",
+        onClick: () => (onVoirFacturesImpayees ? onVoirFacturesImpayees() : onNaviguer("billing")),
+      },
     });
   }
 

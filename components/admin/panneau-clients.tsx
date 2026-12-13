@@ -297,6 +297,7 @@ function paginationLue(corps: unknown, tailleDemandee: number): ListeClients | n
 
 export function PanneauClients({
   clientCible = null,
+  onOuvrirDossier,
 }: {
   /**
    * Client vise depuis une alerte (« Nouveau client inscrit ») : la fiche
@@ -304,6 +305,8 @@ export function PanneauClients({
    * a chaque clic : re-cliquer la meme alerte rouvre la fiche fermee.
    */
   clientCible?: { userId: string; libelle?: string } | null;
+  /** Ouvre demarche ou ticket de la fiche dans sa file (callback du dashboard). */
+  onOuvrirDossier?: (famille: "devis" | "tickets", id: string) => void;
 } = {}) {
   const [rechercheServeur, setRechercheServeur] = useState("");
   const [segment, setSegment] = useState<SegmentClient>(SEGMENT_CLIENT_DEFAUT);
@@ -688,7 +691,7 @@ export function PanneauClients({
           </>
         )}
       </PanneauConsole>
-      <FicheClient client={ficheClient} onClose={() => setFicheClient(null)} />
+      <FicheClient client={ficheClient} onClose={() => setFicheClient(null)} onOuvrirDossier={onOuvrirDossier} />
     </section>
   );
 }

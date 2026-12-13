@@ -152,7 +152,8 @@ export function PanneauFacturation({
       {factureEpingleeAbsente && factureEpinglee ? (
         <p className="notice warning" role="status">
           Facture « {factureEpinglee.numero} » cherchée depuis la recherche globale : elle
-          n’apparaît pas dans les factures impayées affichées ici. Si elle est payée, elle reste
+          n’apparaît pas dans la page du tableau de bord — la recherche des impayées
+          ci-dessous est amorcée sur son numéro. Si elle est payée, elle reste
           visible dans la fiche de l’espace{factureEpinglee.espaceNom ? ` « ${factureEpinglee.espaceNom} »` : ""}.
         </p>
       ) : null}
@@ -233,7 +234,8 @@ export function PanneauFacturation({
           onAction={onAction}
           onActionCorps={onActionCorps}
           onReessayer={onReessayer}
-          factureEpingleeId={factureEpingleeAffichee ? factureEpinglee?.id ?? null : null}
+          factureEpingleeId={factureEpinglee?.id ?? null}
+          rechercheFacturesEpinglee={factureEpinglee?.numero ?? null}
         />
       ) : null}
     </div>

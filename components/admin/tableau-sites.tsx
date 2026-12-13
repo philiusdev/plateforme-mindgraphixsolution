@@ -143,6 +143,8 @@ export type ProjetCree = {
 export type PropsPanneauSites = {
   sites: Site[];
   siteRechercheId: string | null;
+  /** Section de fiche visee par une alerte (deploiement en echec) sur le site cherche. */
+  sectionSiteRecherche?: SectionFicheSite | null;
   onSiteRechercheOuvert: () => void;
   espaceRechercheId: string | null;
   onEspaceRechercheOuvert: () => void;
@@ -432,6 +434,7 @@ export function PanneauSites({
   confirmer,
   onNavigate,
   siteRechercheId,
+  sectionSiteRecherche = null,
   onSiteRechercheOuvert,
   espaceRechercheId,
   onEspaceRechercheOuvert,
@@ -484,6 +487,19 @@ export function PanneauSites({
   const [synchronisationVercelParSite, setSynchronisationVercelParSite] = useState<Record<string, boolean>>({});
   const [siteFiche, setSiteFiche] = useState<Site | null>(null);
   const [sectionFicheDemandee, setSectionFicheDemandee] = useState<SectionFicheSite | null>(null);
+  // Meme patron que la vue espaces ci-dessus : une section visee par une
+  // alerte s'applique une fois au site cherche, puis le suivi se rearme —
+  // re-cliquer la meme alerte apres fermeture la reapplique.
+  const [sectionRechercheTraitee, setSectionRechercheTraitee] = useState<string | null>(null);
+  const cleSectionRecherche = sectionSiteRecherche && siteRechercheId
+    ? `${siteRechercheId}:${sectionSiteRecherche}`
+    : null;
+  if (cleSectionRecherche && sectionRechercheTraitee !== cleSectionRecherche) {
+    setSectionRechercheTraitee(cleSectionRecherche);
+    setSectionFicheDemandee(sectionSiteRecherche);
+  } else if (!cleSectionRecherche && sectionRechercheTraitee !== null) {
+    setSectionRechercheTraitee(null);
+  }
   // Meme montage que le registre et l'onglet Clients : une seule fiche client
   // dans le panneau, ouverte par la liste des espaces sur son responsable.
   const [ficheClientResponsable, setFicheClientResponsable] = useState<CibleFicheClient | null>(null);

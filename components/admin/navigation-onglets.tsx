@@ -22,7 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter } from "./affichage";
-import { PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
+import { lireCompteurAttenteReponse, PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
@@ -144,6 +144,17 @@ export function compteursOnglets(mesures: Mesures | null): Partial<Record<Tab, C
         tickets > 0 ? compter(tickets, "ticket ouvert", "tickets ouverts") : null,
         demandes > 0 ? compter(demandes, "demande ouverte", "demandes ouvertes") : null,
       ].filter(Boolean).join(", "),
+    };
+  }
+  // Meme compteur que la ligne d'accueil : champ absent = aucun badge, jamais
+  // un zero affiche. La famille Argent (`billing` + `agency`) le somme via
+  // `compteurFamille`, sans systeme de badge nouveau.
+  const attenteReponse = lireCompteurAttenteReponse(mesures);
+  if (attenteReponse !== null && attenteReponse > 0) {
+    compteurs.agency = {
+      valeur: attenteReponse,
+      ton: "orange",
+      libelle: compter(attenteReponse, "client en attente de votre réponse", "clients en attente de votre réponse"),
     };
   }
   return compteurs;

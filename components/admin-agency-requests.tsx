@@ -441,6 +441,23 @@ function peutEtreLivree(demande: Demande) {
 }
 
 /**
+ * Raison pour laquelle « Creer un devis » n'est pas propose, ou `null` quand
+ * le bouton est affiche (ou la demande close, qui dit deja son etat). Meme
+ * patron que `raisonBlocage` : la cause s'affiche en texte, jamais un bouton
+ * absent sans explication.
+ */
+function raisonCreationDevis(demande: Demande): string | null {
+  if (estClose(demande.status)) return null;
+  if (demande.formation_initiale_incluse) {
+    return "Créer un devis est indisponible : la formation initiale est incluse.";
+  }
+  if (demande.status === "en_cours") {
+    return "Créer un devis est indisponible : la demande est déjà en cours.";
+  }
+  return null;
+}
+
+/**
  * Rang dans la file. Ce n'est pas l'ordre d'insertion de la base, c'est
  * « ce qui attend l'agent, du plus bloquant au moins urgent » :
  *
@@ -1248,6 +1265,7 @@ export function AdminAgencyRequests({
   peutGerer = true,
   peutGererSuivi = true,
   demandeRechercheId = null,
+  clientAttendReponseNonce = 0,
   onDevisCree,
 }: {
   /** Faux = lecture seule : toute transition (et l'archivage) exige `agency.manage` (PATCH des routes demandes). */
@@ -1266,6 +1284,12 @@ export function AdminAgencyRequests({
    * dans la file et ouverte, meme hors de la page affichee.
    */
   demandeRechercheId?: string | null;
+  /**
+   * Incremente a chaque clic sur la ligne d'accueil « clients en attente de
+   * votre reponse » : la file rouvre filtree `clientAttendReponse`, meme si
+   * l'operateur venait de decocher ce filtre a la main.
+   */
+  clientAttendReponseNonce?: number;
 } = {}) {
   const idFiltres = useId();
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
@@ -1305,6 +1329,7 @@ export function AdminAgencyRequests({
   // affichee meme si la page courante ne la contient pas.
   const [demandeEpinglee, setDemandeEpinglee] = useState<Demande | null>(null);
   const demandeEpingleeTraitee = useRef<string | null>(null);
+  const attenteReponseTraitee = useRef(0);
 
   const { messages, ajouter, retirer } = useFileMessages();
   const { demande: confirmation, enCours: confirmationEnCours, demander, fermer, confirmer } = useConfirmation();
@@ -1457,6 +1482,27 @@ export function AdminAgencyRequests({
     })();
     return () => arret.abort();
   }, [demandeRechercheId, ajouter]);
+
+  // Ligne d'accueil « clients en attente de votre reponse » : meme remise a
+  // zero des filtres que l'ouverture epinglee, puis le filtre serveur
+  // `clientAttendReponse` existant — la file arrive filtree, sans nouvel
+  // appel ni nouveau parametre.
+  useEffect(() => {
+    if (!clientAttendReponseNonce || attenteReponseTraitee.current === clientAttendReponseNonce) return;
+    attenteReponseTraitee.current = clientAttendReponseNonce;
+    setDemandeEpinglee(null);
+    setOnglet("toutes");
+    setFiltres((actuels) => ({
+      ...actuels,
+      archive: "actifs",
+      q: "",
+      statut: "",
+      depuis: "",
+      jusqua: "",
+      clientAttendReponse: true,
+      page: 1,
+    }));
+  }, [clientAttendReponseNonce]);
 
   // Horloge figee au rendu : sans cela, l'anciennete changerait sous les yeux
   // de l'agent a chaque action.
@@ -2112,6 +2158,7 @@ export function AdminAgencyRequests({
               : demandes.map((demande) => demande.id)}>
           {visibles.map((demande) => {
             const motif = raisonBlocage(demande);
+            const raisonDevis = raisonCreationDevis(demande);
             const livrable = peutEtreLivree(demande);
             const close = estClose(demande.status);
             const ouverte = estOuverte(demande.status);
@@ -2175,6 +2222,10 @@ export function AdminAgencyRequests({
                   </p>
                 ) : null}
 
+                {/* Premiere action de la carte : repondre au client avant les
+                    transitions de statut, meme composant et meme tiroir. */}
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id} />
+
                 {!statutConnu(demande.status) ? (
                   <p className="notice warning">
                     Statut « {demande.status} » hors vocabulaire : aucune transition n’est
@@ -2188,6 +2239,8 @@ export function AdminAgencyRequests({
                       <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaireDevis(demande)}>
                         Créer un devis
                       </Bouton>
+                    ) : raisonDevis ? (
+                      <span className="muted">{raisonDevis}</span>
                     ) : null}
                     {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
                       <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
@@ -2301,8 +2354,6 @@ export function AdminAgencyRequests({
                     onReessayer={() => void lireSuivi(demande.id)}
                   />
                 </Drawer>
-
-                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id} />
               </div>
             );
           })}

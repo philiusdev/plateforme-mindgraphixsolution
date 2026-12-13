@@ -33,7 +33,7 @@ test("routage : client ouvre la fiche de l'utilisateur vise, pas un onglet vague
   assert.match(dashboard, /cible\.famille === "client"/);
   assert.match(dashboard, /setClientCible\(\{ userId: cible\.id, libelle: cible\.libelle \}\)/);
   assert.match(dashboard, /naviguerVersOnglet\("clients"\)/);
-  assert.match(dashboard, /<PanneauClients clientCible=\{clientCible\} \/>/);
+  assert.match(dashboard, /<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} \/>/);
   assert.match(panneauClients, /setFicheClient\(\{ userId: clientCible\.userId, libelle: clientCible\.libelle \}\)/);
 });
 
