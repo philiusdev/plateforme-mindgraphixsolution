@@ -14,7 +14,7 @@ export default function Introuvable() {
             reprendre votre travail.
           </p>
           <div className="actions" style={{ justifyContent: "center" }}>
-            <Link className="ui-bouton" href="/">
+            <Link className="ui-bouton" href="/" style={{ minHeight: "44px" }}>
               Retour au centre de contrôle
             </Link>
           </div>
