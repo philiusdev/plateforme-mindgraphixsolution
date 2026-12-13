@@ -57,12 +57,13 @@ test("l'accueil pousse la ligne clients en attente vers la file filtree existant
 
 test("les badges Messages et Argent consomment les memes compteurs que l'accueil", () => {
   // Messages : tickets + devis vitrine + demandes d'agence en attente, une
-  // seule source (`lireCompteurMessagesEnAttente`), jamais le badge agence
-  // separe qui laissait Messages a zero pendant l'attente.
+  // seule source (`lireCompteurMessagesEnAttente`) — le badge agence du lot
+  // devis compte les devis envoyes, jamais les demandes d'agence en attente.
   assert.match(navigation, /lireCompteurMessagesEnAttente\(mesuresDuRole\)/);
   assert.match(navigation, /compteurs\.support = \{/);
   assert.match(navigation, /"message client en attente", "messages clients en attente"/);
-  assert.doesNotMatch(navigation, /compteurs\.agency = \{/);
+  assert.match(navigation, /compteurs\.agency = \{/);
+  assert.match(navigation, /"devis envoyé", "devis envoyés"/);
   // Argent : le total des factures d'abonnement impayees, passe par le
   // tableau de bord depuis la section facturation deja lue.
   assert.match(navigation, /compteurs\.billing = \{/);

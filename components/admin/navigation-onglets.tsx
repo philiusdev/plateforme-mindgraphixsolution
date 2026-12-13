@@ -22,7 +22,7 @@ import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 import { compter } from "./affichage";
-import { lireCompteurMessagesEnAttente, PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
+import { lireAgregatsDevis, lireCompteurMessagesEnAttente, PERMISSION_PAR_ONGLET, TABS, famillesVisibles, type EtatFacturation, type Mesures, type Tab } from "./contrat";
 import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
@@ -148,6 +148,9 @@ export function compteursOnglets(
         agency_waiting_replies: roleAutorisePermission(role, "agency.view")
           ? mesures.agency_waiting_replies
           : null,
+        quotes_envoye_count: roleAutorisePermission(role, "agency.view")
+          ? mesures.quotes_envoye_count
+          : null,
       }
     : mesures;
   const compteurs: Partial<Record<Tab, CompteurOnglet>> = {};
@@ -180,6 +183,20 @@ export function compteursOnglets(
       valeur: total,
       ton: "orange",
       libelle: compter(total, "facture d’abonnement impayée", "factures d’abonnement impayées"),
+    };
+  }
+  // Meme patron que ci-dessus, meme source (`compteursOnglets` puis
+  // `compteurFamille`) : les devis envoyes en attente de reponse du client,
+  // sur le seul onglet agence. Champ absent ou nul = aucun badge. Les factures
+  // de prestation echues ne rejoignent pas ce compteur : leur ligne dediee
+  // vit sur l'accueil, et le badge Argent garde son perimetre « factures
+  // d'abonnement ».
+  const devisEnvoyes = lireAgregatsDevis(mesuresDuRole).quotes_envoye_count;
+  if (devisEnvoyes !== null && devisEnvoyes > 0) {
+    compteurs.agency = {
+      valeur: devisEnvoyes,
+      ton: "orange",
+      libelle: compter(devisEnvoyes, "devis envoyé", "devis envoyés"),
     };
   }
   return compteurs;
