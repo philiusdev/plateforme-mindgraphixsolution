@@ -274,13 +274,20 @@ export function CentreNotifications({
         ) {
           throw new Error("La réponse du centre de notifications est invalide.");
         }
-        const notifications = payload.notifications.map((alerte) => ({
-          ...alerte,
-          severite: lireSeverite(alerte.severite),
-          // La cible est validee ici, comme la severite : une cle d'objet
-          // inventee par le serveur gagne alors un filtre, jamais une fiche.
-          cible: lireCibleAlerte(alerte.cible),
-        }));
+        const notifications = payload.notifications.map((alerte) => {
+          const cibleLue = lireCibleAlerte(alerte.cible);
+          return {
+            ...alerte,
+            severite: lireSeverite(alerte.severite),
+            // La cible est validee ici, comme la severite : une cle d'objet
+            // inventee par le serveur gagne alors un filtre, jamais une fiche.
+            // Cle `deployment:...` (deploiement en echec cote mgs) : la fiche
+            // du site vise s'ouvrira sur sa section developpement.
+            cible: cibleLue && typeof alerte.key === "string" && alerte.key.startsWith("deployment:")
+              ? { ...cibleLue, section: "development" as const }
+              : cibleLue,
+          };
+        });
         const connues = clesConnues.current;
         if (connues) {
           const nouvelles = notifications.filter((alerte) => !alerte.read_at && !connues.has(alerte.key));
@@ -458,6 +465,36 @@ export function CentreNotifications({
     }
   }
 
+  /**
+   * Ouvrir une alerte la marque comme lue, sans jamais bloquer la navigation :
+   * meme PATCH que `marquerLu`, mais echec silencieux (aucun bandeau, aucun
+   * etat d'operation) — la cloche se resorbe quand le geste est parti, et au
+   * pire la sonde d'une minute ramene l'etat serveur.
+   */
+  async function marquerLuSilencieux(key: string) {
+    generation.current += 1;
+    try {
+      const response = await fetch("/api/admin/notifications", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ keys: [key] }),
+      });
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => null) as { read_at?: string | null } | null;
+      const readAt = payload?.read_at ?? new Date().toISOString();
+      setReponse((current) => current ? {
+        ...current,
+        notifications: current.notifications.map((item) =>
+          item.key === key ? { ...item, read_at: readAt } : item,
+        ),
+        unread_count: current.notifications.filter((item) => !item.read_at && item.key !== key).length,
+      } : current);
+    } catch {
+      // Volontaire : l'ouverture a deja navigue, un echec ne doit rien afficher.
+    }
+  }
+
   async function activerBureau() {
     const permission = await demanderPermissionNotification();
     if (permission) setPermissionBureau(permission);
@@ -483,6 +520,7 @@ export function CentreNotifications({
   // deux chemins d'ouverture (la ligne, le lien explicite) : ils ne peuvent
   // pas diverger.
   function ouvrir(notification: Notification) {
+    if (!notification.read_at) void marquerLuSilencieux(notification.key);
     setOuvert(false);
     if (notification.cible && onOuvrirCible) {
       onOuvrirCible(notification.cible);

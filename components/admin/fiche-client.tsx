@@ -297,13 +297,34 @@ const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
   ticket: "Ticket",
 };
 
-function LignesSuivi({ lignes, vide, nature }: { lignes: LigneClient[]; vide: string; nature: "demande" | "ticket" }) {
+function LignesSuivi({
+  lignes,
+  vide,
+  nature,
+  onOuvrir,
+}: {
+  lignes: LigneClient[];
+  vide: string;
+  nature: "demande" | "ticket";
+  /** Ouvre le dossier exact (callback du tableau de bord) quand la ligne porte son identifiant. */
+  onOuvrir?: (id: string) => void;
+}) {
   if (!lignes.length) return <p className="muted">{vide}</p>;
   return (
     <ul className={styles.liste}>
       {lignes.map((ligne, index) => (
         <li key={ligne.id ?? `${ligne.objet ?? "ligne"}-${index}`} className={styles.ligneSuivi}>
-          <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
+          {ligne.id && onOuvrir ? (
+            <button
+              type="button"
+              className="text-button"
+              aria-label={`Ouvrir ${nature === "demande" ? "la démarche" : "le ticket"} : ${texteOuNonRenseigne(ligne.objet)}`}
+              onClick={() => onOuvrir(ligne.id as string)}>
+              <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
+            </button>
+          ) : (
+            <strong>{texteOuNonRenseigne(ligne.objet)}</strong>
+          )}
           <Badge>{nature === "demande" ? libelleStatutDemande(ligne.status) : libelleStatutTicket(ligne.status)}</Badge>
           <small>{dateOuNonRenseignee(ligne.date)}</small>
         </li>
@@ -315,9 +336,12 @@ function LignesSuivi({ lignes, vide, nature }: { lignes: LigneClient[]; vide: st
 export function FicheClient({
   client,
   onClose,
+  onOuvrirDossier,
 }: {
   client: CibleFicheClient | null;
   onClose: () => void;
+  /** Ouvre demarche ou ticket dans sa file (callback `ouvrirDossier` du dashboard). */
+  onOuvrirDossier?: (famille: "devis" | "tickets", id: string) => void;
 }) {
   const [donnees, setDonnees] = useState<ApercuClient | null>(null);
   const [chargement, setChargement] = useState(false);
@@ -532,7 +556,11 @@ export function FicheClient({
               <dl>
                 <div>
                   <dt>Adresse e-mail</dt>
-                  <dd>{texteOuNonRenseigne(utilisateur.email)}</dd>
+                  <dd>
+                    {typeof utilisateur.email === "string" && utilisateur.email.trim()
+                      ? <a href={`mailto:${utilisateur.email.trim()}`}>{utilisateur.email.trim()}</a>
+                      : NON_RENSEIGNE}
+                  </dd>
                 </div>
                 <div>
                   <dt>E-mail vérifié</dt>
@@ -672,9 +700,19 @@ export function FicheClient({
             <section className={styles.panneau} aria-labelledby="fiche-client-demarches">
               <h3 id="fiche-client-demarches">Démarches et tickets</h3>
               <h4 className={styles.sousTitre}>Démarches</h4>
-              <LignesSuivi lignes={demandes} vide="Aucune démarche" nature="demande" />
+              <LignesSuivi
+                lignes={demandes}
+                vide="Aucune démarche"
+                nature="demande"
+                onOuvrir={onOuvrirDossier ? (id) => onOuvrirDossier("devis", id) : undefined}
+              />
               <h4 className={styles.sousTitre}>Tickets</h4>
-              <LignesSuivi lignes={tickets} vide="Aucun ticket" nature="ticket" />
+              <LignesSuivi
+                lignes={tickets}
+                vide="Aucun ticket"
+                nature="ticket"
+                onOuvrir={onOuvrirDossier ? (id) => onOuvrirDossier("tickets", id) : undefined}
+              />
             </section>
           </>
         )}

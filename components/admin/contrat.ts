@@ -180,13 +180,32 @@ export type Commerce = { tenant_id: string; slug: string; name: string; products
  * `failed_operations` couvre les operations de cycle de vie des sites
  * (`site_operations`) en echec ou partielles sur les 30 derniers jours ; elle
  * est filtree par `sites.view`, comme la joignabilite.
+ *
+ * `agency_waiting_replies` est un champ ADDITIF du lot backend parallele :
+ * optionnel tant que l'ancien backend ne le renvoie pas. Son absence se lit
+ * « non mesure » (`null`, ligne masquee), jamais un zero invente.
  */
 export type Mesures = {
   active_tenants: number | null; total_sites: number | null; live_sites: number | null;
   unreachable_sites: number | null; idle_sites: number | null;
   open_leads: number | null; open_tickets: number | null;
   failed_operations: number | null;
+  agency_waiting_replies?: number | null;
 };
+
+/**
+ * Le compteur « clients en attente de votre reponse », lu defensivement.
+ *
+ * Champ absent, non numerique ou non fini : `null` — l'appelant masque la
+ * ligne et le badge, sans erreur ni zero invente. Nombre fini positif :
+ * tronque. Zero explicite : zero, que l'appelant traite comme « rien a
+ * signaler » au meme titre que les autres compteurs.
+ */
+export function lireCompteurAttenteReponse(mesures: Mesures | null | undefined): number | null {
+  const valeur = (mesures as Mesures | null | undefined)?.agency_waiting_replies;
+  if (typeof valeur !== "number" || !Number.isFinite(valeur) || valeur < 0) return null;
+  return Math.trunc(valeur);
+}
 
 /* ========================================================================= *
  * LES ENVELOPPES

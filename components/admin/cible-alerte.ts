@@ -27,6 +27,12 @@ export type CibleAlerte = {
   id: string;
   /** Nom lisible quand il en existe un : la recherche d'onglet en depend. */
   libelle?: string;
+  /**
+   * Section de fiche visee, derivee cote console depuis la cle de l'alerte
+   * (jamais depuis un champ backend nouveau) : « development » quand
+   * l'alerte est un deploiement en echec (cle `deployment:...` cote mgs).
+   */
+  section?: "development";
 };
 
 /** Un identifiant plausible : lettres, chiffres, tirets — ni slash ni espace. */

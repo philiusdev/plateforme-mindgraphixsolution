@@ -498,6 +498,7 @@ export function AdminAgencyPanel({
   peutFacturer = true,
   peutGererSuivi = true,
   demandeRechercheId = null,
+  clientAttendReponseNonce = 0,
 }: {
   offres: AgencyOffer[] | null;
   busy: boolean;
@@ -521,6 +522,8 @@ export function AdminAgencyPanel({
   peutGererSuivi?: boolean;
   /** Demande d'agence visee depuis la recherche globale : ouverture exacte par id. */
   demandeRechercheId?: string | null;
+  /** Clic accueil « clients en attente de votre reponse » : rouvre la file filtree. */
+  clientAttendReponseNonce?: number;
 }) {
   // Devis cree depuis la file des demandes : il s'ouvre dans le panneau des
   // devis juste en dessous, la ou son envoi deja code prend le relais.
@@ -543,6 +546,7 @@ export function AdminAgencyPanel({
         peutGerer={peutGerer}
         peutGererSuivi={peutGererSuivi}
         demandeRechercheId={demandeRechercheId}
+        clientAttendReponseNonce={clientAttendReponseNonce}
         onDevisCree={setDevisCreeId}
       />
 

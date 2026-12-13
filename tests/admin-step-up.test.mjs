@@ -251,9 +251,11 @@ test("les modifications de notifications agissent en un clic", async () => {
     (composant.match(/fetchAvecReauthentification\("\/api\/admin\/notifications"/g) ?? []).length,
     0,
   );
+  // Trois PATCH au meme relais : preferences, marquage explicite, et le
+  // marquage silencieux a l'ouverture d'une alerte (correctif parcours).
   assert.equal(
     (composant.match(/fetch\("\/api\/admin\/notifications", \{\s*\n\s*method: "PATCH"/g) ?? []).length,
-    2,
+    3,
   );
   assert.doesNotMatch(composant, /Voir la PR|notification\.url/);
 });

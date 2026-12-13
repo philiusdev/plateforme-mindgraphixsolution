@@ -33,7 +33,7 @@ test("le tableau de bord monte le panneau Clients dans son PanneauOnglet", () =>
   );
   assert.match(
     tableauDeBord,
-    /\{onglet === "clients" && \(\s*<PanneauOnglet id="clients" occupe=\{false\}>\s*<PanneauClients clientCible=\{clientCible\} \/>\s*<\/PanneauOnglet>\s*\)\}/,
+    /\{onglet === "clients" && \(\s*<PanneauOnglet id="clients" occupe=\{false\}>\s*<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} \/>\s*<\/PanneauOnglet>\s*\)\}/,
   );
 });
 
@@ -104,7 +104,7 @@ test("aucun compte n’est filtre aux admins de plateforme : un membre d’espac
 test("clic sur un client : la fiche 360 existante est reutilisee avec son user_id", () => {
   assert.match(panneau, /import \{ FicheClient \} from "\.\/fiche-client";/);
   assert.match(panneau, /setFicheClient\(\{ userId: client\.id, libelle: nomAffiche\(client\) \}\)/);
-  assert.match(panneau, /<FicheClient client=\{ficheClient\} onClose=\{\(\) => setFicheClient\(null\)\} \/>/);
+  assert.match(panneau, /<FicheClient client=\{ficheClient\} onClose=\{\(\) => setFicheClient\(null\)\} onOuvrirDossier=\{onOuvrirDossier\} \/>/);
   assert.match(panneau, /Voir la fiche/);
   assert.doesNotMatch(panneau, /\/api\/admin\/clients\/\$\{/);
 });

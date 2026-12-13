@@ -701,14 +701,19 @@ export function PanneauDemandes({
                 </select>
                 <Bouton
                   variante="text"
-                  desactive={busy}
+                  desactive={busy || !espacesParDemande[devis.id]}
+                  title={espacesParDemande[devis.id] ? undefined : "Choisissez d’abord un espace client actif."}
                   onClick={() => {
                     const tenantId = espacesParDemande[devis.id]?.id;
                     if (tenantId) void onConvertir(devis, tenantId);
                   }}>
                   Transférer à l’agence
                 </Bouton>
-                <small>Transfère la demande à l’agence sans inventer de devis ni de signature.</small>
+                <small>
+                  {espacesParDemande[devis.id]
+                    ? "Transfère la demande à l’agence sans inventer de devis ni de signature."
+                    : "Choisissez d’abord un espace client actif pour pouvoir transférer."}
+                </small>
               </>
             )}
             <SelecteurSuivi id={devis.id} libelle={`la demande de ${devis.name}`} lectureSeule={!peutGererSupport} />
