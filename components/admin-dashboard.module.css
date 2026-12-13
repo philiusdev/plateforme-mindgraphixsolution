@@ -48,15 +48,15 @@
   gap: var(--espace-1);
   min-width: 0;
   padding: 2px 6px 2px 4px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   transition: border-color var(--transition) var(--ease), background var(--transition) var(--ease);
 }
 
 .barreRecherche:focus-within {
   border-color: var(--console-accent, var(--primary));
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
 }
 
 .barreRecherche > * {
@@ -94,11 +94,11 @@
 
 .raccourciPalette kbd {
   padding: 2px 8px;
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
   color: var(--console-doux, var(--ink-doux));
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -107,7 +107,7 @@
 
 .raccourciPalette:hover kbd {
   border-color: var(--line-fort);
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
 }
 
 .raccourciPalette:focus-visible {
@@ -132,9 +132,9 @@
   height: 100dvh;
   overflow: hidden;
   padding: var(--espace-4) var(--espace-3) var(--espace-3);
-  border-right: 1px solid var(--console-bord, var(--line));
-  background: var(--console-surface, var(--surface));
-  font-family: var(--police-modele, var(--font-sans));
+  border-right: 1px solid var(--console-bord);
+  background: var(--console-surface);
+  font-family: var(--police-modele);
 }
 
 /* Seule cette zone defile : un grand nombre d'onglets ne doit pas emporter la
@@ -235,8 +235,8 @@
   grid-column: 2;
   min-width: 0;
   min-height: 100dvh;
-  background: var(--console-fond, var(--fond));
-  font-family: var(--police-modele, var(--font-sans));
+  background: var(--console-fond);
+  font-family: var(--police-modele);
 }
 
 /* En attendant la fusion du lot jetons, le fond creme du theme clair est
@@ -255,8 +255,8 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--console-bord, var(--line));
-  background: var(--console-surface, var(--surface));
+  border-bottom: 1px solid var(--console-bord);
+  background: var(--console-surface);
 }
 
 .enteteConsoleOmbre {
@@ -292,7 +292,7 @@
 }
 
 .topbarFilAriane :global(.ui-breadcrumb [aria-current="page"]) {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-weight: 650;
 }
 
@@ -353,8 +353,8 @@
 }
 
 .navigationConsole :global(.tabs button:hover) {
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2);
+  color: var(--console-encre);
 }
 
 .navigationConsole :global(.tabs button:focus-visible),
@@ -369,20 +369,20 @@
 
 .navigationConsole :global(.tabs button.active) {
   border-color: transparent;
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-weight: 650;
   background: color-mix(in srgb, var(--console-accent, var(--primary)) 10%, transparent);
 }
 
 .navigationConsole :global(.tabs button.active) .iconeOnglet {
-  color: var(--console-accent-texte, var(--primary-texte));
+  color: var(--console-accent-texte);
   opacity: 1;
 }
 
 /* L'entree dont la famille est ouverte se distingue de l'onglet choisi :
    teinte plus legere, la pilule pleine reste reservee a l'onglet exact. */
 .navigationConsole :global(.tabs button[data-famille-active="true"]) {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-weight: 600;
   background: color-mix(in srgb, var(--console-accent, var(--primary)) 6%, transparent);
 }
@@ -393,7 +393,7 @@
   gap: var(--espace-1);
   margin-left: var(--espace-3);
   padding-left: var(--espace-3);
-  border-left: 1px solid var(--console-bord, var(--line));
+  border-left: 1px solid var(--console-bord);
 }
 
 .barreOutils {
@@ -1016,7 +1016,7 @@
     border: 0;
     border-top: 1px solid var(--console-bord, var(--line-fort));
     border-radius: 0;
-    background: var(--console-surface, var(--surface));
+    background: var(--console-surface);
   }
 
   .navigationScroll {

@@ -51,7 +51,7 @@
 }
 
 .carteSessions.carteSessions {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--surface));
+  background: var(--console-surface);
 }

@@ -3,8 +3,8 @@
    montants en chiffres tabulaires. */
 
 .page {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
 }
 
 /* ---------- Selecteur d'espace ---------- */
@@ -13,9 +13,9 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
 }
 
 .lignes {
@@ -31,7 +31,7 @@
   gap: 1px;
   padding: 9px 10px;
   border: 0;
-  border-top: 1px solid var(--console-bord, var(--line));
+  border-top: 1px solid var(--console-bord);
   border-left: 3px solid transparent;
   background: transparent;
   color: inherit;
@@ -39,15 +39,15 @@
   transition: background var(--transition) var(--ease), border-color var(--transition) var(--ease);
 }
 .ligne:first-child { border-top: 0; }
-.ligne:hover:not(:disabled) { background: var(--console-surface-2, var(--surface-2)); }
+.ligne:hover:not(:disabled) { background: var(--console-surface-2); }
 .ligne:disabled { cursor: not-allowed; opacity: 0.55; }
 .ligneActive {
   border-left-color: var(--console-accent, var(--primary));
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
-.ligneNom { color: var(--console-encre, var(--ink)); font-weight: 600; overflow-wrap: anywhere; }
+.ligneNom { color: var(--console-encre); font-weight: 600; overflow-wrap: anywhere; }
 .ligneSlug {
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-family: var(--font-mono);
   font-size: 11.5px;
   overflow-wrap: anywhere;
@@ -59,15 +59,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-left: 2px solid var(--console-accent, var(--primary));
   border-radius: 16px;
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-encre, var(--ink));
+  background: var(--console-surface-2);
+  color: var(--console-encre);
   overflow-wrap: anywhere;
 }
 .selection span { display: grid; gap: 1px; min-width: 0; }
-.selection small { color: var(--console-doux, var(--muted)); font-size: 12px; font-family: var(--font-mono); }
+.selection small { color: var(--console-doux); font-size: 12px; font-family: var(--font-mono); }
 
 .aide { margin: 0; }
 
@@ -75,13 +75,13 @@
 
 .annonce {
   padding: 14px 16px;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-left: 2px solid var(--console-accent, var(--primary));
   border-radius: 16px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
 }
-.annonce p { margin: 0 0 6px; color: var(--console-encre, var(--ink)); font-weight: 600; font-variant-numeric: tabular-nums; }
-.annonce small { color: var(--console-doux, var(--muted)); }
+.annonce p { margin: 0 0 6px; color: var(--console-encre); font-weight: 600; font-variant-numeric: tabular-nums; }
+.annonce small { color: var(--console-doux); }
 
 /* ---------- Recherche des factures impayees ---------- */
 
@@ -104,7 +104,7 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.dette strong { color: var(--console-encre, var(--ink)); }
+.dette strong { color: var(--console-encre); }
 
 .montant { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -116,9 +116,9 @@
   z-index: 2;
   margin-top: 12px;
   padding: 10px 0;
-  background: color-mix(in srgb, var(--console-fond, var(--fond)) 92%, transparent);
+  background: color-mix(in srgb, var(--console-fond) 92%, transparent);
   backdrop-filter: blur(6px);
-  border-top: 1px solid var(--console-bord, var(--line));
+  border-top: 1px solid var(--console-bord);
   font-variant-numeric: tabular-nums;
 }
 
@@ -128,9 +128,9 @@
 .page :global(.ui-badge.ui-badge--orange),
 .page :global(.ui-badge.ui-badge--rouge),
 .page :global(.ui-badge.ui-badge--bleu) {
-  border: 1px solid var(--console-bord, var(--line));
+  border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface-2, var(--surface-2));
+  background: var(--console-surface-2);
   color: var(--console-doux, var(--ink-doux));
   font-size: 11px;
   font-weight: 600;
@@ -142,26 +142,26 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--console-doux, var(--muted));
+  background: var(--console-doux);
   flex: none;
 }
 
 .page :global(.ui-badge--vert)::before { background: var(--console-succes, var(--success)); }
 .page :global(.ui-badge--orange)::before { background: var(--console-accent, var(--primary)); }
 .page :global(.ui-badge--rouge)::before { background: var(--console-danger, var(--danger)); }
-.page :global(.ui-badge--bleu)::before { background: var(--console-accent-texte, var(--primary-texte)); }
+.page :global(.ui-badge--bleu)::before { background: var(--console-accent-texte); }
 
 .page :global(td) {
   font-variant-numeric: tabular-nums;
 }
 
 .page :global(td strong) {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-weight: 600;
 }
 
 .numero {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -183,15 +183,15 @@
 }
 
 .page :global(.switch) {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: 13px;
   font-weight: 600;
 }
 
 .page :global(button:disabled) {
-  border-color: var(--console-bord, var(--line));
-  background: var(--console-surface-2, var(--surface-2));
-  color: var(--console-doux, var(--muted));
+  border-color: var(--console-bord);
+  background: var(--console-surface-2);
+  color: var(--console-doux);
   opacity: 1;
 }
 
@@ -211,7 +211,7 @@
 }
 
 .page :global(.text-button.danger:disabled) {
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
 }
 
 @media (prefers-reduced-motion: reduce) {

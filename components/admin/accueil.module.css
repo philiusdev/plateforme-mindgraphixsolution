@@ -6,7 +6,7 @@
 
 .accueil {
   min-width: 0;
-  font-family: var(--police-modele, var(--font-sans));
+  font-family: var(--police-modele);
 }
 
 /* ---------- Hero d'etat ---------- */
@@ -15,15 +15,15 @@
   display: grid;
   gap: var(--ui-space-3);
   padding: var(--ui-space-4) var(--ui-space-5);
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
   box-shadow: none;
 }
 
 .dateJour {
   margin: 0;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-size: var(--ui-text-small);
   font-weight: 550;
   font-variant-numeric: tabular-nums;
@@ -98,9 +98,9 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--console-bord, var(--carte-border));
+  border: 1px solid var(--console-bord);
   border-radius: 16px;
-  background: var(--console-surface, var(--carte));
+  background: var(--console-surface);
   box-shadow: none;
 }
 
@@ -278,7 +278,7 @@
   align-items: start;
   gap: var(--ui-space-3);
   padding: var(--ui-space-3) 0;
-  border-bottom: 1px solid var(--console-bord, var(--line));
+  border-bottom: 1px solid var(--console-bord);
 }
 
 .ligneActivite:last-child {
@@ -295,7 +295,7 @@
   height: 8px;
   margin-top: 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--console-accent, var(--primary)) 55%, var(--console-surface, var(--surface)));
+  background: color-mix(in srgb, var(--console-accent, var(--primary)) 55%, var(--console-surface));
 }
 
 .texteActivite {
@@ -305,14 +305,14 @@
 }
 
 .texteActivite strong {
-  color: var(--console-encre, var(--ink));
+  color: var(--console-encre);
   font-size: var(--ui-text-small);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .texteActivite span {
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-size: var(--ui-text-small);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -320,7 +320,7 @@
 
 .tempsActivite {
   flex: none;
-  color: var(--console-doux, var(--muted));
+  color: var(--console-doux);
   font-size: var(--ui-text-small);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

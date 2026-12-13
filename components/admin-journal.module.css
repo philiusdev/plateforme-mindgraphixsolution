@@ -397,8 +397,8 @@
 
 /* Lot 6 : jetons communs, cartes 16px, dates et identifiants en chiffres tabulaires. */
 .journal {
-  font-family: var(--police-modele, var(--font-sans));
-  color: var(--console-encre, var(--ink));
+  font-family: var(--police-modele);
+  color: var(--console-encre);
   min-width: 0;
 }
 
