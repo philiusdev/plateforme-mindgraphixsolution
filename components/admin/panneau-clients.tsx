@@ -57,7 +57,7 @@ import {
   fusionnerEspacesVus,
   type EspaceVu,
 } from "./clients-logique";
-import { EnTeteConsole, PanneauConsole } from "./console-ui";
+import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import {
   bornerRecherche,
   SEGMENT_CLIENT_DEFAUT,
@@ -547,11 +547,41 @@ export function PanneauClients({
   return (
     <section className={`console-page ${styles.tableau}`}>
       <EnTeteConsole
-        surtitre="Console · Clients et sites"
+        surtitre="CONSOLE · CLIENTS"
         titre="Clients"
         compteur={totalAffiche}
         description="Tous les comptes clients de la famille MGS, y compris ceux créés sur FasoMode, Royal Shop ou la vitrine dès lors qu’ils appartiennent à un espace. Ouvrez la fiche d’un client pour ses sites, achats, démarches et tickets."
       />
+      <GrilleKpi auto>
+        <KpiConsole
+          icone="users"
+          ton="bleu"
+          libelle="Comptes clients"
+          valeur={totalAffiche}
+          note={filtresActifs ? "selon les filtres" : "dans toute la liste"}
+        />
+        <KpiConsole
+          icone="horloge"
+          ton="neutre"
+          libelle="Sur cette page"
+          valeur={nombre(clientsActifs.length)}
+          note={pagination ? `page ${nombre(pagination.page)} sur ${nombre(pagination.pages)}` : "page en cours de lecture"}
+        />
+        <KpiConsole
+          icone="activite"
+          ton="vert"
+          libelle="Espaces dans cette session"
+          valeur={nombre(espacesVus.length)}
+          note="choisissables dans le filtre"
+        />
+        <KpiConsole
+          icone="alerte"
+          ton="orange"
+          libelle="Filtres actifs"
+          valeur={filtresActifs ? "Oui" : "Non"}
+          note="segment, espace ou recherche"
+        />
+      </GrilleKpi>
       <PanneauConsole
         titre="Comptes clients"
         description="Recherchez par e-mail ou par nom dans toute la liste, puis ouvrez la fiche du client.">

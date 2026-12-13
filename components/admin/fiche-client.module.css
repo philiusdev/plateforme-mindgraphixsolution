@@ -280,3 +280,39 @@
     gap: var(--espace-1);
   }
 }
+
+/* Hero d'identite aligne sur la fiche site (surface-2, memes filets) et
+   navigation par sections : presentation seule, sections inchangees. */
+.heroClient {
+  background: var(--surface-2);
+}
+
+.navigationClient {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+  border-bottom: 1px solid var(--line);
+}
+
+.navigationClient a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--espace-2) var(--espace-3);
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.navigationClient a:hover,
+.navigationClient a:focus-visible {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.navigationClient a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}

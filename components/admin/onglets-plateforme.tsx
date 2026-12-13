@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Tabs } from "@/components/ui";
 
 import { AdminRegistre } from "../admin-registre";
+import { EnTeteConsole } from "./console-ui";
 import { ConfigurationPublication } from "./comptes-fournisseurs";
 
 type VuePlateforme = "acces" | "parametres";
@@ -13,6 +14,12 @@ export function OngletsPlateforme() {
   const [vue, setVue] = useState<VuePlateforme>("acces");
 
   return (
+    <>
+    <EnTeteConsole
+      surtitre="CONSOLE · RÉGLAGES"
+      titre="Comptes de l’équipe"
+      description="Les comptes qui peuvent administrer MindGraphixSolution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
+    />
     <Tabs
       label="Sections de l’administration de la plateforme"
       selectedId={vue}
@@ -33,5 +40,6 @@ export function OngletsPlateforme() {
         },
       ]}
     />
+    </>
   );
 }

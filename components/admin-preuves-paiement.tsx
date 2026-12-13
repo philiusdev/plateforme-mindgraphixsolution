@@ -344,7 +344,6 @@ export function PanneauPreuvesPaiement({
             {valeur === "en_attente" && enAttente ? ` (${enAttente})` : ""}
           </button>
         ))}
-        <Bouton variante="text" type="button" onClick={() => void lire()}>Actualiser</Bouton>
         {preuves.length > 0 && (
           <Bouton
             variante="secondary"

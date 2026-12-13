@@ -389,7 +389,7 @@
   gap: 3px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--rayon);
   background: var(--surface);
 }
 
@@ -503,7 +503,7 @@
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--rayon);
   background: var(--surface);
 }
 

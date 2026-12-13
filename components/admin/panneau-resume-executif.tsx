@@ -89,8 +89,8 @@ export function PanneauResumeExecutif({ tenantSlug }: { tenantSlug?: string | nu
     <div className={styles.zone}>
       <section className={classesConsole.enteteConsole}>
         <div>
-          <p className="eyebrow">Synthèse exécutive</p>
-          <h3>{slugDemande && !perimetreNonApplique ? `Clients en ligne — ${slugDemande}` : "Clients en ligne — maintenant"}</h3>
+          <p className="eyebrow">CONSOLE · AUJOURD’HUI</p>
+          <h3>{slugDemande && !perimetreNonApplique ? `Clients en ligne — ${slugDemande}` : "Clients en ligne"}</h3>
           <p className="muted">
             Nombre de clients distincts vus par les journaux d’activité dans les cinq et soixante dernières minutes.
             La lecture dépend de la sonde déployée ; aucun total ne peut être composé hors de ce que la base connaît.

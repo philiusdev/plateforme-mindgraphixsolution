@@ -36,7 +36,7 @@ test("familles : un role restreint ne voit que ses familles, avec un defaut ouvr
   const visibles = [{ id: "home" }, { id: "journal" }, { id: "guide" }];
   const familles = famillesVisibles(visibles);
   assert.deepEqual(familles.map((famille) => famille.label), ["Aujourd’hui", "Réglages"]);
-  // « Clés et sécurité » est le defaut de Réglages mais invisible pour ce role :
+  // « Votre vitrine » est le defaut de Réglages mais invisible pour ce role :
   // le repli suit les membres dans leur ordre, donc le journal.
   assert.equal(familles[1].defaut, "journal");
   assert.deepEqual(ongletsPrimaires(visibles).map((item) => item.id), ["home", "journal"]);
@@ -44,7 +44,7 @@ test("familles : un role restreint ne voit que ses familles, avec un defaut ouvr
 
 test("familles : Alt+chiffre vise les entrees visibles dans l'ordre relatif de TABS", () => {
   const primaires = ongletsPrimaires(TABS).map((item) => item.id);
-  assert.deepEqual(primaires, ["home", "sites", "clients", "support", "billing", "security"]);
+  assert.deepEqual(primaires, ["home", "sites", "clients", "support", "billing", "vitrine"]);
   const ordreTabs = TABS.map((item) => item.id);
   const positions = primaires.map((id) => ordreTabs.indexOf(id));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
@@ -54,7 +54,7 @@ test("familles : Alt+chiffre vise les entrees visibles dans l'ordre relatif de T
     ["Digit3", "clients"],
     ["Digit4", "support"],
     ["Digit5", "billing"],
-    ["Digit6", "security"],
+    ["Digit6", "vitrine"],
   ]) {
     assert.equal(primaires[positionRaccourciOnglet(code)], attendu);
   }

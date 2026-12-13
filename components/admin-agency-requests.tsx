@@ -1160,7 +1160,7 @@ function FormulaireDevis({
         <label htmlFor={`devis-echeance-${demande.id}`}>Échéance de paiement (facultative)</label>
         <input
           id={`devis-echeance-${demande.id}`}
-          type="date"
+          type="date" lang="fr"
           min={aujourdhui}
           value={saisie.echeance}
           onChange={(evenement) => onChange({ echeance: evenement.target.value })}
@@ -1917,7 +1917,7 @@ export function AdminAgencyRequests({
           <label htmlFor={`${idFiltres}-depuis`}>Reçue le ou après</label>
           <input
             id={`${idFiltres}-depuis`}
-            type="date"
+            type="date" lang="fr"
             value={filtres.depuis}
             aria-describedby={`${idFiltres}-periode`}
             onChange={(evenement) => changerFiltre({ depuis: evenement.target.value })}
@@ -1928,7 +1928,7 @@ export function AdminAgencyRequests({
           {/*
             LE LIBELLE DIT L'EXCLUSION, PARCE QUE LE CHAMP NE LE PEUT PAS.
 
-            Un `<input type="date">` affiche « 30/09/2026 » et rien d'autre ;
+            Un `<input type="date" lang="fr">` affiche « 30/09/2026 » et rien d'autre ;
             l'agent ne peut pas deviner que le serveur compte cette borne comme
             exclusive et ajoutera lui-meme le lendemain. « Avant le » est donc le
             mot du libelle, l'aide en dessous donne la regle a appliquer pour
@@ -1937,7 +1937,7 @@ export function AdminAgencyRequests({
           <label htmlFor={`${idFiltres}-jusqua`}>Avant le — jour exclu</label>
           <input
             id={`${idFiltres}-jusqua`}
-            type="date"
+            type="date" lang="fr"
             value={filtres.jusqua}
             aria-describedby={`${idFiltres}-jusqua-aide`}
             onChange={(evenement) => changerFiltre({ jusqua: evenement.target.value })}

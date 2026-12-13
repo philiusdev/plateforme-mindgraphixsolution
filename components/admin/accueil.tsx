@@ -33,6 +33,7 @@ import {
   type TonKpi,
 } from "./console-ui";
 import { lireCompteurAttenteReponse, type Mesures, type Tab } from "./contrat";
+import { libelleAction, libelleCible } from "../admin-journal";
 
 type EntreeJournal = {
   id: string;
@@ -103,10 +104,6 @@ const LIBELLE_TON: Record<TonKpi, string> = {
   rouge: "Critique",
   neutre: "Information",
 };
-
-function humaniser(valeur: string): string {
-  return valeur.replace(/[_-]+/g, " ").trim().replace(/^./, (lettre) => lettre.toLocaleUpperCase("fr-FR"));
-}
 
 function lireEntreesJournal(valeur: unknown): EntreeJournal[] {
   if (!valeur || typeof valeur !== "object" || !("entrees" in valeur) || !Array.isArray(valeur.entrees)) {
@@ -245,9 +242,9 @@ export function AccueilConsole({
 
   const activite: EntreeTimeline[] = (entrees ?? []).map((entree) => ({
     id: entree.id,
-    titre: humaniser(entree.action),
+    titre: libelleAction(entree.action),
     date: entree.at,
-    description: `${entree.acteur} · ${humaniser(entree.cible)}`,
+    description: `${entree.acteur} · ${libelleCible(entree.cible)}`,
   }));
 
   const clientsActifs = voirClients ? mesures?.active_tenants ?? null : null;
@@ -511,18 +508,11 @@ export function AccueilConsole({
       <header className={styles.hero}>
         <div className={styles.heroContenu}>
           <div className={styles.heroTitre}>
+            <span className={classesConsole.surtitre}>CONSOLE · AUJOURD’HUI</span>
             <h2>Aujourd’hui</h2>
             <p>{resumePlateforme}</p>
           </div>
           <div className={styles.heroActions}>
-            <button
-              className={classesConsole.boutonSecondaire}
-              type="button"
-              onClick={onReessayer}
-              disabled={actualisation}
-              aria-busy={actualisation}>
-              {actualisation ? "Actualisation…" : "Actualiser"}
-            </button>
             {onExporterRapport ? (
               <button className={classesConsole.boutonSecondaire} type="button" onClick={onExporterRapport}>
                 Exporter le rapport
@@ -764,7 +754,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("client_activity")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="activite" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Connexions récentes</strong>
+                    <strong>Activité des boutiques</strong>
                     <small>Qui s’est connecté récemment</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>

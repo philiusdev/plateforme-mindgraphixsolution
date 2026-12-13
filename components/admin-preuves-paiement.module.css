@@ -296,3 +296,22 @@
   color: var(--muted);
   opacity: 1;
 }
+
+/* Bouton de fichier natif aux jetons console : meme cadre que les champs du comptoir. */
+.comptoir input[type="file"]::file-selector-button {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  padding: 5px 10px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+
+.comptoir input[type="file"]::file-selector-button:hover:not(:disabled) {
+  border-color: var(--line-fort);
+  background: var(--surface-3);
+}

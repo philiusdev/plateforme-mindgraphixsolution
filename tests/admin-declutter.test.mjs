@@ -24,7 +24,8 @@ test("declutter : un titre, une action pleine par ecran touche", () => {
   assert.match(accueil, /lignesTraitement\.map\(\(ligne, position\)/);
   assert.match(accueil, /position === 0 \? `\$\{styles\.boutonLigne\} \$\{styles\.actionPrincipale\}` : styles\.boutonLigne/);
   // Les handlers de l'accueil restent ceux du redesign : seule la classe change.
-  assert.match(accueil, /onClick=\{onReessayer\}/);
+  assert.match(accueil, /onClick: onReessayer/);
+  assert.doesNotMatch(accueil, /Actualisation…/);
   assert.match(accueil, /onClick=\{onExporterRapport\}/);
   assert.match(accueil, /onClick=\{ligne\.action\.onClick\}/);
 

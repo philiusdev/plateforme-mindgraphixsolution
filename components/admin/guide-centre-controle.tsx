@@ -228,7 +228,7 @@ const RUBRIQUES: {
       "Relisez la cible et le texte avant de publier; supprimez une annonce uniquement si elle ne doit plus être conservée.",
     ],
   },
-  { id: "client_activity", onglet: "client_activity", titre: "Connexions récentes", resume: "Suivez qui s’est connecté et les actions récentes des boutiques, notamment les achats disponibles.", xp: 25,
+  { id: "client_activity", onglet: "client_activity", titre: "Activité des boutiques", resume: "Suivez qui s’est connecté et les actions récentes des boutiques, notamment les achats disponibles.", xp: 25,
     gestes: [
       "Choisissez les achats ou toutes les actions, puis filtrez par boutique ou par recherche. Les indicateurs précisent la période couverte.",
       "Utilisez les statistiques comme un résumé; ouvrez les lignes pour vérifier le détail avant toute décision.",
@@ -404,8 +404,8 @@ export function GuideCentreControle({
   return (
     <div className={`console-page ${styles.conteneur}`}>
       <EnTeteConsole
-        surtitre="Parcours administrateur"
-        titre="Guide du centre de contrôle"
+        surtitre="CONSOLE · RÉGLAGES"
+        titre="Aide"
         description="Un cours pratique pour comprendre la navigation, traiter les opérations courantes et protéger les accès de la plateforme."
       />
 

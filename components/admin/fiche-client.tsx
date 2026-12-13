@@ -519,9 +519,7 @@ export function FicheClient({
     },
   ];
 
-  const titre = client?.libelle
-    ? `Fiche client · ${client.libelle}`
-    : "Fiche client";
+  const titre = utilisateur ? nomAffiche(utilisateur) : (client?.libelle ?? "Fiche client");
 
   return (
     <Drawer
@@ -544,14 +542,11 @@ export function FicheClient({
 
         {!chargement && !erreur && utilisateur && (
           <>
-            <section className={styles.panneau} aria-labelledby="fiche-client-identite">
+            <section id="fiche-client-identite" className={`${styles.panneau} ${styles.heroClient}`} aria-label="Identité">
               <div className={styles.espaceEntete}>
                 <span className={styles.avatarInitiales} aria-hidden="true">
                   {initialesClient(nomAffiche(utilisateur))}
                 </span>
-                <h3 id="fiche-client-identite" className={styles.nomClient}>
-                  {nomAffiche(utilisateur)}
-                </h3>
               </div>
               <dl>
                 <div>
@@ -582,6 +577,15 @@ export function FicheClient({
                 ) : null}
               </dl>
             </section>
+
+            <nav className={styles.navigationClient} aria-label="Sections du client">
+              <a href="#fiche-client-identite">Identité</a>
+              <a href="#fiche-client-espaces">Espaces et sites</a>
+              {espaceLienChoisi ? <a href="#fiche-client-lien">Lien de connexion</a> : null}
+              <a href="#fiche-client-activite">Activité récente</a>
+              <a href="#fiche-client-achats">Achats</a>
+              <a href="#fiche-client-demarches">Démarches et tickets</a>
+            </nav>
 
             <section className={styles.panneau} aria-labelledby="fiche-client-espaces">
               <h3 id="fiche-client-espaces">Espaces et sites</h3>

@@ -156,7 +156,7 @@ export function BaseDeDonneesProduction({
           </p>
         </div>
         <button type="button" className={styles.actionFantome} onClick={() => void lire()} disabled={chargement}>
-          {chargement ? "Actualisation…" : "Actualiser l’état"}
+          {chargement ? "Actualisation…" : "Actualiser"}
         </button>
       </div>
 

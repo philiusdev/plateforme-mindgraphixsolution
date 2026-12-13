@@ -98,8 +98,8 @@ export function PanneauFacturation({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="Console · Facturation"
-        titre="Facturation"
+        surtitre="CONSOLE · ARGENT"
+        titre="Argent et factures"
         compteur={espacesDisponibles ? nombre(pagination.total) : undefined}
         description="Abonnements et revenus suivent la page d’espaces affichée. Les factures impayées, elles, sont comptées sur toute la base et se consultent page par page."
       />

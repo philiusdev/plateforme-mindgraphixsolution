@@ -240,7 +240,7 @@ export function PanneauAssistantProprietaire() {
     persisterNotes(notes.filter((_, position) => position !== index));
   }
 
-  // Un entier incrémenté par les boutons « Rafraîchir » / « Réessayer » :
+  // Un entier incrémenté par le bouton « Réessayer » :
   // l'effet relance alors la lecture. L'état local de la vue ne dépend pas
   // d'un setState posé depuis un gestionnaire d'événement.
   const [signalRafraichissement, setSignalRafraichissement] = useState(0);
@@ -325,19 +325,6 @@ export function PanneauAssistantProprietaire() {
               La plateforme en bref
             </h2>
             <p className="muted">{dateDuJour()}</p>
-          </div>
-          <div className={classesConsole.actionsEntete}>
-            <Bouton
-              variante="secondary"
-              taille="small"
-              onClick={() => {
-                setRafraichit(true);
-                setSignalRafraichissement((n) => n + 1);
-              }}
-              desactive={rafraichit}
-              chargement={rafraichit}>
-              Rafraîchir
-            </Bouton>
           </div>
         </div>
       </header>

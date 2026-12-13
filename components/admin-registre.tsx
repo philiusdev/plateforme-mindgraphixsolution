@@ -22,7 +22,7 @@ import { exporterListeCsv } from "./admin/export-csv";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { CodeSegmente } from "./admin/code-segmente";
 import styles from "./admin-registre.module.css";
-import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import { BarreFiltres, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 
 /**
  * Registre des administrateurs de la plateforme.
@@ -802,12 +802,6 @@ export function AdminRegistre() {
 
   return (
     <section className={styles.ecran} aria-labelledby={`${idFormulaire}-titre`}>
-      <EnTeteConsole
-        surtitre="Console · Paramètres et accès"
-        titre="Accès plateforme"
-        compteur={nombreFr(administrateurs.length)}
-        description="Les comptes qui peuvent administrer MindGraphixSolution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
-      />
       <FileMessages messages={messages} onEffacer={effacerMessage} />
 
       {alerte ? (

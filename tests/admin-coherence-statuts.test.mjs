@@ -103,7 +103,7 @@ test("activite : nommee par le signal mesure, actif ou non", () => {
     sousTexte: null,
     prefixeDate: "Dernier appel authentifié —",
   });
-  assert.match(tableau, /Dernier appel authentifié\s*<span className=\{styles\.flecheTri\}/);
+  assert.match(tableau, /Dernier appel\s*<span className=\{styles\.flecheTri\}/);
   assert.match(tableau, /data-label="Dernier appel authentifié"/);
 });
 
