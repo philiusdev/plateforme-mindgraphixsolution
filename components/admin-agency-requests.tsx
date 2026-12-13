@@ -21,10 +21,12 @@ import { schemaFiltres } from "@/lib/agency-validation";
 import {
   analyserLignes,
   construireCorpsCreationDevis,
+  lirePrestationsDevis,
   MAX_LIGNES_DEVIS,
   montantLigneCents,
   nouvelleLigneSaisie,
   type LigneSaisie,
+  type PrestationDevis,
 } from "@/lib/agency-devis-form";
 
 import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
@@ -998,6 +1000,10 @@ type SaisieDevis = {
   joursValidite: string;
   notes: string;
   echeance: string;
+  remiseGlobalePct: string;
+  conditionsPaiement: string;
+  delaiLivraisonJours: string;
+  acomptePct: string;
 };
 
 /**
@@ -1013,18 +1019,21 @@ type SaisieDevis = {
 function FormulaireDevis({
   demande,
   saisie,
+  prestationsDevis = [],
   onChange,
   onValider,
   onAnnuler,
 }: {
   demande: Demande;
   saisie: SaisieDevis;
+  /** Prestations du catalogue si le relais a repondu ; vide = saisie libre seule, sans erreur affichee. */
+  prestationsDevis?: PrestationDevis[];
   onChange: (patch: Partial<Omit<SaisieDevis, "demandeId">>) => void;
   onValider: () => void;
   onAnnuler: () => void;
 }) {
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const analyse = analyserLignes(saisie.lignes);
+  const analyse = analyserLignes(saisie.lignes, saisie.remiseGlobalePct);
   const jours = Number(saisie.joursValidite);
   const joursInvalides = !Number.isInteger(jours) || jours < 1 || jours > 365;
   const echeanceAnterieure = saisie.echeance !== "" && saisie.echeance <= aujourdhui;
@@ -1054,6 +1063,39 @@ function FormulaireDevis({
         return (
           <fieldset className={styles.devisLigne} key={index}>
             <legend>Ligne {index + 1}</legend>
+            {prestationsDevis.length > 0 ? (
+              <div className={styles.devisPrestation}>
+                <label htmlFor={`devis-prestation-${demande.id}-${index}`}>Prestation (facultatif)</label>
+                <select
+                  id={`devis-prestation-${demande.id}-${index}`}
+                  value={ligne.prestationId ?? ""}
+                  onChange={(evenement) => {
+                    const prestation = prestationsDevis.find((element) => element.id === evenement.target.value);
+                    changerLigne(index, {
+                      prestationId: evenement.target.value,
+                      ...(prestation
+                        ? {
+                            label: prestation.title.slice(0, 200),
+                            ...(prestation.price_cents !== null
+                              ? { prixUnitaire: String(Math.round(prestation.price_cents / 100)) }
+                              : {}),
+                          }
+                        : {}),
+                    });
+                  }}
+                >
+                  <option value="">Saisie libre</option>
+                  {prestationsDevis.map((prestation) => (
+                    <option key={prestation.id} value={prestation.id}>
+                      {prestation.title}
+                      {prestation.price_cents !== null
+                        ? ` — ${montant(prestation.price_cents, prestation.currency)}`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <div className={styles.devisChampDescription}>
               <label htmlFor={`devis-label-${demande.id}-${index}`}>Description</label>
               <input
@@ -1091,6 +1133,42 @@ function FormulaireDevis({
                 onChange={(evenement) => changerLigne(index, { prixUnitaire: evenement.target.value })}
               />
             </div>
+            <div className={styles.devisChamp}>
+              <label htmlFor={`devis-remise-${demande.id}-${index}`}>Remise (%)</label>
+              <input
+                id={`devis-remise-${demande.id}-${index}`}
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                inputMode="decimal"
+                placeholder="0"
+                value={ligne.remisePct ?? ""}
+                onChange={(evenement) => changerLigne(index, { remisePct: evenement.target.value })}
+              />
+            </div>
+            <div className={styles.devisChamp}>
+              <label htmlFor={`devis-tva-${demande.id}-${index}`}>TVA (%)</label>
+              <input
+                id={`devis-tva-${demande.id}-${index}`}
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                inputMode="decimal"
+                placeholder="0"
+                value={ligne.tauxTvaPct ?? ""}
+                onChange={(evenement) => changerLigne(index, { tauxTvaPct: evenement.target.value })}
+              />
+              <div className="actions">
+                <Bouton variante="text" type="button" onClick={() => changerLigne(index, { tauxTvaPct: "0" })}>
+                  {"0 %"}
+                </Bouton>
+                <Bouton variante="text" type="button" onClick={() => changerLigne(index, { tauxTvaPct: "18" })}>
+                  {"18 %"}
+                </Bouton>
+              </div>
+            </div>
             <p className={styles.devisMontantLigne}>
               {montantLigne === null ? "—" : montant(montantLigne, demande.currency)}
             </p>
@@ -1120,10 +1198,26 @@ function FormulaireDevis({
         </Bouton>
       </div>
 
-      <p className={styles.devisTotal} aria-live="polite">
-        Total du devis :{" "}
-        <strong>{analyse.erreur ? "à compléter" : montant(analyse.total_cents, demande.currency)}</strong>
-      </p>
+      <div className={styles.devisTotal} aria-live="polite">
+        {analyse.erreur ? (
+          <p>
+            Total du devis : <strong>à compléter</strong>
+          </p>
+        ) : (
+          <>
+            <p>Sous-total : {montant(analyse.sous_total_cents, demande.currency)}</p>
+            {analyse.remise_globale_cents > 0 ? (
+              <p>Remise globale : −{montant(analyse.remise_globale_cents, demande.currency)}</p>
+            ) : null}
+            {analyse.total_tva_cents > 0 ? (
+              <p>Total TVA : {montant(analyse.total_tva_cents, demande.currency)}</p>
+            ) : null}
+            <p>
+              Total du devis (TTC) : <strong>{montant(analyse.total_ttc_cents, demande.currency)}</strong>
+            </p>
+          </>
+        )}
+      </div>
       {analyse.erreur ? (
         <p className="notice warning" role="alert">
           {analyse.erreur}
@@ -1168,6 +1262,61 @@ function FormulaireDevis({
         />
       </div>
       {echeanceAnterieure ? <p className="notice warning">L’échéance doit être postérieure à aujourd’hui.</p> : null}
+
+      <div className={styles.devisChamp}>
+        <label htmlFor={`devis-remise-globale-${demande.id}`}>Remise globale (%)</label>
+        <input
+          id={`devis-remise-globale-${demande.id}`}
+          type="number"
+          min={0}
+          max={100}
+          step="any"
+          inputMode="decimal"
+          placeholder="0"
+          value={saisie.remiseGlobalePct}
+          onChange={(evenement) => onChange({ remiseGlobalePct: evenement.target.value })}
+        />
+      </div>
+
+      <div className={styles.devisChampLarge}>
+        <label htmlFor={`devis-conditions-${demande.id}`}>Conditions de paiement (facultatif)</label>
+        <textarea
+          id={`devis-conditions-${demande.id}`}
+          rows={2}
+          maxLength={2000}
+          value={saisie.conditionsPaiement}
+          onChange={(evenement) => onChange({ conditionsPaiement: evenement.target.value })}
+        />
+      </div>
+
+      <div className={styles.devisChamp}>
+        <label htmlFor={`devis-delai-${demande.id}`}>Délai de livraison (jours ouvrables)</label>
+        <input
+          id={`devis-delai-${demande.id}`}
+          type="number"
+          min={0}
+          step={1}
+          inputMode="numeric"
+          placeholder="Facultatif"
+          value={saisie.delaiLivraisonJours}
+          onChange={(evenement) => onChange({ delaiLivraisonJours: evenement.target.value })}
+        />
+      </div>
+
+      <div className={styles.devisChamp}>
+        <label htmlFor={`devis-acompte-${demande.id}`}>Acompte (%)</label>
+        <input
+          id={`devis-acompte-${demande.id}`}
+          type="number"
+          min={0}
+          max={100}
+          step="any"
+          inputMode="decimal"
+          placeholder="Facultatif"
+          value={saisie.acomptePct}
+          onChange={(evenement) => onChange({ acomptePct: evenement.target.value })}
+        />
+      </div>
 
       <div className="tenant-row">
         <Bouton type="submit" disabled={bloque}>
@@ -1320,6 +1469,10 @@ export function AdminAgencyRequests({
   const [enCours, setEnCours] = useState<string | null>(null);
   const [formulaire, setFormulaire] = useState<Saisie | null>(null);
   const [formulaireDevis, setFormulaireDevis] = useState<SaisieDevis | null>(null);
+  // Prestations proposees dans le formulaire de devis. Liste vide tant que le
+  // relais n'a pas repondu (ou s'il a echoue) : le formulaire reste en saisie
+  // libre, sans erreur affichee — un catalogue absent ne bloque pas un devis.
+  const [prestationsDevis, setPrestationsDevis] = useState<PrestationDevis[]>([]);
   const [suivis, setSuivis] = useState<Suivis>({});
   const [motifs, setMotifs] = useState<Motifs>({});
   // Historiques lus separement, gardes par identifiant de demande. Ils
@@ -1336,6 +1489,24 @@ export function AdminAgencyRequests({
   const [demandeEpinglee, setDemandeEpinglee] = useState<Demande | null>(null);
   const demandeEpingleeTraitee = useRef<string | null>(null);
   const attenteReponseTraitee = useRef(0);
+
+  // Catalogue des prestations via le relais existant de la configuration :
+  // la liste dediee du lot backend reste optionnelle, son absence retombe
+  // silencieusement sur la saisie libre du formulaire.
+  useEffect(() => {
+    let actif = true;
+    fetch("/api/admin/agency/config", { cache: "no-store" })
+      .then(async (reponse) => (reponse.ok ? reponse.json().catch(() => null) : null))
+      .then((corps) => {
+        if (actif) setPrestationsDevis(lirePrestationsDevis(corps));
+      })
+      .catch(() => {
+        if (actif) setPrestationsDevis([]);
+      });
+    return () => {
+      actif = false;
+    };
+  }, []);
 
   const { messages, ajouter, retirer } = useFileMessages();
   const { demande: confirmation, enCours: confirmationEnCours, demander, fermer, confirmer } = useConfirmation();
@@ -1606,6 +1777,12 @@ export function AdminAgencyRequests({
       joursValidite: "14",
       notes: "",
       echeance: demande.due_at ? demande.due_at.slice(0, 10) : "",
+      // Aucun defaut de conditions de paiement dans le depot : le champ part
+      // vide plutot qu'avec un texte invente.
+      remiseGlobalePct: "",
+      conditionsPaiement: "",
+      delaiLivraisonJours: "",
+      acomptePct: "",
     });
   }
 
@@ -1727,6 +1904,10 @@ export function AdminAgencyRequests({
       saisies: saisie.lignes,
       joursValidite: Number(saisie.joursValidite),
       notes: saisie.notes,
+      remiseGlobalePct: saisie.remiseGlobalePct,
+      conditionsPaiement: saisie.conditionsPaiement,
+      delaiLivraisonJours: saisie.delaiLivraisonJours,
+      acomptePct: saisie.acomptePct,
     });
     if (construit.erreur) {
       ajouter("rouge", construit.erreur);
@@ -2388,9 +2569,10 @@ export function AdminAgencyRequests({
                   <FormulaireDevis
                     demande={demande}
                     saisie={saisieDevis}
+                    prestationsDevis={prestationsDevis}
                     onChange={(patch) => setFormulaireDevis((current) => (current ? { ...current, ...patch } : current))}
                     onValider={() => {
-                      const analyse = analyserLignes(saisieDevis.lignes);
+                      const analyse = analyserLignes(saisieDevis.lignes, saisieDevis.remiseGlobalePct);
                       demander({
                         titre: `Créer un devis : ${demande.subject}`,
                         description: `Le devis comportera ${analyse.lignes.length} ligne(s) pour un total de ${montant(analyse.total_cents, demande.currency)}. Il sera créé en brouillon, puis la demande passera en attente de la réponse du client avec ce même total.${

@@ -488,10 +488,25 @@
 
 .devisChamp,
 .devisChampLarge,
-.devisChampDescription {
+.devisChampDescription,
+.devisPrestation {
   display: grid;
   gap: 4px;
   min-width: 0;
+}
+
+/* Le selecteur de prestation prend toute la largeur de la ligne : il propose,
+   la description libre reste juste en dessous. */
+.devisPrestation {
+  grid-column: 1 / -1;
+}
+
+.devisPrestation label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .devisChamp label,
@@ -505,6 +520,7 @@
 }
 
 .devisFormulaire input,
+.devisFormulaire select,
 .devisFormulaire textarea {
   width: 100%;
   min-height: 34px;
@@ -524,11 +540,13 @@
 }
 
 .devisFormulaire input:hover:not(:disabled),
-.devisFormulaire textarea:hover:not(:disabled) {
+.devisFormulaire textarea:hover:not(:disabled),
+.devisFormulaire select:hover:not(:disabled) {
   border-color: var(--line-fort);
 }
 
 .devisFormulaire input:focus-visible,
+.devisFormulaire select:focus-visible,
 .devisFormulaire textarea:focus-visible {
   outline: none;
   border-color: var(--primary);
@@ -553,6 +571,10 @@
 .devisTotal strong {
   color: var(--ink);
   font-size: 14px;
+}
+
+.devisTotal p {
+  margin: 0;
 }
 
 @media (max-width: 760px) {
