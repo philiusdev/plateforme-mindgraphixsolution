@@ -677,8 +677,8 @@ export function AdminDashboard({
   /**
    * Un lien direct d'alerte ouvre l'element qu'il designe : la fiche du site
    * pour un site (la liste est filtree sur son nom et la fiche s'ouvre), le
-   * dossier pour une demande ou un ticket. Sans element precis, l'alerte
-   * mene a son onglet.
+   * dossier pour une demande ou un ticket, le panneau des impayees pour une
+   * facture epinglee par id. Sans element precis, l'alerte mene a son onglet.
    */
   function ouvrirCibleAlerte(cible: CibleAlerte) {
     if (cible.famille === "site") {
@@ -702,6 +702,16 @@ export function AdminDashboard({
       // « Nouveau client inscrit » atterrit sur la fiche, pas sur un onglet vague.
       setClientCible({ userId: cible.id, libelle: cible.libelle });
       naviguerVersOnglet("clients");
+      return;
+    }
+    if (cible.famille === "facture") {
+      // Meme epinglage que la recherche globale : par id pour signaler la
+      // facture dans la page d'impayees, et le libelle eventuel — relu comme
+      // numero — amorce la recherche serveur des impayees (numero ou nom
+      // d'espace). Le contrat backend ne porte que l'id : sans libelle, la
+      // recherche reste vide et le panneau le dit, aucun endpoint invente.
+      setFactureRechercheEpinglee({ id: cible.id, numero: cible.libelle });
+      allerSection("billing", "factures-impayees");
       return;
     }
     ouvrirDossier(cible.famille === "ticket" ? "tickets" : "devis", cible.id);

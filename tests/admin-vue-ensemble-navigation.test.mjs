@@ -16,7 +16,7 @@ test("notifications : chaque alerte reçue porte une cible validée avant usage"
   // Les cibles (ticket, site, demande) sont posées par `mgs-vps` ; l'écran
   // relit la forme au lieu de faire confiance à un identifiant fabriqué.
   const cible = nom("components/admin/cible-alerte.ts");
-  assert.match(cible, /FAMILLES_CIBLE_ALERTE = \["site", "ticket", "demande", "agency-request", "client"\]/);
+  assert.match(cible, /FAMILLES_CIBLE_ALERTE = \["site", "ticket", "demande", "agency-request", "client", "facture"\]/);
   assert.match(panneau, /lireCibleAlerte\(alerte\.cible\)/);
   assert.match(notifications, /chemin: "\/v1\/admin\/notifications"/);
   assert.doesNotMatch(notifications, /cible: \{ famille:/);

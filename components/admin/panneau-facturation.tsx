@@ -26,13 +26,16 @@ import { TAILLES_PAGE, FILTRES_ESPACES_DEFAUT, PAGE_VIDE, type FiltresEspaces, t
 import { BarreEspaces } from "./liste-espaces";
 
 /**
- * La facture choisie dans la recherche globale, designee par son numero : le
- * panneau l'affiche si elle est dans la page d'impayees affichee, sinon il le
- * dit (payee ou autre page) et renvoie a la fiche de son espace.
+ * La facture choisie dans la recherche globale, ou designee par une alerte :
+ * le panneau l'affiche si elle est dans la page d'impayees affichee, sinon il
+ * le dit (payee ou autre page) et renvoie a la fiche de son espace. Le numero
+ * est optionnel : une alerte « facture » ne porte que l'id (son libelle
+ * eventuel est relu comme amorce de recherche) ; sans numero, seul l'id
+ * epingle la ligne et la recherche des impayees reste vide.
  */
 export type FactureEpingleeRecherche = {
   id: string;
-  numero: string;
+  numero?: string;
   espaceNom?: string;
 };
 
@@ -151,10 +154,21 @@ export function PanneauFacturation({
       </GrilleKpi>
       {factureEpingleeAbsente && factureEpinglee ? (
         <p className="notice warning" role="status">
-          Facture « {factureEpinglee.numero} » cherchée depuis la recherche globale : elle
-          n’apparaît pas dans la page du tableau de bord — la recherche des impayées
-          ci-dessous est amorcée sur son numéro. Si elle est payée, elle reste
-          visible dans la fiche de l’espace{factureEpinglee.espaceNom ? ` « ${factureEpinglee.espaceNom} »` : ""}.
+          {factureEpinglee.numero ? (
+            <>
+              Facture « {factureEpinglee.numero} » cherchée depuis la recherche globale : elle
+              n’apparaît pas dans la page du tableau de bord — la recherche des impayées
+              ci-dessous est amorcée sur son numéro. Si elle est payée, elle reste
+              visible dans la fiche de l’espace{factureEpinglee.espaceNom ? ` « ${factureEpinglee.espaceNom} »` : ""}.
+            </>
+          ) : (
+            <>
+              La facture désignée par l’alerte n’apparaît pas dans la page du tableau de
+              bord : l’alerte ne porte pas son numéro, la recherche des impayées
+              ci-dessous reste donc vide. Cherchez-la par son numéro, ou retrouvez-la
+              dans la fiche de son espace.
+            </>
+          )}
         </p>
       ) : null}
       {/*
