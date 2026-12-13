@@ -792,6 +792,16 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   ) {
     min-height: var(--cible-tactile);
   }
+
+  /* Une saisie sous 16 px declenche le zoom automatique sur iOS au focus :
+     le formulaire mobile se lit en 16 px, comme les champs de la vitrine. */
+  body:has(main.dashboard) :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea
+  ) {
+    font-size: 16px;
+  }
 }
 
 .ui-breadcrumb {

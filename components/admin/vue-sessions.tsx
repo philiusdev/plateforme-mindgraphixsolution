@@ -192,7 +192,7 @@ export function VueSessions({
                 const appareil = tronquerTexte(session.user_agent, 48);
                 return (
                   <tr key={session.id}>
-                    <td>
+                    <td data-label="Utilisateur">
                       <strong>{valeurTexte(session.email)}</strong>
                       {session.actuelle ? (
                         <span className={styles.badgeSession}>
@@ -200,29 +200,29 @@ export function VueSessions({
                         </span>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Appareil">
                       <span
                         className={styles.appareil}
                         title={valeurTexte(session.user_agent)}>
                         {appareil}
                       </span>
                     </td>
-                    <td className={styles.ip}>{valeurTexte(session.ip_address)}</td>
-                    <td>
+                    <td data-label="Adresse IP" className={styles.ip}>{valeurTexte(session.ip_address)}</td>
+                    <td data-label="Connectée le">
                       {session.cree_le ? (
                         <Horodatage valeur={session.cree_le} />
                       ) : (
                         "Non renseigné"
                       )}
                     </td>
-                    <td>
+                    <td data-label="Expire le">
                       {session.expire_le ? (
                         <Horodatage valeur={session.expire_le} />
                       ) : (
                         "Non renseigné"
                       )}
                     </td>
-                    <td>
+                    <td data-label="Action">
                       <div className={styles.action}>
                         <Bouton
                           type="button"

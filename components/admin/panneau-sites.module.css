@@ -1355,6 +1355,7 @@
   .boutonMenuActions,
   .menuItem,
   .menuSuivi select,
+  .lienSite,
   .champInput {
     min-height: var(--cible-tactile);
   }

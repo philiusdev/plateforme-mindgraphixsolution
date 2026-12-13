@@ -419,10 +419,10 @@ export function PanneauPropositions() {
                       const detailId = `proposition-detail-${proposition.id}`;
                       return [
                         <tr key={proposition.id} className={styles.ligne}>
-                          <td className={styles.colIndex}>{String(index + 1).padStart(2, "0")}</td>
-                          <td className={styles.date}>{displayDate(proposition.created_at)}</td>
-                          <td><Badge ton="neutre">{LIBELLES_CATEGORIE[proposition.categorie] ?? proposition.categorie}</Badge></td>
-                          <td className={styles.titreCellule}>
+                          <td data-label="#" className={styles.colIndex}>{String(index + 1).padStart(2, "0")}</td>
+                          <td data-label="Date" className={styles.date}>{displayDate(proposition.created_at)}</td>
+                          <td data-label="Catégorie"><Badge ton="neutre">{LIBELLES_CATEGORIE[proposition.categorie] ?? proposition.categorie}</Badge></td>
+                          <td data-label="Titre" className={styles.titreCellule}>
                             <button
                               type="button"
                               className={styles.titreBouton}
@@ -436,12 +436,12 @@ export function PanneauPropositions() {
                               {proposition.titre}
                             </button>
                           </td>
-                          <td>
+                          <td data-label="Statut">
                             <Badge ton={TONS_STATUT[proposition.statut] ?? "neutre"}>
                               {LIBELLES_STATUT[proposition.statut] ?? proposition.statut}
                             </Badge>
                           </td>
-                          {estProprietaire ? <td className={styles.auteur}>{proposition.author_email}</td> : null}
+                          {estProprietaire ? <td data-label="Auteur" className={styles.auteur}>{proposition.author_email}</td> : null}
                         </tr>,
                         ouverte ? (
                           <tr key={`${proposition.id}-detail`} className={styles.ligneDetail}>

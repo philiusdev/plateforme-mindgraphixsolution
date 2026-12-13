@@ -261,14 +261,14 @@ export function AdminSecurite({
               <tbody>
                 {donnees.identifiants.historique.map((identifiant, index) => (
                   <tr key={`${identifiant.created_at}-${identifiant.site_name}-${index}`}>
-                    <td>{identifiant.tenant_name} · {identifiant.site_name}</td>
-                    <td>{displayDate(identifiant.created_at)}</td>
-                    <td className={styles.statut}>
+                    <td data-label="Espace / site">{identifiant.tenant_name} · {identifiant.site_name}</td>
+                    <td data-label="Créé">{displayDate(identifiant.created_at)}</td>
+                    <td data-label="État" className={styles.statut}>
                       <Badge ton={identifiant.revoked_at ? "neutre" : "vert"}>
                         {identifiant.revoked_at ? "Révoqué" : "Actif"}
                       </Badge>
                     </td>
-                    <td>{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
+                    <td data-label="Révocation / rotation">{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -302,16 +302,16 @@ export function AdminSecurite({
               <tbody>
                 {donnees.secrets.variables.map((variable) => (
                   <tr key={variable.nom}>
-                    <td>{variable.service}</td>
-                    <td><code>{variable.nom}</code></td>
-                    <td>
+                    <td data-label="Service">{variable.service}</td>
+                    <td data-label="Variable"><code>{variable.nom}</code></td>
+                    <td data-label="Type">
                       {variable.nature === "secret"
                         ? "Secret privé"
                         : variable.nature === "publique"
                           ? "Configuration publique"
                           : "Configuration"}
                     </td>
-                    <td>
+                    <td data-label="État sur cette instance">
                       {variable.source === "plateforme"
                         ? variable.configuree ? "Présente sur cette instance" : "Non définie sur cette instance"
                         : variable.source === "api_mgs"
@@ -356,10 +356,10 @@ export function AdminSecurite({
                 <tbody>
                   {donnees.acces.lignes.map((ligne) => (
                     <tr key={ligne.id}>
-                      <td>{displayDate(ligne.created_at)}</td>
-                      <td>{ligne.tenant_name} · {ligne.site_name}</td>
-                      <td className={styles.endpoint}>{ligne.endpoint}</td>
-                      <td className={styles.statut}>
+                      <td data-label="Date">{displayDate(ligne.created_at)}</td>
+                      <td data-label="Espace / site">{ligne.tenant_name} · {ligne.site_name}</td>
+                      <td data-label="Endpoint" className={styles.endpoint}>{ligne.endpoint}</td>
+                      <td data-label="Journal" className={styles.statut}>
                         <Badge ton={ligne.status === 202 ? "vert" : ligne.status >= 400 ? "rouge" : "neutre"}>
                           {ligne.status === 202 ? "Authentifié · admis" : `Code ${ligne.status}`}
                         </Badge>

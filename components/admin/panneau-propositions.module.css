@@ -254,6 +254,68 @@ textarea.controle {
   .colIndex {
     width: 2rem;
   }
+
+  /* Telephone : chaque proposition devient une carte empilee, chaque cellule
+     garde son intitulé via `data-label` ; la ligne de détail reste ouverte
+     dans la carte, le bouton titre garde toute sa place. */
+  .tableEnveloppe {
+    overflow-x: visible;
+  }
+
+  .tableau,
+  .tableau tbody,
+  .tableau tr,
+  .tableau td {
+    display: block;
+    width: auto;
+  }
+
+  .tableau thead {
+    display: none;
+  }
+
+  .tableau tbody tr {
+    padding: var(--espace-3);
+    border: 1px solid var(--line);
+    border-radius: var(--rayon-lg);
+    background: var(--surface);
+  }
+
+  .tableau tbody tr + tr {
+    margin-top: var(--espace-2);
+  }
+
+  .tableau td {
+    padding: 4px 0;
+    border-bottom: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tableau td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .titreCellule {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .titreBouton {
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .date {
+    white-space: normal;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
