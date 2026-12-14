@@ -296,42 +296,59 @@
  * le clavier). Les couleurs passent par les jetons console avec repli sur
  * les valeurs mesurees de la vitrine tant que le lot de jetons est absent.
  */
+/* Le fil en ligne : plus de tiroir ni de bordure de section — la section
+   remplit l'espace entre l'en-tete de fil et le panneau de détails, le
+   puits deroule seul et le composer reste colle en bas. */
 .messages {
-  display: grid;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   gap: 10px;
+  min-height: 0;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.messagesPanel {
-  display: grid;
-  gap: 12px;
   font-family: var(--police-modele);
 }
 
 .messagesEntete {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
-  flex-wrap: wrap;
+  flex: none;
 }
 
-.messagesEntete p {
-  margin: 0;
+.messagesEntete button {
+  min-height: 44px;
+  border-radius: 999px;
 }
 
+/* Puits sobre dans le creme vitrine : `surface-2` vaut le fond clair de la
+   vitrine (#f5efe5) et son equivalent sombre. En mobile, hauteur bornee
+   pour que le composer reste atteignable sans grand deroulement ; en grand
+   ecran, la colonne bornee fixe la hauteur et le puits prend le reste. */
 .messagesListe {
   display: grid;
+  align-content: start;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: min(58dvh, 560px);
   gap: 8px;
   margin: 0;
   padding: 14px 12px;
   border: 1px solid var(--console-bord);
-  border-radius: 20px;
-  background: var(--console-fond);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface-2);
   list-style: none;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding: 12px;
+}
+
+@media (min-width: 901px) {
+  .messagesListe {
+    max-height: none;
+    min-height: 0;
+  }
 }
 
 .message {
@@ -344,13 +361,15 @@
   box-shadow: 0 6px 16px -10px rgb(21 22 27 / 0.35);
 }
 
+/* Meta sous le texte de la bulle : auteur en accent-texte, heure et
+   accusé de lecture en encre douce — l'information reste, en plus discret
+   que le message lui-meme. */
 .messageAuteur {
-  margin: 0 0 4px;
+  margin: 6px 0 0;
   color: var(--console-accent-texte, #b33a00);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.04em;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
@@ -382,7 +401,17 @@
   border-radius: 18px 18px 6px 18px;
   background: color-mix(in srgb, var(--console-accent) 10%, var(--console-surface));
 }
-.message_system { justify-self: center; }
+.message_system {
+  justify-self: center;
+  background: var(--console-surface);
+}
+.message_system .messageTexte {
+  color: var(--console-doux);
+  font-size: 13px;
+}
+.message_system .messageAuteur {
+  text-align: center;
+}
 
 .message_agent + .message_agent {
   margin-top: -4px;
@@ -397,14 +426,39 @@
 .messagesFormulaire {
   position: sticky;
   bottom: 0;
+  flex: none;
   display: grid;
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--console-bord);
-  border-radius: 20px;
-  background: var(--console-fond);
+  border-radius: 24px;
+  background: var(--console-surface);
   box-shadow: 0 -6px 16px -12px rgb(21 22 27 / 0.35);
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+/* Pied du composer : compteur et aide Entrée a gauche, Envoyer pilule a
+   droite — le bouton qui se démarque, cible 48 px. */
+.composerPied {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.composerPied small:first-child {
+  color: var(--console-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.composerPied small:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .composerPied small:nth-child(2) {
+    display: none;
+  }
 }
 
 .messagesFormulaire label {
@@ -420,7 +474,7 @@
 
 .messagesFormulaire textarea {
   width: 100%;
-  min-height: 72px;
+  min-height: 56px;
   padding: 10px 12px;
   border: 1px solid var(--console-bord);
   border-radius: 14px;

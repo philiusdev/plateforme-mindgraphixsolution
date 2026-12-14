@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { Bouton, ChargementConsole, Drawer } from "@/components/ui";
+import { Bouton, ChargementConsole } from "@/components/ui";
 
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
@@ -50,19 +50,36 @@ function messageErreur(response: Response, body: unknown): string {
   return `Le serveur n’a pas pu traiter la demande (code ${response.status}).`;
 }
 
+/**
+ * Le fil de conversation d'une demande, en ligne dans la colonne de droite
+ * des Messages : puits de bulles et composer collé en bas, comme une
+ * messagerie pro. Aucun tiroir par-dessus le dossier.
+ *
+ * Le chargement suit exactement l'ancien geste d'ouverture : le fil se lit
+ * quand la conversation devient active (selectionnee dans la liste) ou quand
+ * elle arrive epinglee (`ouvertAuMontage`, alerte ou recherche, derivation
+ * cote parent inchangee). Le GET marque les messages du client comme lus
+ * cote serveur : charger les conversations non selectionnees marquerait
+ * toute la page comme lue et fausserait le compteur « en attente ». Une fois
+ * lu, le fil et son brouillon restent en memoire quand on change de
+ * conversation (le parent garde chaque demande montee, cachee).
+ */
 export function MessagesDemandeAdmin({
   demandeId,
   reference,
   peutGerer = true,
   ouvertAuMontage = false,
+  actif = false,
   onMessagesActualises,
 }: {
   demandeId: string;
   reference: string;
   /** Faux = lecture seule : l'envoi exige `agency.manage` (POST de la route messages), la lecture reste possible. */
   peutGerer?: boolean;
-  /** Vrai = la demande arrive epinglee (alerte ou recherche) : le fil s'ouvre et se charge tout seul, pret a repondre. */
+  /** Vrai = la demande arrive epinglee (alerte ou recherche) : le fil se charge tout seul, pret a repondre. */
   ouvertAuMontage?: boolean;
+  /** Vrai = cette conversation est celle selectionnee dans la liste : son fil se charge et s'affiche. */
+  actif?: boolean;
   /**
    * Lecture reussie (le GET marque les messages du client comme lus) ou
    * envoi confirme : le parent relit sa file et ses metriques, sinon le
@@ -79,13 +96,13 @@ export function MessagesDemandeAdmin({
   });
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const idChamp = useId();
-  const [ouvert, setOuvert] = useState(false);
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [chargement, setChargement] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [contenu, setContenu] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
+  const puitsRef = useRef<HTMLOListElement>(null);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -107,29 +124,31 @@ export function MessagesDemandeAdmin({
     }
   }, [demandeId]);
 
-  // Ouverture directe depuis une alerte : des que la demande epinglee arrive,
-  // le tiroir s'ouvre (ajustement au rendu) et l'effet charge le fil. Refermer
-  // reste possible : la prop ne se redeclenche pas tant qu'elle ne redevient pas vraie.
-  const [ouvertAuMontagePrecedent, setOuvertAuMontagePrecedent] = useState(false);
-  if (ouvertAuMontage && !ouvertAuMontagePrecedent) {
-    setOuvertAuMontagePrecedent(true);
-    setOuvert(true);
-  }
+  // Ouverture directe depuis une alerte, la recherche globale ou un clic sur
+  // la conversation selectionnee : des que le fil devient actif, il se charge
+  // (une seule fois par montage ; un echec se reessaie par le bouton visible,
+  // jamais en boucle). Meme depart hors de la passe de rendu que l'ancien
+  // tiroir epingle.
+  const doitCharger = actif || ouvertAuMontage;
+  const chargeFaite = useRef(false);
   useEffect(() => {
-    if (!ouvertAuMontage) return;
-    /** Le chargement demarre hors de la passe de rendu de l'effet (react-hooks/set-state-in-effect). */
+    if (!doitCharger || chargeFaite.current) return;
+    chargeFaite.current = true;
     const id = window.setTimeout(() => void charger(), 0);
-    return () => window.clearTimeout(id);
-  }, [ouvertAuMontage, charger]);
+    return () => {
+      window.clearTimeout(id);
+      // Activation annulee avant le depart : la conversation pourra se
+      // charger a sa prochaine selection plutot que rester muette.
+      chargeFaite.current = false;
+    };
+  }, [doitCharger, charger]);
 
-  async function basculer() {
-    if (ouvert) {
-      setOuvert(false);
-      return;
-    }
-    setOuvert(true);
-    if (messages === null || erreur !== null) await charger();
-  }
+  // Toujours cale sur le dernier message apres une lecture ou un envoi
+  // confirme : c'est la bas du fil que l'operateur doit voir.
+  useEffect(() => {
+    const puits = puitsRef.current;
+    if (puits) puits.scrollTop = puits.scrollHeight;
+  }, [messages]);
 
   async function envoyer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -172,95 +191,85 @@ export function MessagesDemandeAdmin({
   const idErreur = `${idChamp}-erreur`;
 
   return (
-    <section className={styles.messages}>
-      <Bouton
-        variante="text"
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={`Messages avec le client pour la demande ${reference}`}
-        onClick={() => void basculer()}
-      >
-        Messages avec le client
-      </Bouton>
-      <Drawer
-        open={ouvert}
-        title={`Conversation · ${reference}`}
-        description="Messages échangés avec le client"
-        presentation="centre"
-        onClose={() => setOuvert(false)}>
-        <div className={styles.messagesPanel}>
-          <div className={styles.messagesEntete}>
-            <p className="muted">Répondez au client sans quitter le dossier.</p>
-            <Bouton variante="secondary" type="button" chargement={chargement} onClick={() => void charger()}>
-              {chargement ? "Actualisation…" : "Actualiser"}
-            </Bouton>
-          </div>
-          {chargement && (
-            <ChargementConsole
-              variante="ligne"
-              titre="Chargement des messages"
-              description="Lecture de la conversation et des pièces jointes…"
-            />
+    <section className={styles.messages} aria-label={`Conversation avec le client · ${reference}`}>
+      <div className={styles.messagesEntete}>
+        <Bouton variante="secondary" type="button" chargement={chargement} onClick={() => void charger()}>
+          {chargement ? "Actualisation…" : "Actualiser"}
+        </Bouton>
+      </div>
+      {chargement && (
+        <ChargementConsole
+          variante="ligne"
+          titre="Chargement des messages"
+          description="Lecture de la conversation et des pièces jointes…"
+        />
+      )}
+      {erreur && (
+        <p className="notice warning" role="alert">
+          {erreur}
+          <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
+            Réessayer
+          </Bouton>
+        </p>
+      )}
+      {!chargement && !erreur && messages !== null && (
+        <>
+          {messages.length === 0 ? (
+            <p className="muted">Aucun message dans cette conversation.</p>
+          ) : (
+            <ol ref={puitsRef} className={styles.messagesListe} aria-label={`Messages de la demande ${reference}`}>
+              {messages.map((message) => (
+                <li className={`${styles.message} ${styles[`message_${message.auteur}`]}`} key={message.id}>
+                  <p className={styles.messageTexte}>{message.contenu}</p>
+                  <p className={styles.messageAuteur}>
+                    {message.auteur === "client" ? "Client" : message.auteur === "agent" ? "Agence" : "Système"}
+                    {" · "}<time dateTime={message.created_at}>{heure(message.created_at)}</time>
+                    {message.auteur === "agent" && message.lu ? " · Lu par le client" : ""}
+                    {message.auteur === "client" && message.lu ? " · Lu par l’agence" : ""}
+                  </p>
+                </li>
+              ))}
+            </ol>
           )}
-          {erreur && (
-            <p className="notice warning" role="alert">
-              {erreur}
-              <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
-                Réessayer
-              </Bouton>
+          {!peutGerer ? (
+            <p className="muted">
+              Lecture seule : répondre au client exige le droit de gestion de l’agence. La conversation reste consultable.
             </p>
-          )}
-          {!chargement && !erreur && messages !== null && (
-            <>
-              {messages.length === 0 ? (
-                <p className="muted">Aucun message dans cette conversation.</p>
-              ) : (
-                <ol className={styles.messagesListe} aria-label={`Messages de la demande ${reference}`}>
-                  {messages.map((message) => (
-                    <li className={`${styles.message} ${styles[`message_${message.auteur}`]}`} key={message.id}>
-                      <p className={styles.messageAuteur}>
-                        {message.auteur === "client" ? "Client" : message.auteur === "agent" ? "Agence" : "Système"}
-                        {" · "}<time dateTime={message.created_at}>{heure(message.created_at)}</time>
-                        {message.auteur === "agent" && message.lu ? " · Lu par le client" : ""}
-                        {message.auteur === "client" && message.lu ? " · Lu par l’agence" : ""}
-                      </p>
-                      <p className={styles.messageTexte}>{message.contenu}</p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {!peutGerer ? (
-                <p className="muted">
-                  Lecture seule : répondre au client exige le droit de gestion de l’agence. La conversation reste consultable.
-                </p>
-              ) : null}
-              <form className={styles.messagesFormulaire} onSubmit={(event) => void envoyer(event)}>
-                <label htmlFor={idChamp}>Répondre au client</label>
-                <textarea
-                  id={idChamp}
-                  rows={3}
-                  maxLength={2000}
-                  required
-                  disabled={!peutGerer}
-                  title={titreLectureSeule}
-                  value={contenu}
-                  onChange={(event) => setContenu(event.target.value)}
-                  aria-invalid={erreur !== null}
-                  aria-describedby={erreur ? idErreur : undefined}
-                />
-                <div className="actions">
-                  <small>{contenu.length}/2000</small>
-                  <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
-                    {envoi ? "Envoi…" : "Envoyer"}
-                  </Bouton>
-                </div>
-              </form>
-            </>
-          )}
-          {erreur && <span className="visually-hidden" id={idErreur}>{erreur}</span>}
-          {avertissement && <p className="notice warning" role="status">{avertissement}</p>}
-        </div>
-      </Drawer>
+          ) : null}
+          <form className={styles.messagesFormulaire} onSubmit={(event) => void envoyer(event)}>
+            <label htmlFor={idChamp}>Répondre au client</label>
+            <textarea
+              id={idChamp}
+              rows={2}
+              maxLength={2000}
+              required
+              disabled={!peutGerer}
+              title={titreLectureSeule}
+              value={contenu}
+              onChange={(event) => setContenu(event.target.value)}
+              onKeyDown={(event) => {
+                // Entree envoie, Maj+Entree garde le saut de ligne : le geste
+                // des messageries pro, sans toucher a l'envoi lui-meme.
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              aria-invalid={erreur !== null}
+              aria-describedby={erreur ? idErreur : undefined}
+            />
+            <div className={styles.composerPied}>
+              <small>{contenu.length}/2000</small>
+              <small className="muted">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>
+              <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
+                {envoi ? "Envoi…" : "Envoyer"}
+              </Bouton>
+            </div>
+          </form>
+        </>
+      )}
+      {erreur && <span className="visually-hidden" id={idErreur}>{erreur}</span>}
+      {avertissement && <p className="notice warning" role="status">{avertissement}</p>}
     </section>
   );
 }

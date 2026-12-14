@@ -65,7 +65,12 @@ test("routage : facture ouvre Argent ancre sur les impayees, facture epinglee pa
 test("routage : la demande epinglee ouvre son fil de messages pret a repondre", () => {
   assert.match(demandes, /ouvertAuMontage=\{demandeRechercheId === demande\.id \|\| \(demande\.client_attend_reponse === true && demande\.id === selectionIdEffective\)\}/);
   assert.match(messages, /ouvertAuMontage = false/);
-  assert.match(messages, /if \(ouvertAuMontage && !ouvertAuMontagePrecedent\) \{\s*setOuvertAuMontagePrecedent\(true\);\s*setOuvert\(true\);/);
+  // Refonte inline : plus d'etat de tiroir. Le fil se charge quand la
+  // conversation devient active OU quand elle arrive epinglee — meme
+  // condition d'ouverture qu'avant, exprimee sur `actif || ouvertAuMontage`,
+  // toujours hors de la passe de rendu.
+  assert.match(messages, /const doitCharger = actif \|\| ouvertAuMontage;/);
+  assert.match(messages, /if \(!doitCharger \|\| chargeFaite\.current\) return;/);
   assert.match(messages, /window\.setTimeout\(\(\) => void charger\(\), 0\)/);
 });
 
@@ -80,7 +85,11 @@ test("file a repondre : le filtre part au serveur avec le parametre exact", () =
 
 test("file a repondre : badge et compteur seulement quand le backend envoie le champ", () => {
   assert.match(demandes, /typeof ligne\.client_attend_reponse === "boolean" \? ligne\.client_attend_reponse : undefined/);
-  assert.match(demandes, /demande\.client_attend_reponse === true \? <Badge ton="orange">En attente de votre réponse<\/Badge>/);
+  // Refonte : l'attente de reponse ne se repete plus en badge dans l'en-tete
+  // du fil (un seul statut y figure) ; elle reste portee par la pastille de
+  // la ligne de conversation, sous la meme condition backend.
+  assert.match(demandes, /stylesChat\.pastilleAttente\}>En attente de votre réponse/);
+  assert.doesNotMatch(demandes, /demande\.client_attend_reponse === true \? <Badge ton="orange">En attente de votre réponse<\/Badge>/);
   assert.match(demandes, /demande\.client_attend_reponse === true/);
   assert.match(demandes, /enAttenteReponse\.length \?/);
 });

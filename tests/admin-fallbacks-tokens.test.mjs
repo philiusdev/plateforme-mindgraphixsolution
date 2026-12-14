@@ -55,7 +55,9 @@ const conserves = [
   ["--console-accent-texte, #ff8a2a", 5],
   ["--console-bord, var(--line-fort)", 11],
   ["--console-danger, var(--danger)", 10],
-  ["--console-doux, var(--ink-doux)", 32],
+  // 31 depuis la refonte Messages : la pilule de canal redondante des lignes
+  // de conversation (vue mono-canal) a ete retiree, avec son seul usage ici.
+  ["--console-doux, var(--ink-doux)", 31],
   ["--console-fond, #f5efe5", 1],
   ["--console-succes, var(--success)", 7],
   ["--console-surface, var(--surface-2)", 1],

@@ -78,12 +78,20 @@
   color: var(--console-accent-texte, #ff8a2a);
 }
 
+/* La liste n'est pas un tableau de cartes bordees : une carte filetee aux
+   coins de la console, des lignes separees par des filets fins, comme une
+   liste de conversations pro. La selection se lit a la surface-2 et au
+   liseré accent a gauche, pas a une bordure epaisse. */
 .conversations {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--console-bord);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface);
+  box-shadow: var(--console-ombre);
   list-style: none;
+  overflow: hidden;
 }
 
 .conversation {
@@ -93,29 +101,32 @@
   width: 100%;
   min-height: 64px;
   padding: 12px;
-  border: 1px solid var(--console-bord);
-  border-radius: 16px;
-  background: var(--console-surface);
+  border: 0;
+  border-bottom: 1px solid var(--console-bord);
+  border-radius: 0;
+  background: transparent;
   color: var(--console-encre);
   font-family: inherit;
   text-align: left;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: background-color 120ms ease;
+}
+
+.conversations li:last-child .conversation {
+  border-bottom: 0;
 }
 
 .conversation:hover {
-  border-color: var(--line-fort);
   background: var(--console-surface-2);
 }
 
 .conversation:focus-visible {
   outline: 3px solid var(--console-accent);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .conversationSelectionnee {
-  border-color: color-mix(in srgb, var(--console-accent) 55%, var(--console-bord));
   background: var(--console-surface-2);
   box-shadow: inset 3px 0 0 var(--console-accent);
 }
@@ -204,21 +215,14 @@
   margin-top: 6px;
 }
 
-.pastilleCanal {
-  padding: 2px 8px;
-  border: 1px solid var(--console-bord);
-  border-radius: 999px;
-  background: var(--console-surface-2);
-  color: var(--console-doux, var(--ink-doux));
-  font-size: 11px;
-  font-weight: 600;
-}
-
+/* Pastille d'attente sobre : teinte accent, texte accent-texte (le jeton
+   concu pour rester lisible en petit texte dans les deux themes, contraste
+   superieur a 4,5:1 sur sa teinte), jamais un aplat orange criard. */
 .pastilleAttente {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--console-accent);
-  color: #15161b;
+  background: color-mix(in srgb, var(--console-accent) 16%, var(--console-surface));
+  color: var(--console-accent-texte);
   font-size: 11px;
   font-weight: 700;
 }
@@ -300,6 +304,169 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/*
+ * En-tete de fil, dans le langage vitrine : avatar en pastille, nom en
+ * display Montserrat serre (700, -0.02em), sous-ligne en encre douce, un
+ * seul statut a droite. C'est l'en-tete des trois canaux, agence comprise.
+ */
+.enteteFil {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--console-bord);
+}
+
+.enteteCorps {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
+
+.enteteCorps strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--console-encre);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.enteteSous {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--console-doux);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* Petite ligne au-dessus de la bulle du message d'origine (devis/tickets). */
+.bulleEntete {
+  margin: 12px 0 6px;
+  color: var(--console-doux);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Mention honnete des canaux devis/tickets : pas de conversation ici, la
+ * reponse part par e-mail. Carte filetee fond-2 (le creme vitrine), bouton
+ * pilule vers la messagerie, jamais de faux composer.
+ */
+.reponseMail {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--console-bord);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface-2);
+  color: var(--console-encre);
+}
+
+.reponseMail p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.reponseMail :global(.ui-bouton-fantome) {
+  justify-self: start;
+  min-height: 44px;
+  border-radius: 999px;
+}
+
+/* Rangée secondaire du dossier : les actions vivent sous un filet fin,
+   apres le message, jamais en competition avec lui. */
+.dossierSecondaire {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--console-bord);
+}
+
+.dossierTitre {
+  margin: 0;
+  color: var(--console-doux);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/*
+ * Panneau « Détails du dossier » du canal agence : replié par defaut, il ne
+ * s'interpose jamais entre l'operateur et la conversation. Le contenu reste
+ * monte (brouillons et saisies preserves) ; seul l'affichage change.
+ */
+.detailsDossier {
+  border-top: 1px solid var(--console-bord);
+}
+
+.detailsDossier summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--console-encre);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  list-style-position: inside;
+  touch-action: manipulation;
+}
+
+.detailsDossier summary:hover {
+  color: var(--console-accent-texte);
+}
+
+.detailsDossier summary:focus-visible {
+  outline: 3px solid var(--console-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.detailsCorps {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+
+/* Canal agence en grand ecran : la colonne de droite devient une vraie
+   fenetre de conversation borderlee en hauteur — en-tete fixe, puits qui
+   deroule seul, composer colle en bas. Les autres canaux gardent le
+   deroulement de colonne partage. */
+@media (min-width: 901px) {
+  .colonneFil.colonneFilChat {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .colonneFil .colonneFilChat .filChat,
+  .split .colonneFilChat .filChat {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .colonneFilChat :global(.record) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

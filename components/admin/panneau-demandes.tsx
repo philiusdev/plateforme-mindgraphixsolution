@@ -168,7 +168,8 @@ const CLASSE_AVATAR: Record<TonConversation, string> = {
 /**
  * Une ligne de la liste de conversations : avatar initiale dans le ton du
  * canal, nom en gras, extrait du dernier message sur une ligne, heure
- * relative courte et pastilles discretes (canal, attente de reponse).
+ * relative courte et pastille d'attente seulement quand elle existe. La vue
+ * est mono-canal : la pilule du canal repeterait ce que l'onglet dit deja.
  * La ligne est un vrai bouton : la selection reste navigable au clavier.
  */
 function LigneConversation({
@@ -176,7 +177,6 @@ function LigneConversation({
   extrait,
   heure,
   canal,
-  libelleCanal,
   enAttenteReponse = false,
   selectionnee,
   onClick,
@@ -185,7 +185,6 @@ function LigneConversation({
   extrait: string;
   heure: string;
   canal: TonConversation;
-  libelleCanal: string;
   enAttenteReponse?: boolean;
   selectionnee: boolean;
   onClick: () => void;
@@ -205,12 +204,11 @@ function LigneConversation({
           <time>{heure}</time>
         </span>
         <span className={stylesMessagerie.extrait}>{extrait}</span>
-        <span className={stylesMessagerie.meta}>
-          <span className={stylesMessagerie.pastilleCanal}>{libelleCanal}</span>
-          {enAttenteReponse ? (
+        {enAttenteReponse ? (
+          <span className={stylesMessagerie.meta}>
             <span className={stylesMessagerie.pastilleAttente}>En attente de votre réponse</span>
-          ) : null}
-        </span>
+          </span>
+        ) : null}
       </span>
     </button>
   );
@@ -963,7 +961,6 @@ export function PanneauDemandes({
                         extrait={devis.message}
                         heure={displayRelatif(devis.created_at)}
                         canal="devis"
-                        libelleCanal="Devis du site"
                         selectionnee={devis.id === devisActifId}
                         onClick={() => {
                           setDevisChoisiId(devis.id);
@@ -1037,34 +1034,51 @@ export function PanneauDemandes({
         ) : null}
         {devisAffiches.map((devis) => (
           <div className="record" key={devis.id} hidden={devis.id !== devisActifId}>
-            <div className="record-title">
-              <strong>{devis.name}</strong>
-              {selectionRecherche?.famille === "devis" && selectionRecherche.ligne.id === devis.id
-                ? <span className="badge">Résultat sélectionné</span>
-                : null}
+            {/* En-tete de fil : avatar, nom, un seul statut. Le message
+                d'origine suit en bulle ; la reponse reste externe, assumee
+                par la mention « Réponse par e-mail » — pas de faux fil ici. */}
+            <div className={stylesMessagerie.enteteFil}>
+              <span className={`${stylesMessagerie.avatar} ${stylesMessagerie.avatarDevis}`} aria-hidden="true">
+                {initialeDe(devis.name)}
+              </span>
+              <span className={stylesMessagerie.enteteCorps}>
+                <strong>{devis.name}</strong>
+                <span className={stylesMessagerie.enteteSous}>
+                  Demande de devis
+                  {selectionRecherche?.famille === "devis" && selectionRecherche.ligne.id === devis.id
+                    ? " · Résultat sélectionné"
+                    : ""}
+                  {devis.archived_at ? " · Archivée" : ""}
+                </span>
+              </span>
               <span className="badge">{ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</span>
-              {devis.archived_at && <span className="badge">Archivée</span>}
             </div>
-            {devis.email ? (
+            <div className={stylesMessagerie.reponseMail}>
               <p>
+                <strong>Réponse par e-mail.</strong>{" "}
+                Pas de conversation ici : votre réponse part dans votre messagerie.
+              </p>
+              {devis.email ? (
                 <a
                   className="ui-bouton-fantome"
                   href={`mailto:${devis.email}?subject=${encodeURIComponent("Votre demande de devis")}`}
                 >
                   Écrire au client : {devis.email}
                 </a>
-              </p>
-            ) : (
-              <span className="muted">Aucune adresse e-mail indiquée : la réponse ne peut pas partir par e-mail.</span>
-            )}
-            {devis.phone && (
-              <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
-            )}
-            <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
-            <small>
-              Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
+              ) : (
+                <span className="muted">Aucune adresse e-mail indiquée : la réponse ne peut pas partir par e-mail.</span>
+              )}
+              {devis.phone && (
+                <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
+              )}
+            </div>
+            <p className={stylesMessagerie.bulleEntete}>
+              Message du client · Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
               {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
-            </small>
+            </p>
+            <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
+            <div className={stylesMessagerie.dossierSecondaire}>
+              <p className={stylesMessagerie.dossierTitre}>Dossier</p>
             {devis.status !== "converti" ? (
               peutGererSupport ? (
                 <select
@@ -1151,6 +1165,7 @@ export function PanneauDemandes({
                 )}
               </div>
             )}
+            </div>
           </div>
         ))}
       </CarteFile>
@@ -1276,7 +1291,6 @@ export function PanneauDemandes({
                       extrait={ticket.message}
                       heure={displayRelatif(ticket.created_at)}
                       canal="ticket"
-                      libelleCanal="Tickets"
                       selectionnee={ticket.id === ticketActifId}
                       onClick={() => {
                         setTicketChoisiId(ticket.id);
@@ -1348,32 +1362,45 @@ export function PanneauDemandes({
         ) : null}
         {ticketsAffiches.map((ticket) => (
           <div className="record" key={ticket.id} hidden={ticket.id !== ticketActifId}>
-            <div className="record-title">
-              <strong>{ticket.subject}</strong>
-              {selectionRecherche?.famille === "tickets" && selectionRecherche.ligne.id === ticket.id
-                ? <span className="badge">Résultat sélectionné</span>
-                : null}
-              <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
-              <span className={`badge ${ticket.priority === "urgent" ? "danger" : ""}`}>
-                {ETIQUETTE_PRIORITE_TICKET[ticket.priority]}
+            {/* En-tete de fil : avatar du demandeur, nom, objet en sous-ligne
+                avec site, catégorie et priorité en texte ; un seul statut en
+                pastille. La réponse reste externe, assumee par la mention
+                « Réponse par e-mail » — pas de faux fil ici. */}
+            <div className={stylesMessagerie.enteteFil}>
+              <span className={`${stylesMessagerie.avatar} ${stylesMessagerie.avatarTicket}`} aria-hidden="true">
+                {initialeDe(ticket.requester_name)}
               </span>
-              {ticket.archived_at && <span className="badge">Archivé</span>}
+              <span className={stylesMessagerie.enteteCorps}>
+                <strong>{ticket.requester_name}</strong>
+                <span className={stylesMessagerie.enteteSous}>
+                  {ticket.subject} · {ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category} · Priorité {ETIQUETTE_PRIORITE_TICKET[ticket.priority].toLowerCase()}
+                  {selectionRecherche?.famille === "tickets" && selectionRecherche.ligne.id === ticket.id
+                    ? " · Résultat sélectionné"
+                    : ""}
+                  {ticket.archived_at ? " · Archivé" : ""}
+                </span>
+              </span>
+              <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
             </div>
-            <p>{ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category}</p>
-            <p>
-              {ticket.requester_name}{" "}
+            <div className={stylesMessagerie.reponseMail}>
+              <p>
+                <strong>Réponse par e-mail.</strong>{" "}
+                Pas de conversation ici : votre réponse part dans votre messagerie.
+              </p>
               <a
                 className="ui-bouton-fantome"
                 href={`mailto:${ticket.requester_email}?subject=${encodeURIComponent(`Re : ${ticket.subject}`)}`}
               >
                 Écrire au client : {ticket.requester_email}
               </a>
+            </div>
+            <p className={stylesMessagerie.bulleEntete}>
+              Message du client · {displayDate(ticket.created_at)}
+              {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
             </p>
             <p className={stylesMessagerie.contexteMessage}>{ticket.message}</p>
-            <small>
-              {displayDate(ticket.created_at)}
-              {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
-            </small>
+            <div className={stylesMessagerie.dossierSecondaire}>
+              <p className={stylesMessagerie.dossierTitre}>Dossier</p>
             {peutGererSupport ? (
               <select
                 value={ticket.status}
@@ -1478,6 +1505,7 @@ export function PanneauDemandes({
                 )}
               </div>
             )}
+            </div>
           </div>
         ))}
       </CarteFile>

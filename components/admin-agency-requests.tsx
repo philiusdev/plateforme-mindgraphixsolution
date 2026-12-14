@@ -2435,19 +2435,18 @@ export function AdminAgencyRequests({
                           <time>{anciennete(demande.created_at, maintenant)}</time>
                         </span>
                         <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
-                        <span className={stylesChat.meta}>
-                          <span className={stylesChat.pastilleCanal}>Demandes</span>
-                          {demande.client_attend_reponse === true ? (
+                        {demande.client_attend_reponse === true ? (
+                          <span className={stylesChat.meta}>
                             <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
-                          ) : null}
-                        </span>
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className={`${stylesChat.colonneFil} ${styles.liste}`}>
+            <div className={`${stylesChat.colonneFil} ${stylesChat.colonneFilChat} ${styles.liste}`}>
               <button
                 type="button"
                 className={stylesChat.retourListe}
@@ -2489,17 +2488,34 @@ export function AdminAgencyRequests({
                       : null;
 
             return (
-              <div className="record" key={demande.id} hidden={demande.id !== selectionIdEffective}>
-                <div className="record-title">
-                  <strong>{demande.subject}</strong>
-                  <span className="badges">
-                    <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
-                    {demande.client_attend_reponse === true ? <Badge ton="orange">En attente de votre réponse</Badge> : null}
-                    {demandeRechercheId === demande.id ? <Badge>Résultat sélectionné</Badge> : null}
-                    {demande.archived_at ? <Badge>Archivée le {jour(demande.archived_at)}</Badge> : null}
-                    <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
+              <div className={`record ${stylesChat.filChat}`} key={demande.id} hidden={demande.id !== selectionIdEffective}>
+                {/* En-tete de fil sobre : avatar, nom du client, objet en
+                    sous-ligne, un seul statut. La fiche complete du dossier
+                    vit plus bas, repliée sous « Détails du dossier » : elle ne
+                    s'interpose jamais entre l'operateur et la conversation. */}
+                <div className={stylesChat.enteteFil}>
+                  <span className={`${stylesChat.avatar} ${stylesChat.avatarAgence}`} aria-hidden="true">
+                    {demande.requester_name.trim().charAt(0).toLocaleUpperCase("fr-FR") || "?"}
                   </span>
+                  <span className={stylesChat.enteteCorps}>
+                    <strong>{demande.requester_name}</strong>
+                    <span className={stylesChat.enteteSous}>
+                      {demande.subject} · {demande.reference}
+                      {demandeRechercheId === demande.id ? " · Résultat sélectionné" : ""}
+                    </span>
+                  </span>
+                  <Badge ton={TON_STATUT[demande.status] ?? "neutre"}>{demande.statut_libelle ?? decrireStatutAgent(demande.status)}</Badge>
                 </div>
+
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id || (demande.client_attend_reponse === true && demande.id === selectionIdEffective)} actif={demande.id === selectionIdEffective} onMessagesActualises={relancerApresMessages} />
+
+                <details className={stylesChat.detailsDossier}>
+                  <summary>Détails du dossier</summary>
+                  <div className={stylesChat.detailsCorps}>
+                <p>
+                  {demande.archived_at ? <Badge>Archivée le {jour(demande.archived_at)}</Badge> : null}{" "}
+                  <span className="muted-badge">{anciennete(demande.created_at, maintenant)}</span>
+                </p>
                 <SelecteurSuivi id={demande.id} libelle={`la demande ${demande.subject}`} lectureSeule={!peutGererSuivi} />
 
                 <p>
@@ -2537,10 +2553,6 @@ export function AdminAgencyRequests({
                     {motif}
                   </p>
                 ) : null}
-
-                {/* Premiere action de la carte : repondre au client avant les
-                    transitions de statut, meme composant et meme tiroir. */}
-                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id || (demande.client_attend_reponse === true && demande.id === selectionIdEffective)} onMessagesActualises={relancerApresMessages} />
 
                 {!statutConnu(demande.status) ? (
                   <p className="notice warning">
@@ -2681,6 +2693,8 @@ export function AdminAgencyRequests({
                     onReessayer={() => void lireSuivi(demande.id)}
                   />
                 </Drawer>
+                  </div>
+                </details>
               </div>
             );
           })}
