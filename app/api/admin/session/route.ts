@@ -139,7 +139,16 @@ export async function POST(request: Request) {
           ? (sessionDebutDepuisValeur(existante) ?? Date.now())
           : Date.now();
       const valeur = valeurActivite(emailAdministrateur, Date.now(), debut);
-      if (valeur) reponse.cookies.set(NOM_COOKIE_ACTIVITE, valeur, optionsCookieActivite());
+      // Sans preuve d'activite posee, la garde refuserait la session juste
+      // ouverte : le dire en 503 explicite plutot qu'un ok sans cookie qui
+      // renverrait en boucle vers la connexion.
+      if (!valeur) {
+        return NextResponse.json(
+          { error: "La session d’administration n’a pas pu être ouverte. Réessayez dans un instant." },
+          { status: 503, headers: entetesReponse },
+        );
+      }
+      reponse.cookies.set(NOM_COOKIE_ACTIVITE, valeur, optionsCookieActivite());
     }
 
     return reponse;

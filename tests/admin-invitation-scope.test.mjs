@@ -70,6 +70,20 @@ test("une invitation ne se consomme qu'une fois : le second usage est refuse", (
   assert.doesNotMatch(acceptation, /utilise_le|client_invitations/);
 });
 
+test("le GET affiche la confirmation sans consommer, le POST seul accepte", () => {
+  const debutGet = acceptation.indexOf("export async function GET");
+  const debutPost = acceptation.indexOf("export async function POST");
+  assert.ok(debutGet >= 0 && debutPost > debutGet, "GET et POST doivent exister, GET avant POST");
+  const get = acceptation.slice(debutGet, debutPost);
+  const post = acceptation.slice(debutPost);
+  // Aucun appel d'acceptation cote GET : un scanner de courriel qui ouvre le
+  // lien ne brule pas le jeton. La confirmation est un formulaire POST.
+  assert.doesNotMatch(get, /\/v1\/invitations\/accept|accepterJeton/);
+  assert.match(get, /<form method="post"/);
+  assert.match(get, /Confirmer l’invitation/);
+  assert.match(post, /accepterJeton\(token\)/);
+});
+
 test("une invitation expiree est refusee", () => {
   const maintenant = new Date("2026-11-16T12:00:00Z");
   const expiree = { utilise_le: null, expire_le: new Date(maintenant.getTime() - 1).toISOString() };

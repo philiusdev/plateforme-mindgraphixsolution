@@ -89,6 +89,13 @@ export default async function Page() {
     redirect("/connexion?erreur=second-facteur-requis");
   }
 
+  // Une panne amont (503 de `/v1/me`) ne doit pas afficher un formulaire
+  // vierge qui laisserait croire a une session absente : le motif dit la
+  // panne, hors refus second facteur et refus de session ci-dessus.
+  if (!lecture.ok && lecture.status === 503) {
+    redirect("/connexion?erreur=service-indisponible");
+  }
+
   const me = lecture.ok ? lecture.me : null;
 
   if (me && aiguillageDepuisMe(me) === "plateforme") {

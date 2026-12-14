@@ -255,6 +255,16 @@ main.auth-shell .auth-login-step button:not(.text-button) {
   min-height: 44px;
 }
 
+/* Cibles tactiles du perimetre auth : le lien d'action des etapes et le
+   retour de la page terminee font aussi 44px, pas seulement les pleins. */
+main.auth-shell .auth-login-step .text-button {
+  min-height: var(--cible-tactile);
+}
+
+main.auth-shell .button-secondary {
+  min-height: var(--cible-tactile);
+}
+
 main.auth-shell .auth-login-step--email button[type="submit"],
 main.auth-shell .auth-login-step--security button[type="submit"] {
   width: 100%;

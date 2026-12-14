@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   "compte-verrouille": "Ce compte est verrouillé. Un autre administrateur doit le débloquer avant toute nouvelle connexion.",
   "second-facteur-requis": "Un second facteur doit être validé pour cette session. Demande un nouveau lien pour le confirmer.",
   "session-expiree": "Votre session a expiré. Demande un nouveau lien pour vous reconnecter.",
+  "service-indisponible": "Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.",
 };
 
 export function AdminLoginForm() {
@@ -45,14 +46,28 @@ export function AdminLoginForm() {
 
   // Le lien renvoie vers `/connexion?erreur=…` quand il n'a pas pu être
   // utilisé. Sans cette lecture, la page se réafficherait sans rien dire.
+  // L'erreur d'arrivee vit dans un seul etat : elle s'efface a la frappe et
+  // a la soumission, sans jamais doubler l'erreur locale de la tentative.
   const codeErreur = useSearchParams().get("erreur");
-  const erreurInitiale = codeErreur ? (MESSAGES[codeErreur] ?? MESSAGES["echec-connexion"]) : null;
+  const [erreurArrivee, setErreurArrivee] = useState<string | null>(() =>
+    codeErreur ? (MESSAGES[codeErreur] ?? MESSAGES["echec-connexion"]) : null,
+  );
+
+  function effacerErreurArrivee() {
+    setErreurArrivee(null);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("erreur")) return;
+    url.searchParams.delete("erreur");
+    window.history.replaceState(null, "", url.toString());
+  }
 
   async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
     if (occupe) return;
     setOccupe(true);
     setErreur(null);
+    effacerErreurArrivee();
 
     try {
       const reponse = await fetch("/api/admin/connexion", {
@@ -108,20 +123,13 @@ export function AdminLoginForm() {
           </span>
           <span className="auth-login-header-copy">
             <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
-            <strong className="auth-login-step-title">Envoi d’e-mails non configuré</strong>
+            <strong className="auth-login-step-title">Service momentanément indisponible</strong>
           </span>
         </div>
         <p className="auth-login-message" role="alert">
-          Ce déploiement n’a pas encore de fournisseur d’e-mails : le lien de connexion ne peut
-          pas être envoyé. Demandez un lien de connexion de secours à l’administrateur de la
-          plateforme. Aucun mot de passe ni aucun code ne doit être transmis par message.
+          Le service est momentanément indisponible : le lien de connexion ne peut pas être
+          envoyé pour le moment. Réessayez dans quelques instants.
         </p>
-        <Bouton
-          variante="text"
-          className="auth-login-restart"
-          onClick={() => { setIndisponible(false); setErreur(null); }}>
-          Réessayer avec une autre adresse
-        </Bouton>
       </div>
     );
   }
@@ -138,7 +146,7 @@ export function AdminLoginForm() {
           </span>
           <span className="auth-login-header-copy">
             <span className="auth-login-code-kicker">ÉTAPE 1 · E-MAIL</span>
-            <strong className="auth-login-step-title">Lien de connexion envoyé</strong>
+            <strong className="auth-login-step-title">Vérifiez votre messagerie</strong>
           </span>
           <span className="auth-login-step-progress" aria-label="Étape 1 sur 2">
             <i data-active="true" />
@@ -146,7 +154,7 @@ export function AdminLoginForm() {
           </span>
         </div>
         <p className="auth-login-message" role="status">
-          Un lien sécurisé a été envoyé à <strong>{email}</strong>. Ouvrez-le pour continuer;
+          Si cette adresse est autorisée, un lien vient d’être envoyé. Ouvrez-le pour continuer;
           vous validerez ensuite votre second facteur.
         </p>
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
@@ -162,7 +170,7 @@ export function AdminLoginForm() {
 
   return (
     <form className="stack auth-login-step auth-login-step--email" onSubmit={soumettre}>
-      {erreurInitiale && <p className="notice" role="alert">{erreurInitiale}</p>}
+      {erreurArrivee && <p className="notice" role="alert">{erreurArrivee}</p>}
 
       <label>
         Adresse e-mail
@@ -173,7 +181,10 @@ export function AdminLoginForm() {
           required
           autoFocus
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (erreurArrivee) effacerErreurArrivee();
+          }}
         />
       </label>
 

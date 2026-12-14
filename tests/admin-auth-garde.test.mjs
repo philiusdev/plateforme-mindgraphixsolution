@@ -112,6 +112,9 @@ test("la route session ne pose le cookie d'activite que sans challenge ni enrole
     /emailAdministrateur &&[\s\S]*?corps\.requires_totp !== true &&[\s\S]*?corps\.requires_enrollment !== true/,
   );
   assert.match(source, /reponse\.cookies\.set\(NOM_COOKIE_ACTIVITE, valeur, optionsCookieActivite\(\)\)/);
+  // Sans preuve d'activite posee (valeur null), la route repond 503 explicite
+  // au lieu d'un ok sans cookie qui bouclerait login vers session-expiree.
+  assert.match(source, /if \(!valeur\) \{[\s\S]*?status: 503/);
 });
 
 test("la deconnexion supprime explicitement le cookie d'activite de la console", () => {
@@ -131,6 +134,20 @@ test("la racine propage le refus second facteur et l'activite refusee", () => {
   assert.match(page, /redirect\("\/connexion\?erreur=second-facteur-requis"\)/);
   assert.match(page, /redirect\(admin\.activiteRefusee \? "\/connexion\?erreur=session-expiree" : "\/connexion"\)/);
   assert.match(page, /activiteRecente\(activite, resultat\.email\)/);
+  // Panne amont : un 503 de /v1/me porte le motif service-indisponible au lieu
+  // d'un formulaire vierge, apres le refus second facteur (403) qui prime.
+  assert.match(page, /if \(!lecture\.ok && lecture\.status === 503\) \{\s+redirect\("\/connexion\?erreur=service-indisponible"\)/);
+});
+
+test("le relais TOTP applique la garde d'origine sur les methodes mutantes", () => {
+  const source = lire("app/api/auth/[...chemin]/route.ts");
+  assert.match(source, /verifierOrigineMutation\(request\)/);
+  assert.match(source, /if \(!origine\.autorise\) return reponseOrigineRefusee\(origine\.motif\);/);
+  // Le refus precede l'appel amont : une mutation refusee ne part jamais.
+  assert.ok(
+    source.indexOf("verifierOrigineMutation(request)") < source.indexOf("appelMgs("),
+    "la garde d'origine doit preceder l'appel a mgs",
+  );
 });
 
 test("le formulaire affiche les deux nouveaux motifs de la racine", () => {
@@ -139,6 +156,8 @@ test("le formulaire affiche les deux nouveaux motifs de la racine", () => {
   assert.match(formulaire, /second facteur doit être validé/);
   assert.match(formulaire, /"session-expiree":/);
   assert.match(formulaire, /session a expiré/);
+  assert.match(formulaire, /"service-indisponible":/);
+  assert.match(formulaire, /service de connexion est momentanément indisponible/);
 });
 
 /* ------------------------------------------------------------------ */

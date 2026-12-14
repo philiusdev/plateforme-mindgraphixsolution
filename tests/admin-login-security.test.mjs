@@ -22,11 +22,18 @@ test("la connexion utilise le lien magique puis le second facteur", async () => 
 
   const formulaire = await lire("../components/admin-login-form.tsx");
   assert.match(formulaire, /auth-login-step--email-link/);
-  assert.match(formulaire, /Un lien sécurisé a été envoyé/);
+  assert.match(formulaire, /Si cette adresse est autorisée, un lien vient d’être envoyé/);
+  assert.doesNotMatch(formulaire, /Un lien sécurisé a été envoyé à/);
   assert.match(formulaire, /FOURNISSEUR_EMAIL_ABSENT/);
-  assert.match(formulaire, /Envoi d’e-mails non configuré/);
-  assert.match(formulaire, /lien de connexion de secours/);
+  assert.match(formulaire, /Service momentanément indisponible/);
+  assert.doesNotMatch(formulaire, /Réessayer avec une autre adresse/);
   assert.doesNotMatch(formulaire, /AdminLoginSecurityForm|CodeSegmente|Vérifier le code|token:/);
+  // L'erreur d'arrivee (?erreur=) vit dans un seul etat, efface a la frappe
+  // et a la soumission, sans doubler l'erreur locale de la tentative.
+  assert.match(formulaire, /const \[erreurArrivee, setErreurArrivee\] = useState/);
+  assert.match(formulaire, /window\.history\.replaceState\(null, "", url\.toString\(\)\)/);
+  assert.match(formulaire, /setErreur\(null\);\s+effacerErreurArrivee\(\);/);
+  assert.match(formulaire, /if \(erreurArrivee\) effacerErreurArrivee\(\)/);
 
   const connexion = await lire("../app/api/admin/connexion/route.ts");
   assert.match(connexion, /error\.code/);
@@ -39,6 +46,9 @@ test("la connexion utilise le lien magique puis le second facteur", async () => 
   assert.match(secondFacteur, /\/api\/auth\/two-factor\/enable/);
   assert.match(secondFacteur, /<CodeSegmente/);
   assert.doesNotMatch(secondFacteur, /security-phrase|security_phrase/);
+  // Verify accepte mais session refusee : le code deja valide est efface.
+  assert.match(secondFacteur, /if \(await confirmerSession\(\)\) \{[\s\S]*?\} else \{[\s\S]*?setCode\(""\)/);
+  assert.match(secondFacteur, /setCodeRecuperation\(""\)/);
 
   const callback = await lire("../app/connexion/termine/page.tsx");
   assert.match(callback, /query\.get\("token"\)/);
@@ -46,6 +56,14 @@ test("la connexion utilise le lien magique puis le second facteur", async () => 
   assert.match(callback, /requires_totp/);
   assert.match(callback, /requires_enrollment/);
   assert.doesNotMatch(callback, /AdminLoginSecurityForm|security_phrase/);
+});
+
+test("les cibles tactiles du perimetre auth font 44px", async () => {
+  const cockpit = await lire("../app/cockpit-design.css");
+  assert.match(cockpit, /\.auth-login-step \.text-button\s*\{\s*min-height:\s*var\(--cible-tactile\);/);
+  assert.match(cockpit, /main\.auth-shell \.button-secondary\s*\{\s*min-height:\s*var\(--cible-tactile\);/);
+  const reauth = await lire("../components/admin/reauthentification.module.css");
+  assert.match(reauth, /\.ecranSecurite button\.boutonTerminal\s*\{\s*min-height:\s*var\(--cible-tactile\);/);
 });
 
 test("la console adopte les jetons de la vitrine, clair par defaut et sombre sous data-theme", async () => {
@@ -187,6 +205,11 @@ test("le verrouillage du code personnel est delegue a mgs-vps", async () => {
 
   const reauth = await lire("../lib/admin-step-up-http.ts");
   assert.doesNotMatch(reauth, /p_ip_hash|p_user_agent|empreinteIpRequete/);
+
+  // Compte verrouille (423) : la redirection part immediatement, sans
+  // continuer le rejeu de la requete sensible.
+  const stepUp = await lire("../components/admin/step-up.ts");
+  assert.match(stepUp, /window\.location\.replace\("\/connexion\?erreur=compte-verrouille"\);\s+return reponse;/);
 });
 
 test("le verrouillage du second facteur est delegue a l'API", async () => {

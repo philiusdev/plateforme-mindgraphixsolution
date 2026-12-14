@@ -52,6 +52,8 @@ test("le parcours « Modifier mon code de sécurité » affiche les trois codes 
   // valide et que la confirmation ne correspond pas au nouveau code.
   assert.match(dialogue, /const confirmationCorrespond = nouveauValide && phrase === confirmation;/);
   assert.match(dialogue, /const peutSoumettre = mode === "saisir"[\s\S]*?modifier\s*\n?[\s\S]*?ancienneValide && confirmationCorrespond/);
+  // Le mode « creer » exige aussi un nouveau code valide et confirme.
+  assert.match(dialogue, /: nouveauValide && confirmationCorrespond;/);
   assert.match(dialogue, /disabled=\{!peutSoumettre\}/);
   assert.match(dialogue, /\? "Modifier"/);
 

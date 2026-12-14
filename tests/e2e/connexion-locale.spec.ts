@@ -111,7 +111,7 @@ test.describe("Authentification complète (instance locale uniquement)", () => {
     await page.waitForLoadState("networkidle", { timeout: 30_000 });
     await page.getByRole("textbox", { name: "Adresse e-mail" }).fill(EMAIL_TEST);
     await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
-    await expect(page.getByText("Lien de connexion envoyé")).toBeVisible();
+    await expect(page.getByText("Vérifiez votre messagerie")).toBeVisible();
 
     // 1bis. Diagnostic : la requête part-elle ?
     const reponseAttente = page.waitForResponse(

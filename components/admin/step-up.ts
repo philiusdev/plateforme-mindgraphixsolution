@@ -129,6 +129,7 @@ export async function fetchAvecReauthentification(
       typeof window !== "undefined"
     ) {
       window.location.replace("/connexion?erreur=compte-verrouille");
+      return reponse;
     }
     if (reponse.status !== 428) return reponse;
 

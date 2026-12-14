@@ -336,7 +336,7 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .ecranSecurite button.boutonTerminal {
-  min-height: 28px;
+  min-height: var(--cible-tactile);
   padding: 3px 9px;
   border: 1px solid var(--line-fort);
   border-radius: var(--rayon);
@@ -467,7 +467,7 @@ form.auth-security-form button.boutonAutoriser:disabled {
 }
 
 .boite[data-mode="saisir"] .ecranSecurite button.boutonTerminal {
-  min-height: 32px;
+  min-height: var(--cible-tactile);
   border-color: var(--line-fort);
   border-radius: var(--rayon);
   background: var(--surface);

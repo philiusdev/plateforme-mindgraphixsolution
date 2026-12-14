@@ -208,7 +208,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
     ? phrase.length === 8
     : modifier
       ? ancienneValide && confirmationCorrespond
-      : true;
+      : nouveauValide && confirmationCorrespond;
 
   return createPortal(
     <div

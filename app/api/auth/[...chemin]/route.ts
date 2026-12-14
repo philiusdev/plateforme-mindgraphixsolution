@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
 import { appelMgs, entetesRelayes, recopierCookies } from "@/lib/mgs-api/server";
 
 /**
@@ -14,6 +15,11 @@ async function relayer(
   request: Request,
   chemin: string[],
 ): Promise<Response> {
+  // Meme regle d'origine que les autres mutations de la console : un GET
+  // passe librement, une methode mutante refusee ne part jamais vers l'API.
+  const origine = verifierOrigineMutation(request);
+  if (!origine.autorise) return reponseOrigineRefusee(origine.motif);
+
   const entetes = entetesRelayes(request.headers);
   const corps = request.method === "GET" || request.method === "HEAD"
     ? undefined

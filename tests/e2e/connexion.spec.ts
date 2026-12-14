@@ -75,7 +75,7 @@ test.describe("/connexion (sans compte de test)", () => {
     );
   });
 
-  test("identifiants faux : « Lien de connexion envoyé » ne confirme pas davantage", async ({ page }) => {
+  test("identifiants faux : « Vérifiez votre messagerie » ne confirme pas davantage", async ({ page }) => {
     // Reponse « tout va bien » du service (cas anti-enumeration : le service
     // repond ok pour une adresse inconnue, sans dire laquelle).
     await page.route("**/api/admin/connexion", (route) =>
@@ -90,8 +90,8 @@ test.describe("/connexion (sans compte de test)", () => {
     await page.getByRole("textbox", { name: "Adresse e-mail" }).fill(FAUX_EMAIL);
     await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
 
-    await expect(page.getByText("Lien de connexion envoyé")).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("Un lien sécurisé a été envoyé à");
+    await expect(page.getByText("Vérifiez votre messagerie")).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Si cette adresse est autorisée, un lien vient d’être envoyé");
     await expect(page.locator("body")).not.toContainText(
       /compte (introuvable|inconnu|inexistant)|aucun compte|n['’]existe pas/i,
     );
@@ -108,6 +108,6 @@ test.describe("/connexion (avec compte de test)", () => {
 
     // Le code personnel arrive par courriel : sans boite de test, la suite du
     // parcours (saisie du code sur /connexion/termine) reste hors de portee.
-    await expect(page.getByText("Lien de connexion envoyé")).toBeVisible();
+    await expect(page.getByText("Vérifiez votre messagerie")).toBeVisible();
   });
 });

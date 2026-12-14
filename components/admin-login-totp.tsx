@@ -163,7 +163,14 @@ export function AdminLoginTotp({
         return;
       }
 
-      if (await confirmerSession()) onSuccess();
+      if (await confirmerSession()) {
+        onSuccess();
+      } else {
+        // Le verify est accepte mais la session n'est pas ouverte : le code
+        // ja valide ne reste pas affiche, il faudra en saisir un nouveau.
+        setCode("");
+        setCodeRecuperation("");
+      }
     } catch {
       setErreur("Vérification impossible. Vérifiez votre connexion puis réessayez.");
     } finally {
