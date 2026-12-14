@@ -122,8 +122,8 @@ html[data-theme="dark"] {
   --console-accent: #ff6b00;
   --console-accent-texte: #ff8c42;
   --console-bord: rgb(236 228 214/.14);
-  --console-succes: #177245;
-  --console-danger: #b3261e;
+  --console-succes: color-mix(in srgb, #177245 52%, #ece4d6);
+  --console-danger: color-mix(in srgb, #b3261e 48%, #ece4d6);
   --console-rayon: 16px;
   --console-ombre: 0 8px 20px -10px rgb(0 0 0/.55);
   --console-sur-accent: #15161b;
@@ -153,13 +153,14 @@ html[data-theme="dark"] {
   --corail: var(--console-accent-texte);
   --info: color-mix(in srgb, var(--console-encre) 70%, var(--console-fond));
 
-  /* Les jetons --console-succes/danger gardent leur valeur brute ; leurs
-     alias historiques sont eclaircis pour rester lisibles en petit texte
-     sur le fond sombre. */
-  --success: color-mix(in srgb, var(--console-succes) 52%, var(--console-encre));
+  /* Les jetons --console-succes/danger portent directement la valeur
+     eclaircie : la brute (#177245 / #b3261e) plafonnait a 3,04 / 2,77:1
+     en petit texte sur le fond sombre (audit a11y mesure). Les alias
+     historiques pointent dessus, fonce garde son mix propre. */
+  --success: var(--console-succes);
   --warning: var(--console-accent-texte);
-  --danger: color-mix(in srgb, var(--console-danger) 48%, var(--console-encre));
-  --danger-fonce: color-mix(in srgb, var(--console-danger) 34%, var(--console-encre));
+  --danger: var(--console-danger);
+  --danger-fonce: color-mix(in srgb, #b3261e 34%, #ece4d6);
   --neutral: var(--ink-doux);
   --sur-succes: var(--console-fond);
   --sur-danger: var(--console-fond);

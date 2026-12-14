@@ -758,26 +758,29 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   border-bottom: none;
 }
 
+/* Cible tactile 44 px a toutes les largeurs : la regle vivait dans le
+   bloc mobile, donc les boutons desktop faisaient 36 px (audit a11y
+   mesure, ecart au standard du projet). Les saisies restent mobiles. */
+body:has(main.dashboard) :is(
+  button,
+  [role="button"],
+  [role="tab"],
+  summary,
+  a.button-secondary,
+  a.ui-bouton,
+  a.ui-bouton-fantome,
+  a.ui-bouton-danger
+) {
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+}
+
+body:has(main.dashboard) label:has(> input[type="checkbox"]),
+body:has(main.dashboard) label:has(> input[type="radio"]) {
+  min-height: var(--cible-tactile);
+}
+
 @media (max-width: 760px) {
-  body:has(main.dashboard) :is(
-    button,
-    [role="button"],
-    [role="tab"],
-    summary,
-    a.button-secondary,
-    a.ui-bouton,
-    a.ui-bouton-fantome,
-    a.ui-bouton-danger
-  ) {
-    min-width: var(--cible-tactile);
-    min-height: var(--cible-tactile);
-  }
-
-  body:has(main.dashboard) label:has(> input[type="checkbox"]),
-  body:has(main.dashboard) label:has(> input[type="radio"]) {
-    min-height: var(--cible-tactile);
-  }
-
   body:has(main.dashboard) label:not([class]):has(> input[type="checkbox"]),
   body:has(main.dashboard) label:not([class]):has(> input[type="radio"]) {
     display: flex;
