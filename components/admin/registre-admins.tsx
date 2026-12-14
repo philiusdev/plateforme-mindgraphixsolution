@@ -445,6 +445,7 @@ export function PanneauAdmins({
                     maxLength={254}
                     placeholder="prenom.nom@exemple.com"
                     value={saisies[espaceActif.id] ?? ""}
+                    disabled={espaceActif.status !== "active"}
                     aria-invalid={erreurNomination !== null}
                     aria-describedby={erreurNomination !== null ? `nomination-erreur-${espaceActif.id}` : undefined}
                     onChange={(evenement) => {
@@ -456,6 +457,7 @@ export function PanneauAdmins({
                 <label htmlFor={`role-${espaceActif.id}`}>
                   Droit
                   <select
+                    disabled={espaceActif.status !== "active"}
                     id={`role-${espaceActif.id}`}
                     value={droits[espaceActif.id] ?? "admin"}
                     onChange={(evenement) =>
@@ -469,11 +471,11 @@ export function PanneauAdmins({
                   </select>
                 </label>
                 <div className={styles.actionsNomination}>
-                  <button type="submit" disabled={busy}>Nommer</button>
+                  <button type="submit" disabled={busy || espaceActif.status !== "active"}>Nommer</button>
                   <button
                     className="button-secondary"
                     type="button"
-                    disabled={busy}
+                    disabled={busy || espaceActif.status !== "active"}
                     onClick={() => {
                       const adresse = (saisies[espaceActif.id] ?? "").trim();
                       if (!/^[^\s@]+@[^\s@]+$/.test(adresse)) {
