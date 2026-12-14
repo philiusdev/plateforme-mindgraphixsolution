@@ -20,12 +20,8 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
 
   const ecrans = [
     ["../components/admin/panneau-annonces.tsx", "CONSOLE · RÉGLAGES", "Annonces"],
-    ["../components/admin/panneau-developpement.tsx", "CONSOLE · SITES", "Code et mise en ligne"],
     ["../components/admin/panneau-propositions.tsx", "CONSOLE · RÉGLAGES", "Suggestions"],
     ["../components/admin-activite-clients.tsx", "CONSOLE · RÉGLAGES", "Activité des boutiques"],
-    ["../components/admin-agency.tsx", "CONSOLE · ARGENT", "Mon agence"],
-    ["../components/admin-journal.tsx", "CONSOLE · RÉGLAGES", "Journal des actions"],
-    ["../components/admin-securite.tsx", "CONSOLE · RÉGLAGES", "Clés et sécurité"],
     ["../components/admin-vitrine.tsx", "CONSOLE · RÉGLAGES", "Votre vitrine"],
     ["../components/admin/guide-centre-controle.tsx", "CONSOLE · RÉGLAGES", "Aide"],
   ];
@@ -42,6 +38,11 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
     ["../components/admin/panneau-demandes.tsx", "support"],
     ["../components/admin/panneau-facturation.tsx", "billing"],
     ["../components/admin/registre-admins.tsx", "admins"],
+    ["../components/admin/panneau-developpement.tsx", "development"],
+    ["../components/admin-agency.tsx", "agency"],
+    ["../components/admin-journal.tsx", "journal"],
+    ["../components/admin-securite.tsx", "security"],
+    ["../components/admin/onglets-plateforme.tsx", "registre"],
   ];
   for (const [chemin, id] of derives) {
     const source = lire(chemin);
@@ -92,7 +93,7 @@ test("2 : Argent — impayees en premier bloc, puis encaissement, abonnements/fo
   assert.match(formulesSource, /await relire\(\)/);
 });
 
-test("3 : Messages — segment tout/agence/devis/tickets masque via hidden, actions en Bouton text/danger", () => {
+test("3 : Messages — trois canaux separes masques via hidden, actions en Bouton text/danger", () => {
   const demandes = lire("../components/admin/panneau-demandes.tsx");
   assert.match(demandes, /<div hidden=\{vueEffective === "tickets" \|\| vueEffective === "agence"\}>/);
   assert.match(demandes, /<div hidden=\{vueEffective === "demandes" \|\| vueEffective === "agence"\}>/);
@@ -101,6 +102,13 @@ test("3 : Messages — segment tout/agence/devis/tickets masque via hidden, acti
   assert.match(demandes, /const AdminAgencyRequests = dynamic\(/);
   assert.doesNotMatch(demandes, /vue === "tout" \? undefined : \{ gridTemplateColumns/);
   assert.match(demandes, /gridTemplateColumns: "minmax\(0, 1fr\)"/);
+  // Separation : plus de vue empilee, defaut Demandes, trois seuls choix.
+  assert.doesNotMatch(demandes, /\["tout", "Tout"/);
+  assert.doesNotMatch(demandes, /vueInitiale = "tout"/);
+  assert.match(demandes, /vueInitiale = "agence"/);
+  assert.match(demandes, /"Demandes"/);
+  assert.match(demandes, /"Devis du site"/);
+  assert.match(demandes, /"Tickets"/);
   // Archivage / suppression : Bouton text et danger existants, handlers inchanges.
   assert.match(demandes, /variante="text"[\s\S]{0,200}demanderChangementArchiveDevis\(devis\)/);
   assert.match(demandes, /variante="text"\s*\n\s*danger[\s\S]{0,200}demanderSuppressionDevis\(devis\)/);
@@ -184,10 +192,10 @@ test("7 : Reglages — defaut vitrine, Activite des boutiques, H2 avant les ongl
   assert.equal(reglages.defaut, "vitrine");
   assert.ok(reglages.membres.includes("security"));
   const onglets = lire("../components/admin/onglets-plateforme.tsx");
-  const h2 = onglets.indexOf('titre="Comptes de l’équipe"');
+  const h2 = onglets.indexOf('titre={libelleOnglet("registre")}');
   const tabs = onglets.indexOf("<Tabs");
   assert.ok(h2 > 0 && tabs > h2, "H2 avant les onglets internes");
-  assert.match(onglets, /surtitre="CONSOLE · RÉGLAGES"/);
+  assert.match(onglets, /surtitre=\{surtitreOnglet\("registre"\)\}/);
   const registre = lire("../components/admin-registre.tsx");
   assert.doesNotMatch(registre, /titre="Accès plateforme"/);
   const accueil = lire("../components/admin/accueil.tsx");
@@ -303,14 +311,14 @@ test("11 : restes vocabulaire — les titres internes disent le libelle de navig
   }
   const fiche = lire("../components/admin/fiche-site.tsx");
   assert.match(fiche, /id: "billing", label: "Argent"/);
-  assert.match(fiche, /id: "development", label: "Code et mise en ligne"/);
-  assert.match(fiche, /<h3 id="fiche-developpement">Code et mise en ligne<\/h3>/);
+  assert.match(fiche, /id: "development", label: "Déploiements"/);
+  assert.match(fiche, /<h3 id="fiche-developpement">Déploiements<\/h3>/);
   assert.doesNotMatch(fiche, /label: "(Facturation|Développement)"/);
   const editeur = lire("../components/admin/editeur-code.tsx");
-  assert.match(editeur, /<h2 id="editeur-code-titre">Code et mise en ligne · \{site\.name\}<\/h2>/);
+  assert.match(editeur, /<h2 id="editeur-code-titre">Déploiements · \{site\.name\}<\/h2>/);
   const provision = lire("../components/admin/provisionner-site.tsx");
-  assert.match(provision, /Code et mise en ligne › Comptes fournisseurs/);
-  assert.match(provision, /Code et mise en ligne &gt; Comptes fournisseurs/);
+  assert.match(provision, /Déploiements › Comptes fournisseurs/);
+  assert.match(provision, /Déploiements &gt; Comptes fournisseurs/);
   const propositions = lire("../components/admin/panneau-propositions.tsx");
   assert.match(propositions, /"Suggestions de tous les administrateurs"/);
   assert.match(propositions, /"Mes suggestions"/);

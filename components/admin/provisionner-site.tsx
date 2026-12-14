@@ -1073,7 +1073,7 @@ export function ProvisionnerSite({
           )}
           {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
             <div className="notice warning" role="status">
-              Aucun connecteur GitHub n’est visible pour cet administrateur : l’hébergement Vercel ne pourra s’activer qu’après l’ajout du connecteur (Code et mise en ligne › Comptes fournisseurs, selon le produit), ou avec la configuration serveur du compte unique. Si l’hébergement n’est pas nécessaire, décochez le déploiement sur Vercel.
+              Aucun connecteur GitHub n’est visible pour cet administrateur : l’hébergement Vercel ne pourra s’activer qu’après l’ajout du connecteur (Déploiements › Comptes fournisseurs, selon le produit), ou avec la configuration serveur du compte unique. Si l’hébergement n’est pas nécessaire, décochez le déploiement sur Vercel.
             </div>
           )}
           {suggestionsNom.length > 0 && (
@@ -1331,7 +1331,7 @@ export function ProvisionnerSite({
                   {erreurComptesGitHub && <p className="notice warning" role="alert">{erreurComptesGitHub}</p>}
                   {!chargementComptesGitHub && !erreurComptesGitHub && comptesGitHub.length === 0 && (
                     <p className="notice warning" role="status">
-                      Aucun connecteur GitHub accessible. Connectez un compte dans Code et mise en ligne &gt; Comptes fournisseurs, puis réessayez.
+                      Aucun connecteur GitHub accessible. Connectez un compte dans Déploiements &gt; Comptes fournisseurs, puis réessayez.
                     </p>
                   )}
                   {comptesGitHub.length > 0 && (

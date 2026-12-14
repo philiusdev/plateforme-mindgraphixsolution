@@ -104,7 +104,7 @@ export function PanneauFacturation({
         surtitre={surtitreOnglet("billing")}
         titre={libelleOnglet("billing")}
         compteur={espacesDisponibles ? nombre(pagination.total) : undefined}
-        description="Abonnements et revenus suivent la page d’espaces affichée. Les factures d’abonnement impayées, elles, sont comptées sur toute la base et se consultent page par page, en tête de cet écran. Les factures de prestation se suivent dans leur devis, dans « Mon agence »."
+        description="Abonnements et revenus suivent la page d’espaces affichée. Les factures d’abonnement impayées, elles, sont comptées sur toute la base et se consultent page par page, en tête de cet écran. Les factures de prestation se suivent dans leur devis, dans « Devis et prestations »."
       />
       {erreurLecture ? (
         <div className="notice error" role="alert">

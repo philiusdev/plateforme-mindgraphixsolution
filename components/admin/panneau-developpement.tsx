@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 
 import { Badge, Bouton, BoutonCopie, ChargementConsole, Drawer, Pagination } from "@/components/ui";
 
-import type { Site } from "./contrat";
+import { libelleOnglet, surtitreOnglet, type Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { compter, displayDate, nombre } from "./affichage";
 import {
@@ -570,8 +570,8 @@ export function PanneauDeveloppement({
   return (
     <section className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · SITES"
-        titre="Code et mise en ligne"
+        surtitre={surtitreOnglet("development")}
+        titre={libelleOnglet("development")}
         compteur={pagination.total}
         description="Le poste de pilotage technique : dépôts GitHub, déploiements Vercel et données de la plateforme, site par site. Les autres administrateurs y accèdent avec leurs permissions."
         actions={

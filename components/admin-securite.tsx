@@ -11,6 +11,7 @@ import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import type { DemandeConfirmation } from "./admin/etats";
+import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 import { VueSessions } from "./admin/vue-sessions";
 
 type Acces = {
@@ -162,8 +163,8 @@ export function AdminSecurite({
   return (
     <div className={`console-page ${styles.racine}`}>
       <EnTeteConsole
-        surtitre="CONSOLE · RÉGLAGES"
-        titre="Clés et sécurité"
+        surtitre={surtitreOnglet("security")}
+        titre={libelleOnglet("security")}
         compteur={donnees?.acces ? nombre(donnees.acces.pagination.total) : undefined}
         description="Les appels authentifiés des sites et l’état de leurs identifiants. Aucune clé, aucun secret, aucune empreinte réseau n’est affiché ici."
         actions={

@@ -10,6 +10,7 @@ import { AdminAgencyConfig } from "./admin-agency-config";
 import { AdminAgencyAbonnements } from "./admin-agency-abonnements";
 import { Badge, Bouton, EtatVide } from "@/components/ui";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
+import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 
 /**
  * Onglet « Mon agence ».
@@ -573,9 +574,9 @@ export function AdminAgencyPanel({
   return (
     <div className="console-page">
       <EnTeteConsole
-        surtitre="CONSOLE · ARGENT"
-        titre="Mon agence"
-        description="Les devis et factures de prestation, la configuration, la couverture des formules et les offres marketing. Les demandes des clients se traitent dans « Messages », canal « Demandes agence »."
+        surtitre={surtitreOnglet("agency")}
+        titre={libelleOnglet("agency")}
+        description="Les devis et factures de prestation, la configuration, la couverture des formules et les offres marketing. Les demandes des clients se traitent dans « Messages », canal « Demandes »."
       />
 
       <AdminAgencyDevis peutGerer={peutGerer} peutFacturer={peutFacturer} peutGererSuivi={peutGererSuivi} devisAOuvrir={devisCreeId} />

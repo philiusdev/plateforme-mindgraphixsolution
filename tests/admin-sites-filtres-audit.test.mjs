@@ -131,7 +131,7 @@ test("fiche : la section Domaine affiche URL, echeance reelle et renvoi Developp
   // Echeance absente : le helper unique accorde (« Non renseignée »).
   assert.match(sectionDomaine, /nonRenseigneAccorde\("Échéance"\)/);
   assert.match(sectionDomaine, /Modifier l’échéance depuis la liste/);
-  assert.match(sectionDomaine, /Ouvrir Code et mise en ligne — domaines Vercel réels/);
+  assert.match(sectionDomaine, /Ouvrir Déploiements — domaines Vercel réels/);
   assert.match(sectionDomaine, /setSection\("development"\)/);
 });
 

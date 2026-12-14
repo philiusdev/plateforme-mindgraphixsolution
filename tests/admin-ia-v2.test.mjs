@@ -48,8 +48,11 @@ test("inbox unifiee : le canal agence vit dans Messages, charge en dynamique", (
   assert.match(inbox, /const AdminAgencyRequests = dynamic\(/);
   assert.match(inbox, /import\("\.\.\/admin-agency-requests"\)/);
   assert.doesNotMatch(agence, /AdminAgencyRequests/);
-  assert.match(inbox, /"Demandes agence"/);
-  assert.match(inbox, /"Devis vitrine"/);
+  assert.match(inbox, /"Demandes"/);
+  assert.match(inbox, /"Devis du site"/);
+  assert.match(inbox, /"Tickets"/);
+  assert.doesNotMatch(inbox, /\["tout", "Tout"/);
+  assert.match(inbox, /vueInitiale = "agence"/);
   assert.match(inbox, /titre=\{libelleOnglet\("support"\)\}/);
 });
 
@@ -103,15 +106,15 @@ test("accueil : les mesures indisponibles ne comptent plus comme des taches", ()
 test("vocabulaire : un libelle par entree, nav = panneau = acces rapide", () => {
   const parId = new Map(TABS.map((item) => [item.id, item.label]));
   assert.equal(parId.get("support"), "Messages");
-  assert.equal(parId.get("billing"), "Argent");
-  assert.equal(parId.get("agency"), "Mon agence");
+  assert.equal(parId.get("billing"), "Factures d'abonnement");
+  assert.equal(parId.get("agency"), "Devis et prestations");
   assert.match(inbox, /titre=\{libelleOnglet\("support"\)\}/);
   assert.match(lire("../components/admin/panneau-facturation.tsx"), /titre=\{libelleOnglet\("billing"\)\}/);
-  assert.match(agence, /titre="Mon agence"/);
+  assert.match(agence, /titre=\{libelleOnglet\("agency"\)\}/);
   assert.match(accueil, /<strong>Messages<\/strong>/);
-  assert.match(accueil, /<strong>Argent<\/strong>/);
+  assert.match(accueil, /<strong>\{libelleOnglet\("billing"\)\}<\/strong>/);
   const guide = lire("../components/admin/guide-centre-controle.tsx");
-  for (const titre of ['titre: "Messages"', 'titre: "Argent"', 'titre: "Mon agence"']) {
+  for (const titre of ['titre: "Messages"', 'titre: "Factures d\'abonnement"', 'titre: "Devis et prestations"']) {
     assert.ok(guide.includes(titre), titre);
   }
   assert.doesNotMatch(guide, /Messages et demandes|Offres et prix|Argent et factures/);

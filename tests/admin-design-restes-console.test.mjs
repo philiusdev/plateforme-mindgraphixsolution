@@ -13,7 +13,7 @@ const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
 test("1 : nommage unique — les panneaux du perimetre lisent le contrat, pas des copies", () => {
   // La source unique : le libelle d'onglet et le surtitre de famille du contrat.
-  assert.equal(libelleOnglet("billing"), "Argent");
+  assert.equal(libelleOnglet("billing"), "Factures d'abonnement");
   assert.equal(libelleOnglet("support"), "Messages");
   assert.equal(libelleOnglet("commerce"), "Boutiques");
   assert.equal(surtitreOnglet("billing"), "CONSOLE · ARGENT");

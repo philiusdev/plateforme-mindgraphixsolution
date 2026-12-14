@@ -164,7 +164,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "synthese", label: "Synthèse" },
   { id: "boutique", label: "Boutique" },
   { id: "technical", label: "Connexion technique" },
-  { id: "development", label: "Code et mise en ligne" },
+  { id: "development", label: "Déploiements" },
 ];
 
 const ONGLETS: Partial<Record<Section, Tab>> = {
@@ -1076,11 +1076,11 @@ export function FicheSite({
                       className={styles.action}
                       type="button"
                       onClick={() => setSection("development")}>
-                      Ouvrir Code et mise en ligne — domaines Vercel réels
+                      Ouvrir Déploiements — domaines Vercel réels
                     </button>
                   </div>
                   <p className="muted">
-                    Les domaines rattachés au projet Vercel sont lus dans la section Code et mise en ligne de cette fiche, à la demande.
+                    Les domaines rattachés au projet Vercel sont lus dans la section Déploiements de cette fiche, à la demande.
                   </p>
                 </>
               );
@@ -1221,7 +1221,7 @@ export function FicheSite({
             <section className={styles.panneau} aria-labelledby="fiche-developpement">
               <div className={styles.enteteDeveloppement}>
                 <div>
-                  <h3 id="fiche-developpement">Code et mise en ligne</h3>
+                  <h3 id="fiche-developpement">Déploiements</h3>
                   <p className="muted">
                     Dépôt, déploiements et données du projet partagé, lus à l’ouverture de cette section.
                   </p>

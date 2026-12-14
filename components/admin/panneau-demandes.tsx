@@ -60,7 +60,7 @@ import type { DemandeConfirmation } from "./etats";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /**
- * Le canal « Demandes agence », charge a la demande comme les panneaux.
+ * Le canal « Demandes », charge a la demande comme les panneaux.
  *
  * Il ne doit pas arriver dans le chunk de l'inbox support : il ne se monte
  * que lorsque l'onglet Messages s'ouvre, et seulement pour les roles qui ont
@@ -74,8 +74,8 @@ const AdminAgencyRequests = dynamic(
   },
 );
 
-/** La vue de l'inbox : les trois canaux, ou tous empiles. */
-type VueInbox = "tout" | "demandes" | "tickets" | "agence";
+/** La vue de l'inbox : un seul canal a la fois, jamais empile. */
+type VueInbox = "demandes" | "tickets" | "agence";
 
 function ResumeFile({
   total,
@@ -262,7 +262,7 @@ export function PanneauDemandes({
   onPageTickets,
   confirmer,
   busy = false,
-  vueInitiale = "tout",
+  vueInitiale = "agence",
   selectionRecherche = null,
   onEffacerSelectionRecherche,
   onReessayerDevis,
@@ -308,9 +308,9 @@ export function PanneauDemandes({
   confirmer: (demande: DemandeConfirmation) => void;
   busy: boolean;
   /**
-   * La file a montrer a l'ouverture. « Ouvrir les tickets » depuis la vue
-   * d'ensemble ouvre les tickets, pas les deux files melangees ; un clic dans
-   * la navigation revient a « tout ».
+   * Le canal a montrer a l'ouverture. « Ouvrir les tickets » depuis la vue
+   * d'ensemble ouvre les tickets seul ; un clic dans la navigation revient
+   * aux Demandes, le defaut.
    */
   vueInitiale?: VueInbox;
   selectionRecherche?: SelectionDemandesRecherche | null;
@@ -320,7 +320,7 @@ export function PanneauDemandes({
   /**
    * Demande d'agence visee depuis la cloche, l'accueil ou la recherche
    * globale : elle est relue par id et son fil de messages s'ouvre en place,
-   * dans le canal « Demandes agence » de cette inbox.
+   * dans le canal « Demandes » de cette inbox.
    */
   demandeAgenceRechercheId?: string | null;
   /** Clic accueil « messages clients en attente » : rouvre le canal agence filtre sur l'attente de reponse. */
@@ -331,7 +331,7 @@ export function PanneauDemandes({
   peutGererAgence?: boolean;
   /** Faux = suivi de dossier du canal agence en lecture seule : defaut derive du role. */
   peutGererSuivi?: boolean;
-  /** Devis cree depuis une demande d'agence : le parent l'ouvre dans « Mon agence ». */
+  /** Devis cree depuis une demande d'agence : le parent l'ouvre dans « Devis et prestations ». */
   onDevisAgenceCree?: (devisId: string) => void;
   /** Lecture ou envoi dans le fil agence : le parent relit les metriques du badge. */
   onMessagesActualises?: () => void;
@@ -350,10 +350,10 @@ export function PanneauDemandes({
   const peutGererAgenceEffectif = peutGererAgence ?? roleAutorisePermission(role, "agency.manage");
   const peutGererSuiviEffectif = peutGererSuivi ?? roleAutorisePermission(role, "dossier_tracking.manage");
   const [vue, setVue] = useState<VueInbox>(vueInitiale);
-  // Sans `support.view`, la seule vue ouvrable est le canal agence, meme si
-  // la navigation a demande « tout » : les cartes support ne doivent jamais
-  // apparaitre pour ce role.
-  const vueEffective: VueInbox = !peutVoirSupport ? "agence" : vue;
+  // Sans `support.view`, la seule vue ouvrable est le canal agence ; sans
+  // `agency.view`, le defaut Demandes retombe sur Devis du site : un canal
+  // interdit ne doit jamais porter l'ecran vide a sa place.
+  const vueEffective: VueInbox = !peutVoirSupport ? "agence" : !peutVoirAgence && vue === "agence" ? "demandes" : vue;
   // Une commande « Ouvrir les tickets » recue alors que l'onglet est deja
   // ouvert change la file affichee : l'etat suit la demande, pendant le rendu,
   // comme le recommande React pour un etat derive d'une propriete.
@@ -769,27 +769,23 @@ export function PanneauDemandes({
           partout sans dire ou. */}
       <BarreFiltres>
         {/*
-          Pastilles de canal avec compteurs issus des lectures deja faites :
-          les mesures « en attente » non filtrees de chaque canal
+          Les trois canaux, separes : aucun n'empile les autres. Pastilles
+          avec compteurs « en attente » non filtres de chaque canal
           (`openLeads`/`openTickets` recus avec les metriques, meme gating
           `support.view` que les cartes, et pour le canal agence
           `agency_waiting_replies`). Le total filtre d'une file support
           reste dans son `ResumeFile` seul : en pastille, il dirait « tout
           ce que les filtres laissent voir », pas le travail en attente.
-          Le compteur de « Tout » est omis : le total des demandes d'agence
-          n'est pas charge ici, et un total qui melangerait files connues
-          et file inconnue mentirait.
         */}
         <div className={stylesMessagerie.pastillesBarre}>
         <div className="tabs" role="group" aria-label="Canaux affichés">
           {([
-            ...(peutVoirSupport && peutVoirAgence ? [["tout", "Tout", undefined] as const] : []),
             ...(peutVoirAgence
               ? [[
                   "agence",
                   attenteReponseAgence !== null && attenteReponseAgence > 0
-                    ? `Demandes agence (${attenteReponseAgence} en attente)`
-                    : "Demandes agence",
+                    ? `Demandes (${attenteReponseAgence} en attente)`
+                    : "Demandes",
                   undefined,
                 ] as const]
               : []),
@@ -797,7 +793,7 @@ export function PanneauDemandes({
               ? [
                   [
                     "demandes",
-                    openLeads !== null && openLeads > 0 ? `Devis vitrine (${openLeads} en attente)` : "Devis vitrine",
+                    openLeads !== null && openLeads > 0 ? `Devis du site (${openLeads} en attente)` : "Devis du site",
                     undefined,
                   ] as const,
                   [
@@ -825,9 +821,8 @@ export function PanneauDemandes({
       </BarreFiltres>
 
       {/* Patron onglets : les canaux restent montes (saisies conservees) et le
-          segment masque celui qui n'est pas choisi via `hidden` ; en vue
-          « tout », ils s'empilent pleine largeur au lieu du cote a cote. Le
-          canal agence n'est monte que pour les roles qui ont `agency.view`. */}
+          segment masque celui qui n'est pas choisi via `hidden`. Le canal
+          Demandes n'est monte que pour les roles qui ont `agency.view`. */}
       <div className="panel-grid" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
       {peutVoirAgence ? (
       <div hidden={vueEffective === "demandes" || vueEffective === "tickets"}>
@@ -844,7 +839,7 @@ export function PanneauDemandes({
       {peutVoirSupport ? (
       <div hidden={vueEffective === "tickets" || vueEffective === "agence"}>
       <CarteFile
-        titre="Devis du site vitrine"
+        titre="Devis du site"
         filOuvertMobile={filMobileDevis}
         fenetre={
             <>
@@ -968,7 +963,7 @@ export function PanneauDemandes({
                         extrait={devis.message}
                         heure={displayRelatif(devis.created_at)}
                         canal="devis"
-                        libelleCanal="Devis vitrine"
+                        libelleCanal="Devis du site"
                         selectionnee={devis.id === devisActifId}
                         onClick={() => {
                           setDevisChoisiId(devis.id);
@@ -1177,8 +1172,8 @@ export function PanneauDemandes({
               libelleTotal="tickets clients"
             />
             <p className="muted">Les urgences et priorités élevées apparaissent en premier. L’attribution est réservée aux rôles {LIBELLES_ROLES.owner.toLowerCase()}, {LIBELLES_ROLES.administrator.toLowerCase()} et {LIBELLES_ROLES.support.toLowerCase()} actifs.</p>
-            {/* En vue tickets seule, « / » vise cette file ; en vue « tout »,
-                la file devis garde la cle et querySelector la trouve en premier. */}
+            {/* En vue tickets seule, « / » vise cette file ; sinon la file Devis du
+                site garde la cle. Les canaux ne sont jamais empiles. */}
             <div data-champ-recherche={vueEffective === "tickets" ? "demandes" : undefined}>
               <ChampRecherche
                 valeur={filtresTickets.q}

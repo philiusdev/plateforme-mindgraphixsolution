@@ -6,6 +6,7 @@ import { Tabs } from "@/components/ui";
 
 import { AdminRegistre } from "../admin-registre";
 import { EnTeteConsole } from "./console-ui";
+import { libelleOnglet, surtitreOnglet } from "./contrat";
 import { ConfigurationPublication } from "./comptes-fournisseurs";
 
 type VuePlateforme = "acces" | "parametres";
@@ -16,8 +17,8 @@ export function OngletsPlateforme() {
   return (
     <>
     <EnTeteConsole
-      surtitre="CONSOLE · RÉGLAGES"
-      titre="Comptes de l’équipe"
+      surtitre={surtitreOnglet("registre")}
+      titre={libelleOnglet("registre")}
       description="Les comptes qui peuvent administrer Mind Graphix Solution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
     />
     <Tabs

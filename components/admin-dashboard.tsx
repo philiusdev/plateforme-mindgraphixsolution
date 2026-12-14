@@ -187,7 +187,7 @@ const GuideCentreControle = dynamic(
 export type { AgencyOffer, AgencyOfferDraft } from "./admin-agency";
 
 /** Le canal de l'inbox « Messages » montre a l'ouverture de l'onglet. */
-type VueSupport = "tout" | "demandes" | "tickets" | "agence";
+type VueSupport = "demandes" | "tickets" | "agence";
 
 function sectionsOnglet(onglet: Tab, role: Dashboard["admin_role"]): Section[] {
   // Un role sans `support.view` (comptable, arrive par `agency.view`) ne lit
@@ -431,7 +431,7 @@ export function AdminDashboard({
   // Clic accueil « clients en attente de votre reponse » : incremente a chaque
   // clic, la file agence rouvre filtree meme si le filtre venait d'etre retire.
   const [demandeAgenceAttenteNonce, setDemandeAgenceAttenteNonce] = useState(0);
-  // Devis cree depuis le canal « Demandes agence » de Messages : « Mon agence »
+  // Devis cree depuis le canal « Demandes agence » de Messages : « Devis et prestations »
   // l'ouvre dans son tiroir devis, ou son envoi et sa decision vivent deja.
   const [devisAgenceAOuvrir, setDevisAgenceAOuvrir] = useState<string | null>(null);
   // Section de fiche visee par une alerte (deploiement en echec : `development`).
@@ -458,7 +458,7 @@ export function AdminDashboard({
     leads: FILTRES_DEMANDES_DEFAUT.leads,
     tickets: FILTRES_DEMANDES_DEFAUT.tickets,
   });
-  const [vueSupport, setVueSupport] = useState<VueSupport>("tout");
+  const [vueSupport, setVueSupport] = useState<VueSupport>("agence");
 
   /**
    * L'onglet dont la premiere lecture a echoue.
@@ -559,7 +559,7 @@ export function AdminDashboard({
   const onglet = visibles.some((item) => item.id === tab) ? tab : visibles[0]?.id ?? "home";
   const libelleOnglet = visibles.find((item) => item.id === onglet)?.label ?? "Centre de contrôle";
   // Fil d'Ariane leger : quand un sous-onglet est ouvert, la famille le nomme
-  // (« Argent / Mon agence ») ; sur l'entree par defaut, le centre de controle
+  // (« Argent / Devis et prestations ») ; sur l'entree par defaut, le centre de controle
   // reste le premier niveau. Aucun appel nouveau : les familles viennent du
   // contrat de navigation deja lu par la barre laterale.
   const familleCourante = FAMILLES_NAVIGATION.find((famille) => famille.membres.includes(onglet));
@@ -592,7 +592,7 @@ export function AdminDashboard({
    * qu'elle voit mais dans lequel elle n'est pas — elle devrait alors tabuler
    * depuis le bandeau pour retrouver sa place.
    */
-  const naviguerVersOnglet = useCallback((cible: Tab, vue: VueSupport = "tout") => {
+  const naviguerVersOnglet = useCallback((cible: Tab, vue: VueSupport = "agence") => {
     const fragment = `#${cible}`;
     if (window.location.hash !== fragment) {
       window.history.pushState(null, "", fragment);
@@ -1849,7 +1849,7 @@ export function AdminDashboard({
    * Le compte a rebours de l'actualisation automatique.
    *
    * Porte sur l'onglet ouvert, pas sur la plateforme entiere : la bascule
-   * allumee sur « Mon agence » ne doit pas relire dix mille boutiques, et une
+   * allumee sur « Devis et prestations » ne doit pas relire dix mille boutiques, et une
    * ecriture en cours, ou une lecture en vol, ajourne le declenchement au
    * cycle suivant. Voir `actualisation.ts` pour les trois gardes.
    */

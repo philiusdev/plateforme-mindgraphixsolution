@@ -282,7 +282,7 @@ export function AccueilConsole({
   const ticketsOuverts = voirSupport ? mesures?.open_tickets ?? null : null;
   // Compteur additif du backend (lot parallele) : absent ou non numerique,
   // `null` et la ligne reste masquee — jamais un zero invente. La ligne vise
-  // le canal « Demandes agence » de l'inbox « Messages » : elle exige donc
+  // le canal « Demandes » de l'inbox « Messages » : elle exige donc
   // `agency.view` (le canal) et l'acces a l'onglet qui le porte.
   const voirAgence = roleAutorisePermission(role, "agency.view");
   const clientsAttenteReponse = voirAgence && acces("support")
@@ -489,7 +489,7 @@ export function AccueilConsole({
       ton: "orange",
       icone: "agence",
       texte: compter(clientsAttenteReponse, "client en attente de votre réponse", "clients en attente de votre réponse"),
-      detail: "Ces demandes se répondent dans « Messages », canal « Demandes agence ».",
+      detail: "Ces demandes se répondent dans « Messages », canal « Demandes ».",
       action: {
         libelle: "Voir ces demandes",
         onClick: () => (onOuvrirAttenteReponse ? onOuvrirAttenteReponse() : onNaviguer("support")),
@@ -568,7 +568,7 @@ export function AccueilConsole({
       ton: "orange",
       icone: "facture",
       texte: compter(facturesImpayees, "facture d’abonnement impayée", "factures d’abonnement impayées"),
-      detail: "Un règlement ou une relance est attendu. Les factures de prestation se suivent dans leur devis, dans « Mon agence ».",
+      detail: "Un règlement ou une relance est attendu. Les factures de prestation se suivent dans leur devis, dans « Devis et prestations ».",
       action: {
         libelle: "Voir les factures",
         onClick: () => (onVoirFacturesImpayees ? onVoirFacturesImpayees() : onNaviguer("billing")),
@@ -790,7 +790,7 @@ export function AccueilConsole({
                   ? "lecture en cours"
                   : facturesImpayees === null
                     ? "mesure indisponible"
-                    : "factures de prestation : « Mon agence »"
+                    : "factures de prestation : « Devis et prestations »"
             }
           />
         ) : null}
@@ -870,7 +870,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("registre")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="registre" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Comptes de l’équipe</strong>
+                    <strong>{libelleOnglet("registre")}</strong>
                     <small>Qui travaille sur MGS</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
@@ -914,7 +914,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("billing")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="facture" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Argent</strong>
+                    <strong>{libelleOnglet("billing")}</strong>
                     <small>
                       {facturationIndisponible
                         ? "Indisponible"
@@ -930,7 +930,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("journal")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="journal" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Journal des actions</strong>
+                    <strong>{libelleOnglet("journal")}</strong>
                     <small>Ce que l’équipe a fait récemment</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>
@@ -950,7 +950,7 @@ export function AccueilConsole({
                 <button className={styles.raccourci} type="button" onClick={() => onNaviguer("security")}>
                   <span className={styles.iconeRaccourci} aria-hidden="true"><IconeConsole nom="securite" /></span>
                   <span className={styles.texteRaccourci}>
-                    <strong>Clés et sécurité</strong>
+                    <strong>{libelleOnglet("security")}</strong>
                     <small>Clés d’accès et vérifications</small>
                   </span>
                   <span className={styles.chevronRaccourci} aria-hidden="true">→</span>

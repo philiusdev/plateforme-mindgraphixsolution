@@ -67,9 +67,11 @@ test("navigation : les sous-entrees de la famille ouverte gardent le contrat ong
   assert.match(navigation, /id=\{`onglet-\$\{id\}`\}/);
   assert.match(navigation, /aria-controls=\{`panneau-\$\{id\}`\}/);
   assert.match(navigation, /sousOngletsOnglets/);
-  // Le compteur d'une entree est la somme des compteurs de ses membres :
-  // meme source que les sous-entrees affichees.
-  assert.match(navigation, /presents\.reduce\(\(total, compteur\) => total \+ compteur\.valeur, 0\)/);
+  // Le compteur d'une entree ne fusionne jamais deux natures (Argent :
+  // factures d'abonnement + devis envoyes) : il ne s'affiche que si une
+  // seule nature est lisible, chaque sous-entree gardant le sien.
+  assert.match(navigation, /presents\.length !== 1/);
+  assert.doesNotMatch(navigation, /presents\.reduce\(\(total, compteur\) => total \+ compteur\.valeur, 0\)/);
   assert.doesNotMatch(navigation, /libelleGroupeOnglets/);
 
   const dashboard = lire("../components/admin-dashboard.tsx");
@@ -96,11 +98,15 @@ test("libelles : les entrees et sous-entrees disent le metier du proprietaire", 
   const parId = new Map(TABS.map((item) => [item.id, item.label]));
   assert.equal(parId.get("home"), "Aujourd’hui");
   assert.equal(parId.get("support"), "Messages");
-  assert.equal(parId.get("billing"), "Argent");
-  assert.equal(parId.get("agency"), "Mon agence");
-  assert.equal(parId.get("development"), "Code et mise en ligne");
-  assert.equal(parId.get("security"), "Clés et sécurité");
-  assert.equal(parId.get("registre"), "Comptes de l’équipe");
+  assert.equal(parId.get("billing"), "Factures d'abonnement");
+  assert.equal(parId.get("agency"), "Devis et prestations");
+  assert.equal(parId.get("development"), "Déploiements");
+  assert.equal(parId.get("security"), "Sécurité");
+  assert.equal(parId.get("journal"), "Journal");
+  assert.equal(parId.get("admins"), "Accès boutiques");
+  assert.equal(parId.get("resume"), "Clients en ligne");
+  assert.equal(parId.get("vitrine"), "Votre vitrine");
+  assert.equal(parId.get("registre"), "Équipe");
   for (const item of TABS) {
     assert.equal(item.group, FAMILLES_NAVIGATION.find((f) => f.membres.includes(item.id)).label);
   }

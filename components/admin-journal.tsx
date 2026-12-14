@@ -16,6 +16,7 @@ import {
 import styles from "./admin-journal.module.css";
 import { Horodatage, displayRelatif } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 import { exporterListeCsv } from "./admin/export-csv";
 
 /**
@@ -763,10 +764,10 @@ export function AdminJournal() {
     : entrees.find((entree) => entree.id === detailOuvert) ?? null;
 
   return (
-    <section className={`console-page ${styles.journal}`} aria-label="Journal des actions">
+    <section className={`console-page ${styles.journal}`} aria-label={libelleOnglet("journal")}>
       <EnTeteConsole
-        surtitre="CONSOLE · RÉGLAGES"
-        titre="Journal des actions"
+        surtitre={surtitreOnglet("journal")}
+        titre={libelleOnglet("journal")}
         compteur={nombreFr(pagination.total)}
         description="Chaque ligne dit l’action, son auteur et ce qui a changé. Un filtre ne supprime jamais l’historique : il en change seulement la page."
       />

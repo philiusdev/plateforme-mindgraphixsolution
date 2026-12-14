@@ -175,7 +175,7 @@ export function compteursOnglets(
     };
   }
   // Perimetre dit : ce sont les factures d'abonnement. Les factures de
-  // prestation vivent dans le tiroir devis de « Mon agence », hors de ce
+  // prestation vivent dans le tiroir devis de « Devis et prestations », hors de ce
   // compteur — le libelle ne promet donc jamais « toutes les factures ».
   if (typeof facturesImpayeesTotal === "number" && Number.isFinite(facturesImpayeesTotal) && facturesImpayeesTotal > 0) {
     const total = Math.trunc(facturesImpayeesTotal);
@@ -185,8 +185,7 @@ export function compteursOnglets(
       libelle: compter(total, "facture d’abonnement impayée", "factures d’abonnement impayées"),
     };
   }
-  // Meme patron que ci-dessus, meme source (`compteursOnglets` puis
-  // `compteurFamille`) : les devis envoyes en attente de reponse du client,
+  // Meme patron que ci-dessus : les devis envoyes en attente de reponse du client,
   // sur le seul onglet agence. Champ absent ou nul = aucun badge. Les factures
   // de prestation echues ne rejoignent pas ce compteur : leur ligne dediee
   // vit sur l'accueil, et le badge Argent garde son perimetre « factures
@@ -296,16 +295,14 @@ export function NavigationOnglets({
     boutons.current.get(suivant)?.focus();
   }
 
-  // Le compteur d'une entree est la somme de ceux de ses membres : meme
-  // source que les sous-entrees, donc jamais deux chiffres contradictoires.
+  // Le compteur d'une entree ne fusionne jamais deux natures : Argent porte
+  // des factures d'abonnement et des devis envoyes, qui ne se somment pas.
+  // Chaque sous-entree garde son compteur propre ; la famille n'affiche un
+  // compteur que si une seule nature est lisible.
   function compteurFamille(membres: Tab[]): CompteurOnglet | undefined {
     const presents = membres.map((id) => compteurs[id]).filter((compteur) => compteur !== undefined);
-    if (presents.length === 0) return undefined;
-    return {
-      valeur: presents.reduce((total, compteur) => total + compteur.valeur, 0),
-      ton: presents.some((compteur) => compteur.ton === "rouge") ? "rouge" : "orange",
-      libelle: presents.map((compteur) => compteur.libelle).join(", "),
-    };
+    if (presents.length !== 1) return undefined;
+    return presents[0];
   }
 
   function renduCompteur(compteur: CompteurOnglet | undefined) {

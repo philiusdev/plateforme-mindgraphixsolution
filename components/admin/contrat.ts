@@ -423,18 +423,18 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "resume", label: "Clients en ligne", group: "Aujourd’hui" },
   { id: "sites", label: "Sites", group: "Sites" },
   { id: "clients", label: "Clients", group: "Clients" },
-  { id: "development", label: "Code et mise en ligne", group: "Sites" },
+  { id: "development", label: "Déploiements", group: "Sites" },
   { id: "commerce", label: "Boutiques", group: "Clients" },
-  { id: "admins", label: "Accès des clients", group: "Clients" },
+  { id: "admins", label: "Accès boutiques", group: "Clients" },
   { id: "support", label: "Messages", group: "Messages" },
-  { id: "billing", label: "Argent", group: "Argent" },
-  { id: "agency", label: "Mon agence", group: "Argent" },
+  { id: "billing", label: "Factures d'abonnement", group: "Argent" },
+  { id: "agency", label: "Devis et prestations", group: "Argent" },
   { id: "vitrine", label: "Votre vitrine", group: "Réglages" },
   { id: "announcements", label: "Annonces", group: "Réglages" },
   { id: "client_activity", label: "Activité des boutiques", group: "Réglages" },
-  { id: "journal", label: "Journal des actions", group: "Réglages" },
-  { id: "security", label: "Clés et sécurité", group: "Réglages" },
-  { id: "registre", label: "Comptes de l’équipe", group: "Réglages" },
+  { id: "journal", label: "Journal", group: "Réglages" },
+  { id: "security", label: "Sécurité", group: "Réglages" },
+  { id: "registre", label: "Équipe", group: "Réglages" },
   { id: "propositions", label: "Suggestions", group: "Réglages" },
   { id: "guide", label: "Aide", group: "Réglages" },
 ];
@@ -458,6 +458,10 @@ export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
   { label: "Aujourd’hui", defaut: "home", membres: ["home", "resume"] },
   { label: "Sites", defaut: "sites", membres: ["sites", "development"] },
   { label: "Clients", defaut: "clients", membres: ["clients", "commerce", "admins"] },
+  // Messages garde un seul onglet : la navigation est indexee par identifiant
+  // d'onglet, donc trois sous-entrees virtuelles sur le meme id casseraient le
+  // contrat onglet/panneau. La separation vit dans le panneau : trois canaux
+  // seuls (Demandes, Devis du site, Tickets), defaut Demandes, plus de vue empilee.
   { label: "Messages", defaut: "support", membres: ["support"] },
   { label: "Argent", defaut: "billing", membres: ["billing", "agency"] },
   {
@@ -465,7 +469,7 @@ export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
     defaut: "vitrine",
     // Meme ordre que `TABS` dans le groupe : le defaut est la premiere vraie
     // section, et le repli d'un role qui ne voit pas « Votre vitrine » suit cet
-    // ordre au lieu de retomber sur « Clés et sécurité » en tete de liste.
+    // ordre au lieu de retomber sur « Sécurité » en tete de liste.
     membres: ["vitrine", "announcements", "client_activity", "journal", "security", "registre", "propositions", "guide"],
   },
 ];

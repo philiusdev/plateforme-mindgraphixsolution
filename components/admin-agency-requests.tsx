@@ -2436,7 +2436,7 @@ export function AdminAgencyRequests({
                         </span>
                         <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
                         <span className={stylesChat.meta}>
-                          <span className={stylesChat.pastilleCanal}>Demandes agence</span>
+                          <span className={stylesChat.pastilleCanal}>Demandes</span>
                           {demande.client_attend_reponse === true ? (
                             <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
                           ) : null}
