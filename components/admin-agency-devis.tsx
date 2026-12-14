@@ -965,7 +965,7 @@ function DevisDetail({
               variante="secondary"
               href={lienWhatsAppDevis}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener"
               title="Ouvre la conversation WhatsApp avec le message du devis prêt à envoyer : joignez-y à la main le PDF téléchargé."
             >
               Envoyer par WhatsApp

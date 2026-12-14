@@ -2966,7 +2966,7 @@ export function EditeurCode({
                           {depotGitHub.pull_requests.map((pull) => (
                             <li key={pull.number} className={styles.cartePr}>
                               <div className={styles.carteTexte}>
-                                <a href={pull.url} target="_blank" rel="noreferrer">
+                                <a href={pull.url} target="_blank" rel="noreferrer noopener">
                                   #{pull.number} · {pull.title}
                                 </a>
                                 <span>
@@ -2975,7 +2975,7 @@ export function EditeurCode({
                                 </span>
                               </div>
                               <div className={styles.actionsCarte}>
-                                <a href={pull.url} target="_blank" rel="noreferrer">Ouvrir sur GitHub</a>
+                                <a href={pull.url} target="_blank" rel="noreferrer noopener">Ouvrir sur GitHub</a>
                               </div>
                             </li>
                           ))}
@@ -3016,7 +3016,7 @@ export function EditeurCode({
                               </div>
                               <div className={styles.actionsCarte}>
                                 {deploiement.url && (
-                                  <a href={deploiement.url} target="_blank" rel="noreferrer">Ouvrir</a>
+                                  <a href={deploiement.url} target="_blank" rel="noreferrer noopener">Ouvrir</a>
                                 )}
                               </div>
                             </li>

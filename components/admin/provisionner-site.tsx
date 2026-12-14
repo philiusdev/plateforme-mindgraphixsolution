@@ -1572,7 +1572,7 @@ export function ProvisionnerSite({
                                 {analyseDepot.vercel.projet ? ` « ${analyseDepot.vercel.projet.nom} »` : ""}
                               </strong>
                               {analyseDepot.vercel.projet?.url && (
-                                <a href={analyseDepot.vercel.projet.url} target="_blank" rel="noreferrer">
+                                <a href={analyseDepot.vercel.projet.url} target="_blank" rel="noreferrer noopener">
                                   Ouvrir le projet Vercel
                                 </a>
                               )}
