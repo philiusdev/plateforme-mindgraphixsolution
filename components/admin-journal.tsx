@@ -946,6 +946,7 @@ export function AdminJournal() {
             lignes={entrees}
             cleLigne={(entree) => String(entree.id)}
             resume={`entrées du journal d’administration, page ${pagination.page}`}
+            cartesToujours
             carteMobile={{
               titre: (entree) => `${libelleActionEntree(entree)} · ${entree.acteur}`,
               colonnes: ["quand", "changement", "detail"],

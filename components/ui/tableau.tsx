@@ -56,6 +56,7 @@ export function TableauDonnees<Ligne>({
   cleLigne,
   resume,
   carteMobile,
+  cartesToujours = false,
   children,
 }: {
   colonnes: ColonneTableau<Ligne>[];
@@ -66,12 +67,16 @@ export function TableauDonnees<Ligne>({
   resume?: string;
   /** rendu mobile en cartes, lorsque les cellules tabulaires sont trop denses */
   carteMobile?: OptionsCarteMobile<Ligne>;
+  /** cartes sobres a toutes les largeurs : le tableau reste dans le DOM
+   *  (memes rendus, memes handlers) mais n'est jamais montre ; c'est la
+   *  liste de cartes du meme patron qui s'affiche, desktop compris. */
+  cartesToujours?: boolean;
   children?: ReactNode; // rendu quand lignes.length === 0
 }): ReactElement {
   const compte = `${lignes.length} ligne${lignes.length === 1 ? "" : "s"} affichée${lignes.length === 1 ? "" : "s"}.`;
 
   return (
-    <div className={`ui-tableau${carteMobile ? " ui-tableau--cartes" : ""}`}>
+    <div className={`ui-tableau${carteMobile ? " ui-tableau--cartes" : ""}${cartesToujours ? " ui-tableau--cartes-toujours" : ""}`}>
       {/* Toujours montee, meme a vide : c'est ce qui permet d'annoncer la
           nouvelle longueur de la liste apres un filtre ou un changement de page. */}
       <p className="visually-hidden" role="status">

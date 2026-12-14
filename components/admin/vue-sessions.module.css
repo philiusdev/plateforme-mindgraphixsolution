@@ -1,4 +1,5 @@
-/* Vue Sessions : lignes denses, appareil et IP en mono discret. */
+/* Vue Sessions : cartes sobres a toutes les largeurs (patron ui-data-card
+   partage), appareil et IP en mono discret. */
 
 .badgeSession {
   display: inline-flex;
@@ -46,67 +47,8 @@
 }
 
 /* Lot 6 : jetons communs sur la carte des sessions (vue de Clés et sécurité). */
-.carteSessions table {
-  font-variant-numeric: tabular-nums;
-}
-
 .carteSessions.carteSessions {
   border: 1px solid var(--console-bord);
   border-radius: 16px;
   background: var(--console-surface);
-}
-
-/* Telephone : les sessions deviennent des cartes empilees (meme palier que
-   les cartes mobiles de `ui-tableau`), chaque cellule garde son intitulé. */
-@media (max-width: 600px) {
-  .carteSessions :global(.table-wrap) {
-    overflow-x: visible;
-    border: 0;
-    background: transparent;
-  }
-
-  .carteSessions table,
-  .carteSessions tbody,
-  .carteSessions tr,
-  .carteSessions td {
-    display: block;
-    width: auto;
-  }
-
-  .carteSessions thead {
-    display: none;
-  }
-
-  .carteSessions tbody tr {
-    padding: var(--espace-3);
-    border: 1px solid var(--line);
-    border-radius: var(--rayon-lg);
-    background: var(--surface);
-  }
-
-  .carteSessions tbody tr + tr {
-    margin-top: var(--espace-2);
-  }
-
-  .carteSessions td {
-    padding: 4px 0;
-    border-bottom: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .carteSessions td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .carteSessions .ip {
-    white-space: normal;
-  }
 }

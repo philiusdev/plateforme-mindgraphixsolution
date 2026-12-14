@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Badge, EtatVide, Pagination, Squelette, TableauDonnees } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
@@ -271,33 +271,33 @@ export function AdminSecurite({
             titre="Identifiants récents"
             description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés.">
         {donnees?.identifiants?.historique.length ? (
-          <div className="table-wrap">
-            <table>
-              <caption className="visually-hidden">Identifiants récents des sites</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Espace / site</th>
-                  <th scope="col">Créé</th>
-                  <th scope="col">État</th>
-                  <th scope="col">Fin ou remplacement</th>
-                </tr>
-              </thead>
-              <tbody>
-                {donnees.identifiants.historique.map((identifiant, index) => (
-                  <tr key={`${identifiant.created_at}-${identifiant.site_name}-${index}`}>
-                    <td data-label="Espace / site">{identifiant.tenant_name} · {identifiant.site_name}</td>
-                    <td data-label="Créé">{displayDate(identifiant.created_at)}</td>
-                    <td data-label="État" className={styles.statut}>
-                      <Badge ton={identifiant.revoked_at ? "neutre" : "vert"}>
-                        {identifiant.revoked_at ? "Révoqué" : "Actif"}
-                      </Badge>
-                    </td>
-                    <td data-label="Fin ou remplacement">{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TableauDonnees
+            cartesToujours
+            carteMobile={{ titre: (ligne) => `${ligne.item.tenant_name} · ${ligne.item.site_name}`, colonnes: ["cree", "etat", "fin"] }}
+            resume="Identifiants récents des sites"
+            cleLigne={(ligne) => `${ligne.item.created_at}-${ligne.item.site_name}-${ligne.index}`}
+            lignes={donnees.identifiants.historique.map((item, index) => ({ item, index }))}
+            colonnes={[
+              { cle: "espace", titre: "Espace / site", rendu: (ligne) => `${ligne.item.tenant_name} · ${ligne.item.site_name}` },
+              { cle: "cree", titre: "Créé", rendu: (ligne) => displayDate(ligne.item.created_at) },
+              {
+                cle: "etat",
+                titre: "État",
+                rendu: (ligne) => (
+                  <span className={styles.statut}>
+                    <Badge ton={ligne.item.revoked_at ? "neutre" : "vert"}>
+                      {ligne.item.revoked_at ? "Révoqué" : "Actif"}
+                    </Badge>
+                  </span>
+                ),
+              },
+              {
+                cle: "fin",
+                titre: "Fin ou remplacement",
+                rendu: (ligne) => (ligne.item.revoked_at ? displayDate(ligne.item.rotated_at ?? ligne.item.revoked_at) : "—"),
+              },
+            ]}
+          />
         ) : donnees?.identifiants && !charge ? (
           <EtatVide titre="Aucun identifiant de site enregistré." />
         ) : donnees && !donnees.identifiants ? (
@@ -312,43 +312,39 @@ export function AdminSecurite({
           <div className="notice">
             Les clés des sites ne sont pas gardées telles quelles : on garde seulement de quoi vérifier qu’elles sont bonnes, sans pouvoir les retrouver. Seul le propriétaire peut les remplacer, après une connexion récente avec un code reçu par e-mail. Les nouvelles clés ne sont montrées qu’une fois.
           </div>
-          <div className="table-wrap">
-            <table>
-              <caption className="visually-hidden">État des réglages secrets de ce serveur</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Service</th>
-                  <th scope="col">Variable</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">État sur ce serveur</th>
-                </tr>
-              </thead>
-              <tbody>
-                {donnees.secrets.variables.map((variable) => (
-                  <tr key={variable.nom}>
-                    <td data-label="Service">{variable.service}</td>
-                    <td data-label="Variable"><code>{variable.nom}</code></td>
-                    <td data-label="Type">
-                      {variable.nature === "secret"
-                        ? "Secret privé"
-                        : variable.nature === "publique"
-                          ? "Configuration publique"
-                          : "Configuration"}
-                    </td>
-                    <td data-label="État sur ce serveur">
-                      {variable.source === "plateforme"
-                        ? variable.configuree ? "Présente sur ce serveur" : "À définir sur ce serveur"
-                        : variable.source === "api_mgs"
-                          ? "Côté MGS · non vérifiée ici"
-                          : variable.source === "github_actions"
-                            ? "Gérée dans GitHub Actions · non vérifiée ici"
-                            : "Inactive · non utilisée ici"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TableauDonnees
+            cartesToujours
+            carteMobile={{ titre: (variable) => variable.nom, colonnes: ["service", "type", "etat"] }}
+            resume="État des réglages secrets de ce serveur"
+            cleLigne={(variable) => variable.nom}
+            lignes={donnees.secrets.variables}
+            colonnes={[
+              { cle: "service", titre: "Service", rendu: (variable) => variable.service },
+              { cle: "variable", titre: "Variable", rendu: (variable) => <code>{variable.nom}</code> },
+              {
+                cle: "type",
+                titre: "Type",
+                rendu: (variable) =>
+                  variable.nature === "secret"
+                    ? "Secret privé"
+                    : variable.nature === "publique"
+                      ? "Configuration publique"
+                      : "Configuration",
+              },
+              {
+                cle: "etat",
+                titre: "État sur ce serveur",
+                rendu: (variable) =>
+                  variable.source === "plateforme"
+                    ? variable.configuree ? "Présente sur ce serveur" : "À définir sur ce serveur"
+                    : variable.source === "api_mgs"
+                      ? "Côté MGS · non vérifiée ici"
+                      : variable.source === "github_actions"
+                        ? "Gérée dans GitHub Actions · non vérifiée ici"
+                        : "Inactive · non utilisée ici",
+              },
+            ]}
+          />
           <div className="notice warning">
             <strong>Autres clés techniques :</strong> {donnees.secrets.clesApiGeneriques.actives
               ? "gestion active."
@@ -366,33 +362,29 @@ export function AdminSecurite({
 
         {donnees?.acces?.lignes.length ? (
           <>
-            <div className="table-wrap">
-              <table>
-                <caption className="visually-hidden">Appels des sites dont la clé a été vérifiée, sur la période observée</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Espace / site</th>
-                    <th scope="col">Adresse appelée</th>
-                    <th scope="col">Journal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {donnees.acces.lignes.map((ligne) => (
-                    <tr key={ligne.id}>
-                      <td data-label="Date">{displayDate(ligne.created_at)}</td>
-                      <td data-label="Espace / site">{ligne.tenant_name} · {ligne.site_name}</td>
-                      <td data-label="Adresse appelée" className={styles.endpoint}>{ligne.endpoint}</td>
-                      <td data-label="Journal" className={styles.statut}>
-                        <Badge ton={ligne.status === 202 ? "vert" : ligne.status >= 400 ? "rouge" : "neutre"}>
-                          {ligne.status === 202 ? "Clé vérifiée · accepté" : `Code ${ligne.status}`}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TableauDonnees
+              cartesToujours
+              carteMobile={{ titre: (ligne) => `${ligne.tenant_name} · ${ligne.site_name}`, colonnes: ["date", "adresse", "journal"] }}
+              resume="Appels des sites dont la clé a été vérifiée, sur la période observée"
+              cleLigne={(ligne) => String(ligne.id)}
+              lignes={donnees.acces.lignes}
+              colonnes={[
+                { cle: "date", titre: "Date", rendu: (ligne) => displayDate(ligne.created_at) },
+                { cle: "espace", titre: "Espace / site", rendu: (ligne) => `${ligne.tenant_name} · ${ligne.site_name}` },
+                { cle: "adresse", titre: "Adresse appelée", rendu: (ligne) => <span className={styles.endpoint}>{ligne.endpoint}</span> },
+                {
+                  cle: "journal",
+                  titre: "Journal",
+                  rendu: (ligne) => (
+                    <span className={styles.statut}>
+                      <Badge ton={ligne.status === 202 ? "vert" : ligne.status >= 400 ? "rouge" : "neutre"}>
+                        {ligne.status === 202 ? "Clé vérifiée · accepté" : `Code ${ligne.status}`}
+                      </Badge>
+                    </span>
+                  ),
+                },
+              ]}
+            />
             <div className="panel-subsection">
               <Pagination
                 page={donnees.acces.pagination.page}

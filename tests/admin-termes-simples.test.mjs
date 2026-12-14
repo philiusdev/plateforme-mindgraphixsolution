@@ -28,8 +28,10 @@ test("connexion : la mise en place du code de verification remplace l'enrolement
 test("securite : verification en deux etapes, adresse appelee, secrets du serveur", () => {
   const securite = lire("../components/admin-securite.tsx");
   assert.match(securite, /titre="Vérification en deux étapes"/);
-  assert.match(securite, /<th scope="col">Adresse appelée<\/th>/);
-  assert.match(securite, /data-label="Fin ou remplacement"/);
+  // Cartes sobres a toutes les largeurs : les intitules sont des titres de
+  // colonnes du patron partage, plus des `<th>` ni des `data-label`.
+  assert.match(securite, /titre: "Adresse appelée"/);
+  assert.match(securite, /titre: "Fin ou remplacement"/);
   assert.match(securite, /titre="Secrets du serveur"/);
   assert.doesNotMatch(securite, /Révocation \/ rotation|>Endpoint<|Accès API authentifiés|empreinte/);
 });

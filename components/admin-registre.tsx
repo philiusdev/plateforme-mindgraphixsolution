@@ -953,6 +953,7 @@ export function AdminRegistre() {
           colonnes={colonnes}
           lignes={administrateursFiltres}
           cleLigne={(administrateur) => administrateur.email}
+          cartesToujours
           carteMobile={{ titre: (administrateur) => administrateur.email }}
           resume="comptes inscrits au registre des administrateurs">
           <EtatVide

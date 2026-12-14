@@ -296,6 +296,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Lignes du detail : donnees chiffrees alignees, le tableau reste un
+   tableau, mais sans la boite lourde globale — filets fins seuls. */
+.detail :global(.table-wrap) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.detail :global(.table-wrap thead th) {
+  background: transparent;
+}
+
 .liste :global(button:disabled),
 .detail :global(button:disabled) {
   border-color: var(--line);

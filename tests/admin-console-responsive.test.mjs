@@ -26,29 +26,33 @@ test("la barre basse fermee repartit ses groupes a parts egales, feuille ouverte
 
 test("les tableaux de devis d'agence utilisent le rendu cartes mobiles existant", () => {
   const devis = lire("components/admin-agency-devis.tsx");
-  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number \}\}/);
+  // Liste en cartes permanentes : le numero est le titre de la carte, il
+  // n'est donc plus repete en champ (meme patron que les factures impayees).
+  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number, colonnes: \["status", "total", "validite", "actions"\] \}\}/);
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label \}\}/);
 });
 
-test("securite et sessions empilent leurs tableaux en cartes avec intitulés, propositions en cartes sobres", () => {
+test("securite et sessions : cartes sobres a toutes les largeurs, propositions en cartes sobres", () => {
+  // Avant : securite et sessions etaient de vrais `<table>` empiles en cartes
+  // sous 600 px via `data-label`. Elles passent sur le patron partage
+  // `TableauDonnees` en cartes permanentes : l'intitule est alors le titre de
+  // la colonne, rendu en carte a toutes les largeurs — meme information,
+  // meme texte visible, plus de palier.
   const securite = lire("components/admin-securite.tsx");
-  const securiteCss = lire("components/admin-securite.module.css");
   const sessions = lire("components/admin/vue-sessions.tsx");
-  const sessionsCss = lire("components/admin/vue-sessions.module.css");
   const propositions = lire("components/admin/panneau-propositions.tsx");
   const propositionsCss = lire("components/admin/panneau-propositions.module.css");
 
-  for (const [marqueur, source] of [
-    ['data-label="Espace / site"', securite],
-    ['data-label="Variable"', securite],
-    ['data-label="Adresse appelée"', securite],
-    ['data-label="Utilisateur"', sessions],
-    ['data-label="Adresse IP"', sessions],
-  ]) {
-    assert.ok(source.includes(marqueur), `intitulé manquant : ${marqueur}`);
+  for (const marqueur of ['titre: "Espace / site"', 'titre: "Variable"', 'titre: "Adresse appelée"']) {
+    assert.ok(securite.includes(marqueur), `intitulé manquant : ${marqueur}`);
   }
-  assert.match(securiteCss, /@media \(max-width: 600px\) \{[\s\S]*?content: attr\(data-label\);/);
-  assert.match(sessionsCss, /@media \(max-width: 600px\) \{[\s\S]*?content: attr\(data-label\);/);
+  for (const marqueur of ['titre: "Utilisateur"', 'titre: "Adresse IP"']) {
+    assert.ok(sessions.includes(marqueur), `intitulé manquant : ${marqueur}`);
+  }
+  assert.doesNotMatch(securite, /<table/);
+  assert.doesNotMatch(sessions, /<table/);
+  assert.match(securite, /cartesToujours/);
+  assert.match(sessions, /cartesToujours/);
   // Les propositions sont des cartes a tous les formats : categorie et statut
   // restent visibles dans l'en-tete de carte, sans tableau ni data-label.
   assert.match(propositions, /className=\{styles\.cartes\}/);

@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge, Bouton, ChargementConsole, EtatVide } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, EtatVide, TableauDonnees } from "@/components/ui";
 
 import { Horodatage } from "./affichage";
 import {
@@ -174,90 +174,83 @@ export function VueSessions({
       ) : null}
 
       {sessions && sessions.length > 0 ? (
-        <div className="table-wrap">
-          <table>
-            <caption className="visually-hidden">Sessions actives de la console</caption>
-            <thead>
-              <tr>
-                <th scope="col">Utilisateur</th>
-                <th scope="col">Appareil</th>
-                <th scope="col">Adresse IP</th>
-                <th scope="col">Connectée le</th>
-                <th scope="col">Expire le</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((session) => {
-                const appareil = tronquerTexte(session.user_agent, 48);
-                return (
-                  <tr key={session.id}>
-                    <td data-label="Utilisateur">
-                      <strong>{valeurTexte(session.email)}</strong>
-                      {session.actuelle ? (
-                        <span className={styles.badgeSession}>
-                          <Badge ton="vert">Cette session</Badge>
-                        </span>
-                      ) : null}
-                    </td>
-                    <td data-label="Appareil">
-                      <span
-                        className={styles.appareil}
-                        title={valeurTexte(session.user_agent)}>
-                        {appareil}
-                      </span>
-                    </td>
-                    <td data-label="Adresse IP" className={styles.ip}>{valeurTexte(session.ip_address)}</td>
-                    <td data-label="Connectée le">
-                      {session.cree_le ? (
-                        <Horodatage valeur={session.cree_le} />
-                      ) : (
-                        "Non renseigné"
-                      )}
-                    </td>
-                    <td data-label="Expire le">
-                      {session.expire_le ? (
-                        <Horodatage valeur={session.expire_le} />
-                      ) : (
-                        "Non renseigné"
-                      )}
-                    </td>
-                    <td data-label="Action">
-                      <div className={styles.action}>
-                        <Bouton
-                          type="button"
-                          variante="secondary"
-                          desactive={
-                            session.actuelle || !confirmer || revocationId === session.id
-                          }
-                          title={
-                            session.actuelle
-                              ? "Votre session actuelle ne peut pas être révoquée depuis cette vue"
-                              : !confirmer
-                                ? "La confirmation est indisponible dans cet écran"
-                                : undefined
-                          }
-                          aria-label={
-                            session.actuelle
-                              ? `Révoquer la session de ${valeurTexte(session.email)} : impossible, il s'agit de votre session actuelle`
-                              : `Révoquer la session de ${valeurTexte(session.email)}`
-                          }
-                          onClick={() => revoquer(session)}>
-                          {revocationId === session.id ? "Révocation…" : "Révoquer"}
-                        </Bouton>
-                        {session.actuelle ? (
-                          <span className={styles.raison}>
-                            Impossible sur votre session actuelle.
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <TableauDonnees
+          cartesToujours
+          carteMobile={{ titre: (session) => valeurTexte(session.email) }}
+          resume="Sessions actives de la console"
+          cleLigne={(session) => session.id}
+          lignes={sessions}
+          colonnes={[
+            {
+              cle: "utilisateur",
+              titre: "Utilisateur",
+              rendu: (session) => (
+                <>
+                  <strong>{valeurTexte(session.email)}</strong>
+                  {session.actuelle ? (
+                    <span className={styles.badgeSession}>
+                      <Badge ton="vert">Cette session</Badge>
+                    </span>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              cle: "appareil",
+              titre: "Appareil",
+              rendu: (session) => (
+                <span className={styles.appareil} title={valeurTexte(session.user_agent)}>
+                  {tronquerTexte(session.user_agent, 48)}
+                </span>
+              ),
+            },
+            {
+              cle: "ip",
+              titre: "Adresse IP",
+              rendu: (session) => <span className={styles.ip}>{valeurTexte(session.ip_address)}</span>,
+            },
+            {
+              cle: "cree",
+              titre: "Connectée le",
+              rendu: (session) => (session.cree_le ? <Horodatage valeur={session.cree_le} /> : "Non renseigné"),
+            },
+            {
+              cle: "expire",
+              titre: "Expire le",
+              rendu: (session) => (session.expire_le ? <Horodatage valeur={session.expire_le} /> : "Non renseigné"),
+            },
+            {
+              cle: "action",
+              titre: "Action",
+              rendu: (session) => (
+                <div className={styles.action}>
+                  <Bouton
+                    type="button"
+                    variante="secondary"
+                    desactive={session.actuelle || !confirmer || revocationId === session.id}
+                    title={
+                      session.actuelle
+                        ? "Votre session actuelle ne peut pas être révoquée depuis cette vue"
+                        : !confirmer
+                          ? "La confirmation est indisponible dans cet écran"
+                          : undefined
+                    }
+                    aria-label={
+                      session.actuelle
+                        ? `Révoquer la session de ${valeurTexte(session.email)} : impossible, il s'agit de votre session actuelle`
+                        : `Révoquer la session de ${valeurTexte(session.email)}`
+                    }
+                    onClick={() => revoquer(session)}>
+                    {revocationId === session.id ? "Révocation…" : "Révoquer"}
+                  </Bouton>
+                  {session.actuelle ? (
+                    <span className={styles.raison}>Impossible sur votre session actuelle.</span>
+                  ) : null}
+                </div>
+              ),
+            },
+          ]}
+        />
       ) : null}
     </PanneauConsole>
   );

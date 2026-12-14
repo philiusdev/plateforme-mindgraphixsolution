@@ -1153,6 +1153,7 @@ export function AdminBillingPanel({
                 ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}${rechercheFactures ? ` pour « ${rechercheFactures} »` : ""}, de la plus ancienne échéance à la plus récente.`
                 : "Aucune facture en attente."
             }
+            cartesToujours
             carteMobile={{ titre: (f) => f.number, colonnes: ["espace", "emise", "echeance", "statut", "montant", "actions"] }}
             colonnes={[
               {
@@ -1348,6 +1349,7 @@ export function AdminBillingPanel({
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
+            cartesToujours
             carteMobile={{ titre: (a) => a.tenant?.name ?? nomDe(a.tenant_id) }}
             resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} pour la recherche « ${rechercheEspace} »`}
             colonnes={[

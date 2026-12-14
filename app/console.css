@@ -1062,6 +1062,48 @@ body:has(main.dashboard) label:has(> input[type="radio"]) {
   }
 }
 
+/* Cartes sobres a toutes les largeurs (demande proprietaire, type Vercel
+   Projects) : les memes cartes ui-data-card que le palier mobile, en grille,
+   sans attendre une largeur etroite. Le tableau reste rendu par
+   `TableauDonnees` mais masque ; montants et dates en chiffres tabulaires. */
+.ui-tableau--cartes-toujours > .table-wrap {
+  display: none;
+}
+
+.ui-tableau--cartes-toujours > .ui-card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--ui-space-3);
+}
+
+/* Matiere vitrine (mindgraphix.com), scopée aux cartes permanentes : carte
+   creme filetee rayon 1.25rem comme les cartes du modele d'accueil, fond
+   --surface-2 (clair #f5efe5, sombre #232733), Montserrat par --font-sans,
+   montants en encre forte et chiffres tabulaires. Aucune valeur --console-*
+   globale ne change. Contrastes sur ce fond, mesures : clair encre 15,79:1,
+   doux 4,84:1, accent-texte 5,21:1 ; sombre encre 11,8:1, doux 6,0:1,
+   accent-texte 6,44:1. L'orange n'apparait pas ici : il reste reserve aux
+   actions et aux urgences deja portees par les variantes de boutons et les
+   tons de pastilles existants. */
+.ui-tableau--cartes-toujours .ui-data-card {
+  background: var(--surface-2);
+  border: 1px solid var(--carte-border);
+  border-radius: 1.25rem;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-tableau--cartes-toujours .ui-data-card strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pilules d'action, comme les boutons de la vitrine (--puce = 999px). */
+.ui-tableau--cartes-toujours .ui-data-card button {
+  border-radius: var(--puce);
+}
+
 /* Liste des espaces : a 1280 px, la barre laterale laisse environ 980 px au
    contenu et le tableau six colonnes en nowrap depasse, colonne d'action
    hors champ. Les cartes du meme patron ui-data-card prennent le relais
