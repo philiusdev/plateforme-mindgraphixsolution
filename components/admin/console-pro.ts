@@ -493,7 +493,6 @@ export function erreurFournisseur(
 export type EtatBarreSante = {
   ton: "vert" | "orange" | "rouge" | "neutre";
   libelle: string;
-  sitesInjoignables: number | null;
 };
 
 /**
@@ -505,27 +504,17 @@ export type EtatBarreSante = {
  * pretend jamais etre operationnel.
  */
 export function deriverEtatBarreSante(corps: unknown): EtatBarreSante {
+  // Statut seul : le nombre de sites injoignables vit sur le badge de
+  // navigation (`compteursOnglets`), jamais en suffixe de cette pilule.
   if (!corps || typeof corps !== "object") {
-    return { ton: "rouge", libelle: "Indisponible", sitesInjoignables: null };
+    return { ton: "rouge", libelle: "Indisponible" };
   }
-  const objet = corps as { status?: unknown; sites?: unknown };
-  const sites = objet.sites as { injoignables?: unknown } | null | undefined;
-  const sitesInjoignables =
-    sites && typeof sites === "object" && typeof sites.injoignables === "number" &&
-    Number.isFinite(sites.injoignables)
-      ? sites.injoignables
-      : null;
+  const objet = corps as { status?: unknown };
   if (objet.status === "ok") {
-    return { ton: "vert", libelle: "Opérationnel", sitesInjoignables };
+    return { ton: "vert", libelle: "Opérationnel" };
   }
   if (objet.status === "degrade") {
-    const suffixe =
-      sitesInjoignables === null
-        ? ""
-        : sitesInjoignables === 1
-          ? " · 1 site injoignable"
-          : ` · ${sitesInjoignables} sites injoignables`;
-    return { ton: "orange", libelle: `Dégradé${suffixe}`, sitesInjoignables };
+    return { ton: "orange", libelle: "Dégradé" };
   }
-  return { ton: "rouge", libelle: "Indisponible", sitesInjoignables };
+  return { ton: "rouge", libelle: "Indisponible" };
 }

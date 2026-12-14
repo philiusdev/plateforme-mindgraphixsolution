@@ -752,7 +752,10 @@ export function AdminDashboard({
         espaceNom: resultat.detail || undefined,
       });
       patcherEspaces({ saisie: resultat.detail || resultat.titre, etat: "", page: 1 });
-      naviguerVersOnglet(resultat.onglet);
+      // Meme forcage que la branche demandes ci-dessous : le champ `onglet`
+      // du resultat (contrat backend) peut valoir `agency` alors que la
+      // facture se lit dans la facturation, jamais dans l'agence.
+      naviguerVersOnglet("billing");
       return;
     }
     if (resultat.famille === "demandes") {
@@ -2145,6 +2148,7 @@ export function AdminDashboard({
             role={role}
             compteurs={compteurs}
             toutesLesSousEntrees={feuilleSections}
+            navigationRepliee={navigationRepliee}
             onChange={(cible) => {
               setFeuilleSections(false);
               naviguerVersOnglet(cible);
@@ -2176,14 +2180,9 @@ export function AdminDashboard({
               data-champ-recherche={CHAMP_RECHERCHE_GLOBALE}>
               <div className={styles.barreRecherche}>
                 <AdminRecherche role={role} onOuvrir={ouvrirDepuisRecherche} raccourci={false} />
-                <button
-                  type="button"
-                  className={styles.raccourciPalette}
-                  onClick={() => setPaletteOuverte(true)}
-                  aria-label="Ouvrir les commandes (Ctrl/Cmd+K)"
-                  title="Ouvrir les commandes (Ctrl/Cmd+K)">
-                  <kbd aria-hidden="true">Ctrl&nbsp;K</kbd>
-                </button>
+                {/* Decoratif : Ctrl/Cmd+K focus ce champ de recherche ; la
+                    palette de commandes est Ctrl/Cmd+Maj+K, pas ce chip. */}
+                <kbd className={styles.raccourciPalette} aria-hidden="true">Ctrl&nbsp;K</kbd>
               </div>
             </div>
           ) : null}

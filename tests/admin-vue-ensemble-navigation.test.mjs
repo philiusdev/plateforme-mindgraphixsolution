@@ -64,6 +64,15 @@ test("cloche : le raccourci Ctrl/Cmd+Maj+K bascule la palette et rien d'autre", 
   assert.match(dashboard, /dialogueModalOuvert\(\)/);
 });
 
+test("recherche : le chip Ctrl K est un kbd decoratif, jamais un bouton palette", () => {
+  // Ctrl/Cmd+K focus la recherche globale ; la palette est Ctrl/Cmd+Maj+K.
+  assert.match(dashboard, /<kbd className=\{styles\.raccourciPalette\} aria-hidden="true">Ctrl&nbsp;K<\/kbd>/);
+  assert.doesNotMatch(dashboard, /raccourciPalette[\s\S]{0,200}setPaletteOuverte\(true\)/);
+  const menuOptions = nom("components/admin/menu-options.tsx");
+  assert.match(menuOptions, /<kbd>Ctrl\/Cmd\+Maj\+K<\/kbd>/);
+  assert.doesNotMatch(menuOptions, /⌘⇧K/);
+});
+
 test("mesures : failed_operations vient du service et reste filtrée par sites.view", () => {
   // `mgs-vps` calcule la fenêtre d'opérations échouées ; la console relaie la
   // mesure et l'écran la masque aux rôles sans `sites.view`.

@@ -22,6 +22,16 @@ test("aide : la note annonce Copier le lien et les vues locales", () => {
   assert.ok(aide.includes("Vues enregistrées"));
 });
 
+test("vues : Echap et clic exterieur ferment le panneau, focus rendu au bouton", () => {
+  // Meme patron que menu-compte.tsx : listener document seulement si ouvert.
+  const vues = readFileSync(new URL("../components/admin/vues.tsx", import.meta.url), "utf8");
+  assert.match(vues, /if \(evenement\.key === "Escape"\) \{\s*setOuvert\(false\);\s*bouton\.current\?\.focus\(\);/s);
+  assert.match(vues, /!zone\.current\.contains\(evenement\.target as Node\)/);
+  assert.match(vues, /document\.addEventListener\("mousedown", surClic\)/);
+  assert.match(vues, /document\.addEventListener\("keydown", surTouche\)/);
+  assert.match(vues, /ref=\{bouton\}/);
+});
+
 test("aide : l'aide reste courte — au plus quatorze commandes documentees", () => {
   const entrees = aide.match(/description:/g) ?? [];
   assert.ok(entrees.length > 0 && entrees.length <= 14, `aide trop longue (${entrees.length} commandes)`);

@@ -65,6 +65,9 @@ test("sante : compteur sonde affiche et bouton fiche cable jusqu'au dashboard", 
 test("recherche globale : factures, demandes d'agence et activite ont leur branche d'ouverture", () => {
   const dashboard = lire("../components/admin-dashboard.tsx");
   assert.match(dashboard, /resultat\.famille === "factures"/);
+  // Atterrissage force sur la facturation, comme les demandes : le backend
+  // peut renvoyer `agency` dans `onglet`, ignore ici.
+  assert.match(dashboard, /naviguerVersOnglet\("billing"\);/);
   assert.match(dashboard, /patcherEspaces\(\{ saisie: resultat\.detail \|\| resultat\.titre/);
   assert.match(dashboard, /resultat\.famille === "demandes"/);
   assert.match(dashboard, /setDemandeAgenceRechercheId\(resultat\.id\)/);

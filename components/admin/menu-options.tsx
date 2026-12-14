@@ -196,7 +196,7 @@ export function MenuOptions({
                     <span>Palette de commandes</span>
                     <small>Navigation</small>
                   </span>
-                  <kbd>⌘⇧K</kbd>
+                  <kbd>Ctrl/Cmd+Maj+K</kbd>
                 </button>
                 <button
                   type="button"

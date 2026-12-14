@@ -22,7 +22,6 @@ export const INTERVALLE_SANTE_GLOBALE_MS = 60_000;
 const ETAT_INITIAL: EtatBarreSante = {
   ton: "neutre",
   libelle: "Vérification…",
-  sitesInjoignables: null,
 };
 
 export function BarreSanteGlobale({ onOuvrirSante }: { onOuvrirSante: () => void }) {

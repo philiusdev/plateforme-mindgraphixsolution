@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import styles from "./vues.module.css";
 
@@ -93,6 +93,29 @@ export function GestionnaireVues({
     typeof window === "undefined" ? [] : lireVues(),
   );
   const [nom, setNom] = useState("");
+  const zone = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+
+  // Meme fermeture que tout menu (`menu-compte.tsx`) : clic a l'exterieur ou
+  // Echap, avec retour du focus sur le bouton pour ne pas perdre le clavier.
+  useEffect(() => {
+    if (!ouvert) return;
+    function surClic(evenement: MouseEvent) {
+      if (zone.current && !zone.current.contains(evenement.target as Node)) setOuvert(false);
+    }
+    function surTouche(evenement: KeyboardEvent) {
+      if (evenement.key === "Escape") {
+        setOuvert(false);
+        bouton.current?.focus();
+      }
+    }
+    document.addEventListener("mousedown", surClic);
+    document.addEventListener("keydown", surTouche);
+    return () => {
+      document.removeEventListener("mousedown", surClic);
+      document.removeEventListener("keydown", surTouche);
+    };
+  }, [ouvert]);
 
   function enregistrer() {
     const libelle = nom.trim() || nomOnglet;
@@ -121,8 +144,9 @@ export function GestionnaireVues({
   }
 
   return (
-    <div className={styles.zone}>
+    <div className={styles.zone} ref={zone}>
       <button
+        ref={bouton}
         className={styles.bouton}
         type="button"
         aria-label="Vues enregistrées"

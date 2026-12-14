@@ -674,7 +674,8 @@ main.dashboard {
   .dashboard {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--espace-4);
-    padding-bottom: calc(var(--cible-tactile) + var(--espace-5) + env(safe-area-inset-bottom));
+    /* Pas de padding-bottom ici : la reserve pour la barre basse vit dans
+       le module dashboard (`.zoneConsole`), une seule des deux. */
   }
 }
 

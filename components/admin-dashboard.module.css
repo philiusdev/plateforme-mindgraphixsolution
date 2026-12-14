@@ -38,7 +38,7 @@
  * cibler l'interieur d'un autre module. La largeur vient donc du conteneur, et
  * le composant remplit ce qu'il recoit. */
 /* Recherche globale en pilule de barre superieure : un seul filet, un seul
-   fond, le raccourci de la palette affiche a droite. Le champ de la
+   fond, le raccourci Ctrl+K (decoratif) affiche a droite. Le champ de la
    primitive perd sa propre boite (bord et fond retires ci-dessous) pour ne
    pas dessiner une seconde pilule dans la premiere. */
 .barreRecherche {
@@ -80,19 +80,12 @@
   box-shadow: none;
 }
 
+/* Kbd decoratif : Ctrl/Cmd+K focus la recherche globale, ce chip n'ouvre
+   rien (la palette est Ctrl/Cmd+Maj+K). Aucun etat interactif. */
 .raccourciPalette {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--console-doux, var(--ink-doux));
-  cursor: pointer;
-}
-
-.raccourciPalette kbd {
   padding: 2px 8px;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
@@ -103,16 +96,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.raccourciPalette:hover kbd {
-  border-color: var(--line-fort);
-  color: var(--console-encre);
-}
-
-.raccourciPalette:focus-visible {
-  outline: 2px solid var(--console-accent, var(--primary));
-  outline-offset: 2px;
 }
 
 /* La navigation est une colonne pleine hauteur sur ordinateur et devient la
@@ -1003,6 +986,9 @@
 
 @media (max-width: 1180px) {
   .topbar {
+    /* Le cluster droit garde sa largeur naturelle : en trois colonnes
+       egales, il s'ecrasait entre 1000 et 1150 px. */
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     height: auto;
     min-height: 60px;
     flex-basis: auto;

@@ -73,6 +73,12 @@ test("les badges Messages et Argent consomment les memes compteurs que l'accueil
   assert.match(navigation, /agency_waiting_replies: roleAutorisePermission\(role, "agency\.view"\)/);
   assert.match(navigation, /open_tickets: roleAutorisePermission\(role, "support\.view"\) \? mesures\.open_tickets : null,/);
   assert.match(navigation, /compteurFamille\(famille\.membres\)/);
+  // Le total du primaire ne reste que si les sous-entrees sont masquees
+  // (famille fermee, navigation repliee ou barre mobile fermee) : ouvertes,
+  // elles portent seules leurs compteurs, sans double affichage.
+  assert.match(navigation, /const sousMasquees =/);
+  assert.match(navigation, /const compteurPrimaire = sousMasquees \? compteurFamille\(famille\.membres\) : undefined;/);
+  assert.match(dashboard, /navigationRepliee=\{navigationRepliee\}/);
   assert.match(contrat, /\{ label: "Argent", defaut: "billing", membres: \["billing", "agency"\] \}/);
 });
 

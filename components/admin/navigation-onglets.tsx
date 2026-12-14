@@ -16,7 +16,7 @@
  * courant.
  */
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
@@ -221,6 +221,7 @@ export function NavigationOnglets({
   role,
   compteurs = {},
   toutesLesSousEntrees = false,
+  navigationRepliee = false,
   onChange,
 }: {
   onglet: Tab;
@@ -231,6 +232,9 @@ export function NavigationOnglets({
   // de la seule famille active — sinon une sous-entree d'une autre famille
   // n'est ouvrable qu'en deux temps, invisible depuis la feuille.
   toutesLesSousEntrees?: boolean;
+  // Navigation laterale repliee (bureau) : le CSS masque les sous-entrees,
+  // meme celles de la famille active rendues dans le DOM.
+  navigationRepliee?: boolean;
   onChange: (onglet: Tab) => void;
 }) {
   // Les boutons d'onglet, indexes par identifiant, pour la navigation aux
@@ -239,6 +243,16 @@ export function NavigationOnglets({
   // partir de `TABS` chaque fois donnerait un tableau neuf a chaque fois, donc
   // une dependance d'effet qui ne se stabilise jamais.
   const boutons = useRef(new Map<Tab, HTMLButtonElement>());
+  // Barre basse mobile (<= 900 px) fermee : le CSS masque aussi les
+  // sous-entrees rendues dans le DOM. Meme seuil que le module dashboard.
+  const [barreMobile, setBarreMobile] = useState(false);
+  useEffect(() => {
+    const fenetreMobile = window.matchMedia("(max-width: 900px)");
+    const maj = () => setBarreMobile(fenetreMobile.matches);
+    maj();
+    fenetreMobile.addEventListener("change", maj);
+    return () => fenetreMobile.removeEventListener("change", maj);
+  }, []);
 
   useEffect(() => {
     // `center` en ligne : avec `nearest`, l'onglet actif de la barre basse
@@ -341,9 +355,18 @@ export function NavigationOnglets({
       {familles.map((famille) => {
         const ouverte = familleActive(famille) || toutesLesSousEntrees;
         const sousEntrees = famille.membres.filter((id) => id !== famille.defaut);
+        // Le compteur agrege du primaire ne reste que si les sous-entrees
+        // sont masquees : famille fermee, navigation repliee (bureau) ou
+        // barre mobile fermee. Ouvertes, elles portent leurs compteurs et
+        // le total compterait le meme chiffre deux fois.
+        const sousMasquees =
+          sousEntrees.length === 0 ||
+          !ouverte ||
+          (barreMobile ? !toutesLesSousEntrees : navigationRepliee);
+        const compteurPrimaire = sousMasquees ? compteurFamille(famille.membres) : undefined;
         return (
           <div key={famille.label} className={styles.groupeOnglets} role="group" aria-label={famille.label}>
-            {boutonOnglet(famille.defaut, famille.label, compteurFamille(famille.membres), true)}
+            {boutonOnglet(famille.defaut, famille.label, compteurPrimaire, true)}
             {ouverte && sousEntrees.length > 0 ? (
               <div className={styles.sousOngletsOnglets}>
                 {sousEntrees.map((id) => boutonOnglet(id, parId.get(id)?.label ?? id, compteurs[id], false))}

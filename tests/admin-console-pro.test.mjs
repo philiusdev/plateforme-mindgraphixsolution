@@ -30,28 +30,33 @@ const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
  * BARRE DE SANTE GLOBALE
  * ========================================================================= */
 
-test("barre de sante : ok est operationnel, degrade compte les injoignables, hs est indisponible", () => {
+test("barre de sante : statut seul, sans suffixe compteur ; hs est indisponible", () => {
   assert.deepEqual(deriverEtatBarreSante({ status: "ok", sites: { injoignables: 0 } }), {
     ton: "vert",
     libelle: "Opérationnel",
-    sitesInjoignables: 0,
   });
+  // Le nombre de sites injoignables vit sur le badge de navigation, jamais
+  // en suffixe de la pilule : degrade reste « Dégradé » quel que soit le total.
   assert.deepEqual(deriverEtatBarreSante({ status: "degrade", sites: { injoignables: 3 } }), {
     ton: "orange",
-    libelle: "Dégradé · 3 sites injoignables",
-    sitesInjoignables: 3,
+    libelle: "Dégradé",
   });
   assert.equal(
     deriverEtatBarreSante({ status: "degrade", sites: { injoignables: 1 } }).libelle,
-    "Dégradé · 1 site injoignable",
+    "Dégradé",
   );
-  // Sans compteur de sites, le degrade ne pretend pas un nombre.
   assert.equal(deriverEtatBarreSante({ status: "degrade", sites: null }).libelle, "Dégradé");
   assert.deepEqual(deriverEtatBarreSante({ status: "hs" }), {
     ton: "rouge",
     libelle: "Indisponible",
-    sitesInjoignables: null,
   });
+});
+
+test("pilule sante : sans boite permanente, libelle masque a <= 900 px", () => {
+  const styles = lire("../components/admin/barre-sante-globale.module.css");
+  assert.match(styles, /\.barre\s*\{[^}]*border:\s*1px solid transparent[^}]*background:\s*transparent/s);
+  assert.match(styles, /\.barre:hover\s*\{[^}]*background:\s*var\(--surface-3\)/s);
+  assert.match(styles, /@media \(max-width: 900px\) \{[\s\S]*?\.libelle\s*\{\s*display:\s*none/s);
 });
 
 test("barre de sante : une reponse illisible ou inconnue n'est jamais operationnelle", () => {

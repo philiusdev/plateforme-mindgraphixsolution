@@ -38,6 +38,17 @@ test("la feuille mobile de navigation isole le focus et le rend a sa fermeture",
   assert.match(tableauDeBord, /surChangementFenetre[\s\S]{0,120}if \(!evenement\.matches\) setFeuilleSections\(false\)/);
 });
 
+test("topbar a <= 1180 px : cluster droit en colonne auto, une seule reserve bas de barre", () => {
+  assert.match(
+    styles,
+    /@media \(max-width: 1180px\) \{[\s\S]*?\.topbar\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\) auto/s,
+  );
+  // La reserve pour la barre basse mobile vit dans le module dashboard ;
+  // le global ne la double plus (~140 px cumulees pour une barre ~60 px).
+  assert.match(styles, /\.zoneConsole\s*\{[^}]*padding-bottom:\s*calc\(80px \+ env\(safe-area-inset-bottom\)\)/s);
+  assert.doesNotMatch(stylesGlobaux, /padding-bottom:\s*calc\(var\(--cible-tactile\) \+ var\(--espace-5\)/);
+});
+
 test("la coquille partage les tokens de rythme et de focus", () => {
   assert.match(styles, /\.topbar\s*\{[^}]*gap:\s*var\(--espace-4\)/s);
   assert.match(

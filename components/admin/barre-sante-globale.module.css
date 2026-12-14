@@ -6,9 +6,9 @@
   gap: var(--ui-space-2);
   min-height: var(--ui-target);
   padding: var(--ui-space-1) var(--ui-space-3);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--puce);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: var(--ui-text-small);
@@ -18,7 +18,6 @@
 }
 
 .barre:hover {
-  border-color: var(--line-fort);
   background: var(--surface-3);
 }
 
@@ -53,4 +52,12 @@
 
 .libelle {
   font-variant-numeric: tabular-nums;
+}
+
+/* A <= 900 px, la pastille seule reste visible ; le statut reste lu via
+   l'aria-label existant du bouton. */
+@media (max-width: 900px) {
+  .libelle {
+    display: none;
+  }
 }
