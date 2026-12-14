@@ -26,7 +26,7 @@ test("jetons --console-* : valeurs exactes de la vitrine, clair par defaut, somb
   assert.match(clair, /--console-encre:\s*#14161c;/i);
   assert.match(clair, /--console-doux:\s*#55534c;/i);
   assert.match(clair, /--console-accent:\s*#ff6b00;/i);
-  assert.match(clair, /--console-accent-texte:\s*#b33a00;/i);
+  assert.match(clair, /--console-accent-texte:\s*#a63600;/i);
   assert.match(clair, /--console-bord:\s*rgb\(20 22 28\/\.14\);/i);
   assert.match(clair, /--console-succes:\s*#177245;/i);
   assert.match(clair, /--console-danger:\s*#b3261e;/i);

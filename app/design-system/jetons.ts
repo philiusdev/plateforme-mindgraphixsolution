@@ -52,7 +52,7 @@ export const COULEURS: readonly JetonCouleur[] = [
   { nom: "console-encre", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#14161c" },
   { nom: "console-doux", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "#55534c", note: "texte secondaire" },
   { nom: "console-accent", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "orange de la marque, inchange entre themes" },
-  { nom: "console-accent-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "accent lisible en texte et au focus" },
+  { nom: "console-accent-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#a63600", note: "accent lisible en texte et au focus" },
   { nom: "console-bord", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(20 22 28/.14)" },
   { nom: "console-succes", groupe: GROUPE_ETATS, sombre: "#177245", clair: "#177245", note: "valeur brute ; --success sombre est eclairci" },
   { nom: "console-danger", groupe: GROUPE_ETATS, sombre: "#b3261e", clair: "#b3261e", note: "valeur brute ; --danger sombre est eclairci" },
@@ -77,22 +77,22 @@ export const COULEURS: readonly JetonCouleur[] = [
   // Accent : primaire = encre (btn-ink de la vitrine), survol = orange.
   { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#ece4d6", clair: "#14161c", note: "alias de --console-encre" },
   { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "survol des boutons principaux" },
-  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
-  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00" },
+  { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#a63600", note: "alias de --console-accent-texte" },
+  { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#a63600" },
   { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#14161c", clair: "#f5efe5", note: "texte sur fond encre" },
-  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
+  { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#a63600", note: "alias de --console-accent-texte" },
 
   // Etats : alias historiques, eclaircis en sombre pour le petit texte.
   { nom: "info", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", note: "derive de l'encre ; le libelle porte le sens" },
   { nom: "success", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-succes) 52%, var(--console-encre))", clair: "#177245", note: "alias --console-succes eclairci en sombre" },
-  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
+  { nom: "warning", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#a63600", note: "alias de --console-accent-texte" },
   { nom: "danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 48%, var(--console-encre))", clair: "#b3261e", note: "alias --console-danger eclairci en sombre" },
   { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 34%, var(--console-encre))", clair: "color-mix(in srgb, var(--console-danger), var(--console-encre) 16%)", note: "survol danger" },
   { nom: "neutral", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "alias de --ink-doux" },
   { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat succes" },
   { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat danger" },
   { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat warning" },
-  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte", anneau: true },
+  { nom: "focus", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#a63600", note: "alias de --console-accent-texte", anneau: true },
 
   // Voiles et halos : superposition ; les halos decoratifs sont transparents.
   { nom: "voile", groupe: GROUPE_VOILES, sombre: "rgba(0, 0, 0, 0.7)", clair: "rgba(21, 22, 27, 0.32)", note: "superposition derriere un tiroir" },

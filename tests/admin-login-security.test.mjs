@@ -81,7 +81,7 @@ test("la console adopte les jetons de la vitrine, clair par defaut et sombre sou
   assert.match(global, /--console-encre:\s*#14161c/i);
   assert.match(global, /--console-doux:\s*#55534c/i);
   assert.match(global, /--console-accent:\s*#ff6b00/i);
-  assert.match(global, /--console-accent-texte:\s*#b33a00/i);
+  assert.match(global, /--console-accent-texte:\s*#a63600/i);
   assert.match(global, /--console-bord:\s*rgb\(20 22 28\/\.14\)/i);
   assert.match(global, /--console-succes:\s*#177245/i);
   assert.match(global, /--console-danger:\s*#b3261e/i);

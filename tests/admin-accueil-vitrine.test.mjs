@@ -71,14 +71,9 @@ test("accueil vitrine : chaque paire encre/fond posee reste au-dessus de 4,5:1 d
     assert.ok(ratio(encre, surface2) >= 4.5, `${theme} : encre sur fond-2 >= 4,5:1`);
     assert.ok(ratio(fond, encre) >= 4.5, `${theme} : fond sur encre (survol pilule) >= 4,5:1`);
   }
-  // Doux clair : rgb(21 22 27/.62) melange sur le fond-2, ton effectif.
-  assert.equal(jeton(clair, "--console-doux"), "rgb(21 22 27/.62)");
-  const encreClair = rgb(jeton(clair, "--console-encre"));
-  const fond2Clair = rgb(jeton(clair, "--console-surface-2"));
-  const douxEffectif = encreClair.map((v, i) => 0.62 * v + 0.38 * fond2Clair[i]);
-  const ratioDoux =
-    (Math.max(luminance(douxEffectif), luminance(fond2Clair)) + 0.05) /
-    (Math.min(luminance(douxEffectif), luminance(fond2Clair)) + 0.05);
-  assert.ok(ratioDoux >= 4.5, `clair : doux effectif sur fond-2 >= 4,5:1 (mesure ${ratioDoux.toFixed(2)})`);
+  // Doux clair : valeur hex de la vitrine depuis l'alignement du shell
+  // (#55534c, mesuree 5,45:1 sur le fond-2 #e2d8c6).
+  assert.equal(jeton(clair, "--console-doux"), "#55534c");
+  assert.ok(ratio(jeton(clair, "--console-doux"), jeton(clair, "--console-surface-2")) >= 4.5, "clair : doux sur fond-2 >= 4,5:1");
   assert.ok(ratio(jeton(sombre, "--console-doux"), jeton(sombre, "--console-surface-2")) >= 4.5, "sombre : doux sur fond-2 >= 4,5:1");
 });
