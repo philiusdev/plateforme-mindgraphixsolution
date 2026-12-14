@@ -78,6 +78,22 @@ test("le layout transmet le nonce au script inline du theme", async () => {
   assert.match(layout, /<script\s+nonce=\{nonce\}/);
 });
 
+test("les reponses API echappent a la CSP a nonce mais gardent la CSP fermee du config", async () => {
+  // Le proxy laisse passer /api/ sans nonce : un relais de fichier (PDF de
+  // devis, export CSV) n'est pas un document. En revanche next.config.ts
+  // pose sur /api/:path* la CSP fermee "default-src 'none'", qui ne touche
+  // ni le type ni la disposition du fichier relaie : proxyAdmin recopie les
+  // en-tetes du backend (voir tests/admin-devis-pdf-whatsapp.test.mjs, qui
+  // prouve que content-type application/pdf et content-disposition
+  // survivent au relais).
+  const proxy = await lire("../proxy.ts");
+  assert.match(proxy, /if \(chemin\.startsWith\("\/api\/"\)\) return NextResponse\.next\(\);/);
+
+  const config = await lire("../next.config.ts");
+  assert.match(config, /source: "\/api\/:path\*"/);
+  assert.match(config, /value: "default-src 'none'; frame-ancestors 'none'"/);
+});
+
 test("les noms d'en-tetes sont partages entre le module et le proxy", async () => {
   assert.equal(ENTETE_CSP, "Content-Security-Policy");
   assert.equal(ENTETE_NONCE, "x-nonce");
