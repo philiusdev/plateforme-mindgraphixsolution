@@ -125,7 +125,7 @@ test("demandes : transitions et archivage desactives avec raison sans agency.man
   );
   assert.match(demandes, /disabled=\{autreActionEnCours \|\| !peutGerer \|\| !livrable\}/);
   assert.match(demandes, /disabled=\{enTraitement \|\| !peutGerer\}\s*\n\s*title=\{titreLectureSeule\}/);
-  assert.match(demandes, /<MessagesDemandeAdmin demandeId=\{demande\.id\} reference=\{demande\.reference\} peutGerer=\{peutGerer\} ouvertAuMontage=\{demandeRechercheId === demande\.id\} \/>/);
+  assert.match(demandes, /<MessagesDemandeAdmin demandeId=\{demande\.id\} reference=\{demande\.reference\} peutGerer=\{peutGerer\} ouvertAuMontage=\{demandeRechercheId === demande\.id \|\| \(demande\.client_attend_reponse === true && demande\.id === selectionIdEffective\)\} onMessagesActualises=\{relancerApresMessages\} \/>/);
   assert.match(demandes, /lectureSeule=\{!peutGererSuivi\}/);
   // Lectures conservees pour les roles en lecture seule.
   assert.match(demandes, /aria-label=\{`Voir l’historique de la demande/);

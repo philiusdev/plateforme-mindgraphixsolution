@@ -285,12 +285,20 @@ export function AccueilConsole({
   const clientsAttenteReponse = voirAgence && acces("support")
     ? lireCompteurAttenteReponse(mesures)
     : null;
-  // Meme source que le badge de navigation : tickets, devis vitrine et
-  // demandes d'agence en attente, chaque partie seulement si le role a le
-  // droit du canal. Une partie illisible est exclue, jamais comptee a zero.
-  const messagesEnAttente = lireCompteurMessagesEnAttente(
-    mesures && !voirAgence ? { ...mesures, agency_waiting_replies: null } : mesures,
-  );
+  // Meme source et meme gating par role que le badge de navigation
+  // (`mesuresDuRole` de `compteursOnglets`) : tickets et devis vitrine
+  // seulement avec `support.view`, demandes d'agence seulement avec
+  // `agency.view`. Une partie illisible ou non autorisee est exclue, jamais
+  // comptee a zero.
+  const mesuresDuRole = mesures
+    ? {
+        ...mesures,
+        open_tickets: voirSupport ? mesures.open_tickets : null,
+        open_leads: voirSupport ? mesures.open_leads : null,
+        agency_waiting_replies: voirAgence ? mesures.agency_waiting_replies : null,
+      }
+    : null;
+  const messagesEnAttente = lireCompteurMessagesEnAttente(mesuresDuRole);
   const facturesImpayees = facturationLue && facturation?.disponible
     ? facturation.factures_impayees_pagination.total
     : null;
@@ -429,8 +437,8 @@ export function AccueilConsole({
       id: "tickets-ouverts",
       ton: "orange",
       icone: "ticket",
-      texte: compter(ticketsOuverts, "ticket ouvert", "tickets ouverts"),
-      detail: "Des personnes attendent une première réponse.",
+      texte: compter(ticketsOuverts, "ticket non traité", "tickets non traités"),
+      detail: "La mesure compte les tickets ouverts, lus ou non.",
       action: {
         libelle: "Ouvrir les tickets",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("tickets") : onNaviguer("support")),
@@ -452,8 +460,8 @@ export function AccueilConsole({
       id: "demandes-ouvertes",
       ton: "bleu",
       icone: "agence",
-      texte: compter(demandesOuvertes, "demande en attente", "demandes en attente"),
-      detail: "Des personnes attendent une réponse.",
+      texte: compter(demandesOuvertes, "demande non traitée", "demandes non traitées"),
+      detail: "La mesure compte les demandes ouvertes, lues ou non.",
       action: {
         libelle: "Voir les demandes",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("demandes") : onNaviguer("support")),

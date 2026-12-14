@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { Bouton, ChargementConsole, Drawer } from "@/components/ui";
 
@@ -55,6 +55,7 @@ export function MessagesDemandeAdmin({
   reference,
   peutGerer = true,
   ouvertAuMontage = false,
+  onMessagesActualises,
 }: {
   demandeId: string;
   reference: string;
@@ -62,7 +63,20 @@ export function MessagesDemandeAdmin({
   peutGerer?: boolean;
   /** Vrai = la demande arrive epinglee (alerte ou recherche) : le fil s'ouvre et se charge tout seul, pret a repondre. */
   ouvertAuMontage?: boolean;
+  /**
+   * Lecture reussie (le GET marque les messages du client comme lus) ou
+   * envoi confirme : le parent relit sa file et ses metriques, sinon le
+   * compteur « client en attente » resterait tel quel apres le geste.
+   */
+  onMessagesActualises?: () => void;
 }) {
+  // Derniere valeur recue, par ref : `charger` reste stable (`demandeId`
+  // seul), donc une identite neuve a chaque rendu du parent ne relance pas
+  // l'effet d'ouverture epinglee en boucle. Meme patron que `ui/recherche`.
+  const refOnMessagesActualises = useRef(onMessagesActualises);
+  useEffect(() => {
+    refOnMessagesActualises.current = onMessagesActualises;
+  });
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
   const idChamp = useId();
   const [ouvert, setOuvert] = useState(false);
@@ -85,6 +99,7 @@ export function MessagesDemandeAdmin({
       const resultat = lireMessages(body);
       if (!resultat) throw new Error("La réponse des messages est illisible.");
       setMessages(resultat);
+      refOnMessagesActualises.current?.();
     } catch (cause) {
       setErreur(cause instanceof Error ? cause.message : "Les messages ne peuvent pas être chargés.");
     } finally {
@@ -142,6 +157,7 @@ export function MessagesDemandeAdmin({
         return;
       }
       setMessages((precedents) => [...(precedents ?? []), message]);
+      refOnMessagesActualises.current?.();
       setContenu("");
       if (envelope?.suivi_indisponible === true) {
         setAvertissement("Message envoyé, mais l’événement n’a pas été ajouté à l’historique.");

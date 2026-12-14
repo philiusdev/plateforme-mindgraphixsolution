@@ -63,7 +63,7 @@ test("routage : facture ouvre Argent ancre sur les impayees, facture epinglee pa
 });
 
 test("routage : la demande epinglee ouvre son fil de messages pret a repondre", () => {
-  assert.match(demandes, /ouvertAuMontage=\{demandeRechercheId === demande\.id\}/);
+  assert.match(demandes, /ouvertAuMontage=\{demandeRechercheId === demande\.id \|\| \(demande\.client_attend_reponse === true && demande\.id === selectionIdEffective\)\}/);
   assert.match(messages, /ouvertAuMontage = false/);
   assert.match(messages, /if \(ouvertAuMontage && !ouvertAuMontagePrecedent\) \{\s*setOuvertAuMontagePrecedent\(true\);\s*setOuvert\(true\);/);
   assert.match(messages, /window\.setTimeout\(\(\) => void charger\(\), 0\)/);

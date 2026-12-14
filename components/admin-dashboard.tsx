@@ -2547,6 +2547,7 @@ export function AdminDashboard({
             demandeAgenceRechercheId={demandeAgenceRechercheId}
             clientAttendReponseNonce={demandeAgenceAttenteNonce}
             attenteReponseAgence={lireCompteurAttenteReponse(mesures)}
+            onMessagesActualises={() => void lire(["metrics"])}
             peutGererAgence={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
             peutGererSuivi={roleAutorisePermission(dashboard.admin_role, "dossier_tracking.manage")}
             onDevisAgenceCree={(devisId) => {

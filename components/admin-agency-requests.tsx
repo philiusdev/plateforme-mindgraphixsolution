@@ -1449,6 +1449,7 @@ export function AdminAgencyRequests({
   demandeRechercheId = null,
   clientAttendReponseNonce = 0,
   onDevisCree,
+  onMessagesActualises,
 }: {
   /** Faux = lecture seule : toute transition (et l'archivage) exige `agency.manage` (PATCH des routes demandes). */
   peutGerer?: boolean;
@@ -1472,6 +1473,12 @@ export function AdminAgencyRequests({
    * l'operateur venait de decocher ce filtre a la main.
    */
   clientAttendReponseNonce?: number;
+  /**
+   * Lecture ou envoi dans un fil de messages : le parent relit les
+   * metriques qui portent le compteur « clients en attente ». Cette file
+   * se relit elle-meme par `setRelance`, comme apres un statut.
+   */
+  onMessagesActualises?: () => void;
 } = {}) {
   const idFiltres = useId();
   const titreLectureSeule = peutGerer ? undefined : "Lecture seule : le droit de gestion de l’agence est requis.";
@@ -2010,6 +2017,13 @@ export function AdminAgencyRequests({
     }
   }
 
+  // Lecture (le GET marque lu) ou envoi confirme dans un fil : meme
+  // relecture silencieuse qu'apres un statut, puis les metriques du parent.
+  function relancerApresMessages() {
+    setRelance((actuel) => actuel + 1);
+    onMessagesActualises?.();
+  }
+
   function basculerSuivi(demande: Demande, ouvert: boolean) {
     setOuverts(ouvert ? {} : { [demande.id]: true });
     if (ouvert || demande.evenements !== null || historiques[demande.id] || suivis[demande.id]) return;
@@ -2499,7 +2513,7 @@ export function AdminAgencyRequests({
 
                 {/* Premiere action de la carte : repondre au client avant les
                     transitions de statut, meme composant et meme tiroir. */}
-                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id} />
+                <MessagesDemandeAdmin demandeId={demande.id} reference={demande.reference} peutGerer={peutGerer} ouvertAuMontage={demandeRechercheId === demande.id || (demande.client_attend_reponse === true && demande.id === selectionIdEffective)} onMessagesActualises={relancerApresMessages} />
 
                 {!statutConnu(demande.status) ? (
                   <p className="notice warning">

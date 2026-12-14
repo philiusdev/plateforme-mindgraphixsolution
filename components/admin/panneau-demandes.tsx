@@ -261,6 +261,7 @@ export function PanneauDemandes({
   peutGererAgence,
   peutGererSuivi,
   onDevisAgenceCree,
+  onMessagesActualises,
 }: {
   role: NiveauAdministration;
   devis?: Lead[];
@@ -320,6 +321,8 @@ export function PanneauDemandes({
   peutGererSuivi?: boolean;
   /** Devis cree depuis une demande d'agence : le parent l'ouvre dans « Mon agence ». */
   onDevisAgenceCree?: (devisId: string) => void;
+  /** Lecture ou envoi dans le fil agence : le parent relit les metriques du badge. */
+  onMessagesActualises?: () => void;
 }) {
   const peutGererSupport = roleAutorisePermission(role, "support.manage");
   // Le transfert vers l'agence exige `agency.manage` (route
@@ -661,7 +664,7 @@ export function PanneauDemandes({
             ton="bleu"
             libelle="Demandes de devis"
             valeur={nombre(devisPagination.total)}
-            note={filtresDevisActifs ? "filtre actif" : openLeads === null ? "file complète" : compter(openLeads, "ouverte", "ouvertes")}
+            note={filtresDevisActifs ? "filtre actif" : openLeads === null ? "file complète" : compter(openLeads, "non traitée", "non traitées")}
           />
         ) : null}
         {peutVoirSupport ? (
@@ -670,7 +673,7 @@ export function PanneauDemandes({
             ton="orange"
             libelle="Tickets"
             valeur={nombre(ticketsPagination.total)}
-            note={filtresTicketsActifs ? "filtre actif" : openTickets === null ? "file complète" : compter(openTickets, "ouvert", "ouverts")}
+            note={filtresTicketsActifs ? "filtre actif" : openTickets === null ? "file complète" : compter(openTickets, "non traité", "non traités")}
           />
         ) : null}
         {peutVoirAgence && attenteReponseAgence !== null ? (
@@ -720,10 +723,15 @@ export function PanneauDemandes({
       <BarreFiltres>
         {/*
           Pastilles de canal avec compteurs issus des lectures deja faites :
-          le total pagine de chaque file support, et pour le canal agence le
-          nombre deja affiche « en attente ». Le compteur de « Tout » est
-          omis : le total des demandes d'agence n'est pas charge ici, et un
-          total qui melangerait files connues et file inconnue mentirait.
+          les mesures « en attente » non filtrees de chaque canal
+          (`openLeads`/`openTickets` recus avec les metriques, meme gating
+          `support.view` que les cartes, et pour le canal agence
+          `agency_waiting_replies`). Le total filtre d'une file support
+          reste dans son `ResumeFile` seul : en pastille, il dirait « tout
+          ce que les filtres laissent voir », pas le travail en attente.
+          Le compteur de « Tout » est omis : le total des demandes d'agence
+          n'est pas charge ici, et un total qui melangerait files connues
+          et file inconnue mentirait.
         */}
         <div className={stylesMessagerie.pastillesBarre}>
         <div className="tabs" role="group" aria-label="Canaux affichés">
@@ -740,8 +748,16 @@ export function PanneauDemandes({
               : []),
             ...(peutVoirSupport
               ? [
-                  ["demandes", "Devis vitrine", chargement ? undefined : devisPagination.total] as const,
-                  ["tickets", "Tickets", chargement ? undefined : ticketsPagination.total] as const,
+                  [
+                    "demandes",
+                    openLeads !== null && openLeads > 0 ? `Devis vitrine (${openLeads} en attente)` : "Devis vitrine",
+                    undefined,
+                  ] as const,
+                  [
+                    "tickets",
+                    openTickets !== null && openTickets > 0 ? `Tickets (${openTickets} en attente)` : "Tickets",
+                    undefined,
+                  ] as const,
                 ]
               : []),
           ]).map(([identifiant, libelle, compteur]) => (
@@ -774,6 +790,7 @@ export function PanneauDemandes({
           demandeRechercheId={demandeAgenceRechercheId}
           clientAttendReponseNonce={clientAttendReponseNonce}
           onDevisCree={onDevisAgenceCree}
+          onMessagesActualises={onMessagesActualises}
         />
       </div>
       ) : null}
