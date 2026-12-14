@@ -453,7 +453,7 @@ export function AccueilConsole({
       ton: "orange",
       icone: "ticket",
       texte: compter(ticketsOuverts, "ticket non traité", "tickets non traités"),
-      detail: "Tickets au statut « ouvert », lus ou non : une réponse ou un classement est attendu.",
+      detail: "Tickets ouverts ou en cours, lus ou non : une réponse ou un classement est attendu.",
       action: {
         libelle: "Ouvrir les tickets",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("tickets") : onNaviguer("support")),
@@ -589,7 +589,7 @@ export function AccueilConsole({
       // Les factures de prestation vivent dans leur devis, dans « Mon agence » :
       // l'onglet Argent ne les liste pas (son ancre vise les abonnements).
       action: {
-        libelle: "Voir dans Mon agence",
+        libelle: "Voir dans Devis et prestations",
         onClick: () => onNaviguer("agency"),
       },
     });

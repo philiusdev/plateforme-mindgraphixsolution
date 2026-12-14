@@ -14,7 +14,7 @@ test("garde E1/A4 : devis_statut lu par le normalisateur et conditions des bouto
   assert.match(source, /devis_statut: texte\(ligne\.devis_statut, ""\) \|\| null/);
   assert.match(
     source,
-    /demande\.status === "en_attente_client" && \(demande\.devis_statut === "envoye" \|\| demande\.quoted_price_cents !== null\)/,
+    /demande\.status === "en_attente_client" && \(demande\.devis_statut === "envoye" \|\| \(demande\.devis_statut === null && demande\.quoted_price_cents !== null\)\)/,
   );
   assert.match(
     source,

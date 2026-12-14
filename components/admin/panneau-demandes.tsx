@@ -682,15 +682,19 @@ export function PanneauDemandes({
       <EnTeteConsole
         surtitre={surtitreOnglet("support")}
         titre={libelleOnglet("support")}
-        compteur={
-          !peutVoirSupport
-            ? attenteReponseAgence !== null && attenteReponseAgence > 0
-              ? compter(attenteReponseAgence, "message client en attente", "messages clients en attente")
-              : undefined
-            : filtresDevisActifs || filtresTicketsActifs
-              ? "filtrées"
-              : devisPagination.total + ticketsPagination.total
-        }
+        compteur={(() => {
+          // Meme somme que le KPI « en attente » de cet ecran et le badge de
+          // navigation : les parties illisibles sont exclues, jamais comptees
+          // a zero, et rien ne s'affiche quand tout est inconnu ou a zero.
+          const parties = [
+            ...(peutVoirAgence && attenteReponseAgence !== null ? [attenteReponseAgence] : []),
+            ...(peutVoirSupport && openLeads !== null ? [openLeads] : []),
+            ...(peutVoirSupport && openTickets !== null ? [openTickets] : []),
+          ];
+          if (parties.length === 0) return undefined;
+          const total = parties.reduce((somme, partie) => somme + partie, 0);
+          return total > 0 ? compter(total, "message client en attente", "messages clients en attente") : undefined;
+        })()}
         description="Les demandes des clients au même endroit : les demandes d’agence, avec la réponse dans la conversation ; les tickets et les devis du site vitrine, dont la réponse se fait par e-mail — l’adresse du client est affichée sur chaque ligne. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
       />
       {selectionRecherche ? (

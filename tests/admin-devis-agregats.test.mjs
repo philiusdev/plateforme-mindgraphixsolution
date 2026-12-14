@@ -89,7 +89,7 @@ test("accueil : la ligne factures de prestation echues est conditionnee a la pre
   const bloc = accueil.slice(debut, accueil.indexOf("Une ligne rendue pareil", debut));
   // Les factures de prestation vivent dans leur devis, dans « Mon agence » :
   // l'action y mene, jamais vers Argent ni son ancre abonnement.
-  assert.match(bloc, /libelle: "Voir dans Mon agence"/);
+  assert.match(bloc, /libelle: "Voir dans Devis et prestations"/);
   assert.match(bloc, /onClick: \(\) => onNaviguer\("agency"\)/);
   assert.doesNotMatch(bloc, /Voir dans Argent|onNaviguer\("billing"\)/);
   assert.doesNotMatch(bloc, /onClick: \(\) => \(onVoirFacturesImpayees|allerSection\("billing", "factures-impayees"\)/);

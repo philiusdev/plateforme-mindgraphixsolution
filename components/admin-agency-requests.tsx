@@ -2570,7 +2570,7 @@ export function AdminAgencyRequests({
                     ) : raisonDevis ? (
                       <span className="muted">{raisonDevis}</span>
                     ) : null}
-                    {demande.status === "en_attente_client" && (demande.devis_statut === "envoye" || demande.quoted_price_cents !== null) ? (
+                    {demande.status === "en_attente_client" && (demande.devis_statut === "envoye" || (demande.devis_statut === null && demande.quoted_price_cents !== null)) ? (
                       <Bouton variante={primaire === "accepter" ? "primary" : "text"} className={primaire === "accepter" ? styles.actionPrimaire : undefined} type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
                         {LIBELLE_ACTION.accepter}
                       </Bouton>
