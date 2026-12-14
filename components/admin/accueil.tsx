@@ -20,7 +20,10 @@ import styles from "./accueil.module.css";
 import type { Facturation } from "../admin-billing";
 import { compter, nombre } from "./affichage";
 import { mesuresIncompletes } from "./bandeau-mesures";
-import { mesuresEtatPlateformeDisponibles } from "./etat-mesures";
+import {
+  mesuresEtatPlateformeDisponibles,
+  mesuresPrioritesLisibles,
+} from "./etat-mesures";
 import { SantePlateforme } from "./sante-plateforme";
 import {
   GrilleKpi,
@@ -303,8 +306,9 @@ export function AccueilConsole({
     ? facturation.factures_impayees_pagination.total
     : null;
   // Agregats devis et factures de prestation du lot backend parallele, lus
-  // defensivement : champ absent ou null = mesure masquee, jamais un zero
-  // invente. Les factures de prestation echues relevent de `billing.view`,
+  // defensivement : champ absent ou null = carte en « — » avec la note
+  // « mesure indisponible », jamais un zero invente ni une carte masquee.
+  // Les factures de prestation echues relevent de `billing.view`,
   // les compteurs de devis de `agency.view` — les deux sont deja filtres
   // cote serveur, ces gardes sont le filet si un champ arrive malgre tout.
   const agregatsDevis = lireAgregatsDevis(voirFacturation || voirAgence ? mesures : null);
@@ -330,6 +334,17 @@ export function AccueilConsole({
   const facturationIndisponible = facturationLue && !facturation?.disponible;
 
   const mesuresDisponibles = mesuresEtatPlateformeDisponibles(mesures, voirSites, voirSupport);
+  // « Rien a traiter » exige des mesures lisibles : une lecture qui a echoue
+  // ne prouve pas l'absence de priorite, elle la laisse inconnue.
+  const prioritesLisibles = mesuresPrioritesLisibles(
+    mesures,
+    voirSites,
+    voirSupport,
+    voirFacturation,
+    voirAgence && acces("support"),
+  ) &&
+    (!voirFacturation || (facturationLue && facturation?.disponible)) &&
+    (!voirJetons || (jetonsSurveilles !== null && !jetonsIndisponibles));
   const resumePlateforme = !mesuresDisponibles
     ? mesures === null
       ? "Les mesures de la plateforme sont en cours de lecture."
@@ -397,7 +412,7 @@ export function AccueilConsole({
       texte: compter(operationsEchouees, "opération échouée", "opérations échouées"),
       detail:
         "Une opération de site a échoué ou n’a réussi que partiellement (30 derniers jours). "
-        + "La cloche mène à la fiche concernée.",
+        + "Aucune vue filtrée sur les opérations échouées : ouvrez les sites, puis la fiche concernée.",
       // Meme patron que les sites injoignables (`filtrerSitesEtOuvrir`) : la
       // recherche et la vue archives sont remises a zero avant d'ouvrir la
       // liste. Aucun etat serveur ne filtre les operations echouees — en
@@ -438,7 +453,7 @@ export function AccueilConsole({
       ton: "orange",
       icone: "ticket",
       texte: compter(ticketsOuverts, "ticket non traité", "tickets non traités"),
-      detail: "La mesure compte les tickets ouverts, lus ou non.",
+      detail: "Tickets au statut « ouvert », lus ou non : une réponse ou un classement est attendu.",
       action: {
         libelle: "Ouvrir les tickets",
         onClick: () => (onOuvrirSupport ? onOuvrirSupport("tickets") : onNaviguer("support")),
@@ -571,15 +586,20 @@ export function AccueilConsole({
           ? ` — ${formaterMontant(montantPrestationEchuCents)} dus`
           : ""),
       detail: "Des factures de prestation impayées et échues attendent un règlement. Elles ne sont pas comptées dans les factures d’abonnement impayées ci-dessus.",
-      // Aucun ancrage propre aux factures de prestation n'existe dans
-      // l'onglet Argent : l'ancre `factures-impayees` y vise les factures
-      // d'abonnement. Pas de faux lien — l'action ouvre l'onglet tel quel.
+      // Les factures de prestation vivent dans leur devis, dans « Mon agence » :
+      // l'onglet Argent ne les liste pas (son ancre vise les abonnements).
       action: {
-        libelle: "Voir dans Argent",
-        onClick: () => onNaviguer("billing"),
+        libelle: "Voir dans Mon agence",
+        onClick: () => onNaviguer("agency"),
       },
     });
   }
+
+  // Tri par ton (rouge, orange, bleu, vert, neutre) : le bouton principal
+  // tombe sur la priorite reelle, pas sur la premiere ligne inseree. Le tri
+  // est stable : a ton egal, l'ordre d'insertion est conserve.
+  const ORDRE_TON: Record<TonKpi, number> = { rouge: 0, orange: 1, bleu: 2, vert: 3, neutre: 4 };
+  lignesTraitement.sort((a, b) => ORDRE_TON[a.ton] - ORDRE_TON[b.ton]);
 
   // Une ligne rendue pareil dans les deux listes : seule la premiere tache
   // reelle recoit le bouton principal, jamais une mesure indisponible.
@@ -649,7 +669,11 @@ export function AccueilConsole({
           <ul className={styles.listePriorites}>
             {lignesTraitement.map((ligne, position) => rendreLigneTraitement(ligne, position === 0))}
           </ul>
-        ) : mesuresDisponibles ? (
+        ) : mesures === null ? (
+          <div className={styles.corpsPanneau}>
+            <Squelette lignes={4} colonnes={3} />
+          </div>
+        ) : prioritesLisibles ? (
           <div className={styles.corpsPanneau}>
             <EtatVide
               titre="Rien à traiter pour le moment."
@@ -658,7 +682,10 @@ export function AccueilConsole({
           </div>
         ) : (
           <div className={styles.corpsPanneau}>
-            <Squelette lignes={4} colonnes={3} />
+            <EtatVide
+              titre="Aucune priorité détectée dans les sections lues."
+              description="Certaines sections n’ont pas pu être lues : consultez « Mesures indisponibles » avant de conclure qu’il n’y a rien à traiter."
+            />
           </div>
         )}
       </section>
@@ -767,53 +794,55 @@ export function AccueilConsole({
             }
           />
         ) : null}
-        {voirFacturation && revenuPrestationsCents !== null ? (
+        {voirFacturation ? (
           <KpiConsole
             icone="facture"
-            ton="vert"
+            ton={revenuPrestationsCents !== null && revenuPrestationsCents > 0 ? "vert" : "neutre"}
             libelle="Chiffre d’affaires des prestations payées"
-            valeur={formaterMontant(revenuPrestationsCents)}
-            note={
-              agregatsDevis.agency_invoices_paid_count !== null
-                ? compter(agregatsDevis.agency_invoices_paid_count, "facture de prestation payée", "factures de prestation payées")
-                : "factures de prestation payées"
-            }
+            valeur={revenuPrestationsCents === null ? "—" : formaterMontant(revenuPrestationsCents)}
+            note={revenuPrestationsCents === null ? "mesure indisponible" : "encaissé en XOF, toutes périodes"}
+            notePrioritaire
           />
         ) : null}
-        {voirAgence && devisEnvoyesAgregat !== null ? (
+        {voirAgence ? (
           <KpiConsole
             icone="agence"
-            ton="bleu"
+            ton={devisEnvoyesAgregat === null ? "neutre" : "bleu"}
             libelle="Devis envoyés"
             valeur={nombre(devisEnvoyesAgregat)}
-            note="devis de prestation"
+            note={devisEnvoyesAgregat === null ? "mesure indisponible" : "devis de prestation"}
           />
         ) : null}
-        {voirAgence && devisAcceptesAgregat !== null ? (
+        {voirAgence ? (
           <KpiConsole
             icone="agence"
-            ton="vert"
+            ton={devisAcceptesAgregat === null ? "neutre" : "vert"}
             libelle="Devis acceptés"
             valeur={nombre(devisAcceptesAgregat)}
-            note="devis de prestation"
+            note={devisAcceptesAgregat === null ? "mesure indisponible" : "devis de prestation"}
           />
         ) : null}
-        {voirAgence && devisRefusesAgregat !== null ? (
+        {voirAgence ? (
           <KpiConsole
             icone="agence"
             ton="neutre"
             libelle="Devis refusés"
             valeur={nombre(devisRefusesAgregat)}
-            note="devis de prestation"
+            note={devisRefusesAgregat === null ? "mesure indisponible" : "devis de prestation"}
           />
         ) : null}
-        {voirAgence && (devisEnvoyesAgregat !== null || devisAcceptesAgregat !== null || devisRefusesAgregat !== null) ? (
+        {voirAgence ? (
           <KpiConsole
             icone="agence"
             ton="neutre"
             libelle="Taux de conversion des devis"
             valeur={tauxConversion === null ? "—" : `${Math.round(tauxConversion * 100)} %`}
-            note="acceptés sur envoyés, acceptés et refusés"
+            note={
+              devisEnvoyesAgregat === null || devisAcceptesAgregat === null || devisRefusesAgregat === null
+                ? "mesure indisponible"
+                : "acceptés sur envoyés, acceptés et refusés"
+            }
+            notePrioritaire
           />
         ) : null}
       </GrilleKpi>

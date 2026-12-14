@@ -14,7 +14,7 @@
 
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 
-import type { Mesures } from "./contrat";
+import { lireAgregatsDevis, type Mesures } from "./contrat";
 
 /** Au moins une mesure n'a pas pu etre comptee. */
 export function mesuresIncompletes(
@@ -22,12 +22,21 @@ export function mesuresIncompletes(
   role: import("@/lib/niveaux-administration").NiveauAdministration,
 ): boolean {
   if (!mesures) return false;
+  // Les agregats Argent/devis sont relus defensivement : champ absent ou
+  // illisible = null, comme les cartes « — » de l'accueil qui les affichent.
+  const agregats = lireAgregatsDevis(mesures);
   const visibles = [
     ...(roleAutorisePermission(role, "clients.view") ? [mesures.active_tenants] : []),
     ...(roleAutorisePermission(role, "sites.view")
       ? [mesures.total_sites, mesures.live_sites, mesures.unreachable_sites, mesures.idle_sites, mesures.failed_operations]
       : []),
     ...(roleAutorisePermission(role, "support.view") ? [mesures.open_leads, mesures.open_tickets] : []),
+    ...(roleAutorisePermission(role, "billing.view")
+      ? [agregats.agency_paid_revenue_cents, agregats.agency_invoices_unpaid_overdue_count, agregats.agency_invoices_unpaid_overdue_cents]
+      : []),
+    ...(roleAutorisePermission(role, "agency.view")
+      ? [agregats.quotes_envoye_count, agregats.quotes_accepte_count, agregats.quotes_refuse_count]
+      : []),
   ];
   return visibles.some((valeur) => valeur === null);
 }

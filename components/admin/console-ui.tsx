@@ -134,13 +134,19 @@ export function KpiConsole({
   libelle,
   valeur,
   note,
+  notePrioritaire = false,
 }: {
   icone?: NomIcone;
   ton?: TonKpi;
   libelle: string;
   valeur: ReactNode;
   note?: ReactNode;
+  /** Note qui corrige la lecture (perimetre, formule) : jamais masquee sur mobile. */
+  notePrioritaire?: boolean;
 }) {
+  // Valeur « — » : la note dit pourquoi la mesure manque, elle reste lisible
+  // sur mobile avec les notes explicitement prioritaires.
+  const notePrioritaireEffective = notePrioritaire || valeur === "—";
   return (
     <div className={styles.kpiCard}>
       {icone ? (
@@ -151,7 +157,13 @@ export function KpiConsole({
       <div className={styles.kpiContenu}>
         <span className={styles.kpiEntete}>{libelle}</span>
         <strong className={styles.kpiValeur}>{valeur}</strong>
-        {note ? <span className={styles.kpiNote}>{note}</span> : null}
+        {note ? (
+          <span
+            className={styles.kpiNote}
+            {...(notePrioritaireEffective ? { "data-note-prioritaire": true } : {})}>
+            {note}
+          </span>
+        ) : null}
       </div>
     </div>
   );

@@ -7,6 +7,9 @@ import { formaterMontant } from "../lib/agency-shared-contract.ts";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const accueil = lire("../components/admin/accueil.tsx");
+const bandeau = lire("../components/admin/bandeau-mesures.tsx");
+const consoleUi = lire("../components/admin/console-ui.tsx");
+const consoleCss = lire("../components/admin/console.module.css");
 const navigation = lire("../components/admin/navigation-onglets.tsx");
 
 test("agregats devis : backend ancien, champ absent ou illisible = null par champ, jamais un zero invente", () => {
@@ -84,9 +87,11 @@ test("accueil : la ligne factures de prestation echues est conditionnee a la pre
   const debut = accueil.indexOf('id: "factures-prestation-echues"');
   assert.ok(debut > 0, "ligne factures de prestation introuvable");
   const bloc = accueil.slice(debut, accueil.indexOf("Une ligne rendue pareil", debut));
-  // Aucun ancrage propre aux factures de prestation dans Argent : l'action
-  // ouvre l'onglet seul, jamais l'ancre des factures d'abonnement impayees.
-  assert.match(bloc, /onNaviguer\("billing"\)/);
+  // Les factures de prestation vivent dans leur devis, dans « Mon agence » :
+  // l'action y mene, jamais vers Argent ni son ancre abonnement.
+  assert.match(bloc, /libelle: "Voir dans Mon agence"/);
+  assert.match(bloc, /onClick: \(\) => onNaviguer\("agency"\)/);
+  assert.doesNotMatch(bloc, /Voir dans Argent|onNaviguer\("billing"\)/);
   assert.doesNotMatch(bloc, /onClick: \(\) => \(onVoirFacturesImpayees|allerSection\("billing", "factures-impayees"\)/);
   // La ligne abonnement garde sa source et son perimetre inchanges.
   assert.match(accueil, /const facturesImpayees = facturationLue && facturation\?\.disponible\s*\n\s*\? facturation\.factures_impayees_pagination\.total/);
@@ -104,6 +109,57 @@ test("accueil : la zone devis lit les champs du contrat, le taux est calcule a l
   assert.match(accueil, /"Devis refusés"/);
   assert.match(accueil, /tauxConversionDevis\(devisAcceptesAgregat, devisEnvoyesAgregat, devisRefusesAgregat\)/);
   assert.match(accueil, /tauxConversion === null \? "—"/);
+});
+
+test("accueil F6 : agregats illisibles presents en « — » avec note mesure indisponible, jamais masques", () => {
+  // Les cartes CA et devis ne dependent plus que de la permission.
+  assert.doesNotMatch(accueil, /voirFacturation && revenuPrestationsCents !== null/);
+  assert.doesNotMatch(accueil, /voirAgence && devisEnvoyesAgregat !== null/);
+  assert.doesNotMatch(accueil, /voirAgence && devisAcceptesAgregat !== null/);
+  assert.doesNotMatch(accueil, /voirAgence && devisRefusesAgregat !== null/);
+  assert.doesNotMatch(accueil, /devisEnvoyesAgregat !== null \|\| devisAcceptesAgregat !== null/);
+  assert.match(accueil, /valeur=\{revenuPrestationsCents === null \? "—" : formaterMontant\(revenuPrestationsCents\)\}/);
+  assert.match(accueil, /note=\{revenuPrestationsCents === null \? "mesure indisponible" : "encaissé en XOF, toutes périodes"\}/);
+  assert.match(accueil, /valeur=\{nombre\(devisEnvoyesAgregat\)\}/);
+  assert.match(accueil, /note=\{devisEnvoyesAgregat === null \? "mesure indisponible" : "devis de prestation"\}/);
+  assert.match(accueil, /valeur=\{nombre\(devisAcceptesAgregat\)\}/);
+  assert.match(accueil, /note=\{devisAcceptesAgregat === null \? "mesure indisponible" : "devis de prestation"\}/);
+  assert.match(accueil, /valeur=\{nombre\(devisRefusesAgregat\)\}/);
+  assert.match(accueil, /note=\{devisRefusesAgregat === null \? "mesure indisponible" : "devis de prestation"\}/);
+  // Le taux garde sa formule quand il est lisible, « mesure indisponible » sinon.
+  assert.match(accueil, /"mesure indisponible"\s*\n\s*: "acceptés sur envoyés, acceptés et refusés"/);
+  // Ces champs entrent dans le bandeau « Certaines mesures n'ont pas pu etre comptees ».
+  assert.match(bandeau, /lireAgregatsDevis\(mesures\)/);
+  assert.match(bandeau, /agregats\.agency_paid_revenue_cents/);
+  assert.match(bandeau, /agregats\.quotes_envoye_count, agregats\.quotes_accepte_count, agregats\.quotes_refuse_count/);
+  assert.match(bandeau, /roleAutorisePermission\(role, "billing\.view"\)/);
+  assert.match(bandeau, /roleAutorisePermission\(role, "agency\.view"\)/);
+});
+
+test("accueil F8 : CA en ton neutre a zero ou illisible, perimetre XOF toutes periodes", () => {
+  assert.match(accueil, /ton=\{revenuPrestationsCents !== null && revenuPrestationsCents > 0 \? "vert" : "neutre"\}/);
+  assert.match(accueil, /"encaissé en XOF, toutes périodes"/);
+  // L'ancien ton vert code en dur a disparu de la carte CA.
+  const debut = accueil.indexOf('libelle="Chiffre d’affaires des prestations payées"');
+  assert.ok(debut > 0, "carte CA introuvable");
+  const bloc = accueil.slice(Math.max(0, debut - 200), debut + 500);
+  assert.doesNotMatch(bloc, /ton="vert"/);
+});
+
+test("accueil D4 : sur mobile, les notes de correction restent affichees", () => {
+  // Valeur « — » ou note explicitement prioritaire (perimetre CA, formule).
+  assert.match(consoleUi, /notePrioritaireEffective = notePrioritaire \|\| valeur === "—"/);
+  assert.match(consoleUi, /"data-note-prioritaire": true/);
+  const mobile = consoleCss.indexOf("@media (max-width: 620px)");
+  assert.ok(mobile > 0, "bloc mobile 620px introuvable");
+  const blocMobile = consoleCss.slice(mobile);
+  assert.match(blocMobile, /\.kpiNote \{[^}]*display: none;/s);
+  assert.match(blocMobile, /\.kpiNote\[data-note-prioritaire="true"\] \{[^}]*display: block;/s);
+  // Le perimetre CA et la formule de conversion portent la priorite.
+  const ca = accueil.indexOf('libelle="Chiffre d’affaires des prestations payées"');
+  assert.match(accueil.slice(ca, ca + 600), /notePrioritaire/);
+  const taux = accueil.indexOf('libelle="Taux de conversion des devis"');
+  assert.match(accueil.slice(taux, taux + 600), /notePrioritaire/);
 });
 
 test("navigation : le badge agence est le compteur des devis envoyes, conditionne a presence et >0", () => {

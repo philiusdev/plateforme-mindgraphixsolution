@@ -508,9 +508,15 @@
 
   /* Sur un ecran etroit, une note de deux lignes sous chaque valeur fait
      tripler la hauteur de la grille. Le libelle suffit a nommer la mesure ;
-     les precisions restent lisibles sur les formats larges. */
+     les precisions restent lisibles sur les formats larges. Exception : les
+     notes qui corrigent la lecture — valeur « — » (mesure indisponible),
+     formule de conversion, perimetre du CA — restent affichees. */
   .kpiNote {
     display: none;
+  }
+
+  .kpiNote[data-note-prioritaire="true"] {
+    display: block;
   }
 
   .panneauEntete,

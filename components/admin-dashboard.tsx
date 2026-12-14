@@ -2351,7 +2351,16 @@ export function AdminDashboard({
             onNaviguer={naviguerVersOnglet}
             onReessayer={rafraichir}
             onFiltrerSites={filtrerSitesEtOuvrir}
-            onOuvrirSupport={(vue) => naviguerVersOnglet("support", vue)}
+            onOuvrirSupport={(vue) => {
+              // Meme remise a zero que `filtrerSitesEtOuvrir` : la mesure
+              // compte toute la file, un filtre oublie donnerait une liste
+              // qui ne correspond plus au chiffre clique.
+              patcherDemandes(
+                vue === "tickets" ? "tickets" : "leads",
+                vue === "tickets" ? FILTRES_DEMANDES_DEFAUT.tickets : FILTRES_DEMANDES_DEFAUT.leads,
+              );
+              naviguerVersOnglet("support", vue);
+            }}
             onOuvrirAttenteReponse={() => {
               setDemandeAgenceRechercheId(null);
               setDemandeAgenceAttenteNonce((valeur) => valeur + 1);
