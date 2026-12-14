@@ -2,7 +2,7 @@
 .conteneur {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-5);
+  gap: var(--espace-4);
   min-width: 0;
 }
 
@@ -249,6 +249,10 @@
   .heroCorps {
     grid-template-columns: 1fr;
   }
+
+  .hero {
+    padding: var(--espace-3);
+  }
 }
 
 .badgeTour {
@@ -276,13 +280,15 @@
   background: var(--primary);
 }
 
+/* Meme titre que l'en-tete de section des autres ecrans Reglages : la
+   hierarchie se lit d'une page a l'autre. */
 .heroTitre {
   margin: var(--ui-space-3) 0 var(--ui-space-2);
   color: var(--ink);
-  font-size: var(--ui-text-page-heading);
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .heroLegende {

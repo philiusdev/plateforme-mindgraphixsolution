@@ -137,11 +137,56 @@
   white-space: normal;
 }
 
-.tableau {
-  max-height: min(62dvh, 640px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+/* Flux epure : lignes separees par un filet, aucun tableau borde. */
+.flux {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.fluxLigne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espace-2) var(--espace-4);
+  padding: var(--espace-3) var(--espace-1);
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.fluxLigne:first-child {
+  border-top: 0;
+}
+
+.fluxDate {
+  flex: none;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fluxPrincipal,
+.fluxArticles {
+  display: grid;
+  gap: 2px;
+  min-width: min(100%, 180px);
+  overflow-wrap: anywhere;
+}
+
+.fluxMontant {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fluxTotal {
+  border-top: 1px solid var(--line-fort);
+  background: var(--surface-2);
 }
 
 .selecteurPeriode {
@@ -242,8 +287,11 @@
     flex-direction: column;
   }
 
-  .tableau {
-    max-height: 56dvh;
+  .fluxMontant {
+    justify-items: start;
+    margin-left: 0;
+    text-align: left;
+    white-space: normal;
   }
 
   .rechercheBoutique,
@@ -274,34 +322,15 @@
 
 }
 
-/* Premiere colonne des tableaux : la date, en muted tabulaire. */
-.tableau tbody td:first-child {
-  color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Le tableau agrege ouvre sur le nom de l'espace, pas une date : il garde
-   des retours a la ligne possibles. */
-.tableau tbody td:first-child strong,
-.tableau tbody td:first-child small {
-  white-space: normal;
-}
-
-.tableau :global(tfoot td),
-.tableau :global(tfoot th) {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Pastilles de statut sobres : fond neutre, seul le point porte le ton. */
-.tableau :global(.ui-badge.ui-badge) {
+.flux :global(.ui-badge.ui-badge) {
   border: 1px solid var(--line);
   background: var(--surface-2);
   color: var(--ink-doux);
   font-weight: 500;
 }
 
-.tableau :global(.ui-badge.ui-badge)::before {
+.flux :global(.ui-badge.ui-badge)::before {
   content: "";
   flex: none;
   width: 6px;
@@ -310,19 +339,19 @@
   background: var(--neutral);
 }
 
-.tableau :global(.ui-badge--vert.ui-badge)::before {
+.flux :global(.ui-badge--vert.ui-badge)::before {
   background: var(--success);
 }
 
-.tableau :global(.ui-badge--orange.ui-badge)::before {
+.flux :global(.ui-badge--orange.ui-badge)::before {
   background: var(--warning);
 }
 
-.tableau :global(.ui-badge--rouge.ui-badge)::before {
+.flux :global(.ui-badge--rouge.ui-badge)::before {
   background: var(--danger);
 }
 
-.tableau :global(.ui-badge--bleu.ui-badge)::before {
+.flux :global(.ui-badge--bleu.ui-badge)::before {
   background: var(--info);
 }
 
@@ -337,11 +366,6 @@
   border-radius: 16px;
 }
 
-.racine table {
+.racine ul {
   font-variant-numeric: tabular-nums;
-}
-
-.racine :global(.table-wrap) {
-  max-width: 100%;
-  overflow-x: auto;
 }

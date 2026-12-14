@@ -7,11 +7,11 @@
   min-width: 0;
 }
 
+/* Patron commun des Reglages : panneaux empiles en une colonne. */
 .rangee {
   display: grid;
-  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
-  gap: var(--ui-space-4);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-4);
   min-width: 0;
 }
 
@@ -91,58 +91,49 @@ textarea.controle {
 
 /* ---------- Liste ---------- */
 
-.tableEnveloppe {
-  overflow-x: auto;
+.cartes {
+  display: grid;
+  gap: var(--espace-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   min-width: 0;
 }
 
-.tableau {
-  width: 100%;
-  border-collapse: collapse;
+.carte {
+  display: grid;
+  gap: var(--espace-2);
+  min-width: 0;
+  padding: var(--espace-4);
+  border: 1px solid var(--carte-border);
+  border-radius: var(--carte-rayon);
+  background: var(--carte);
+  box-shadow: var(--carte-ombre);
   font-size: var(--ui-text-body);
-}
-
-.tableau th,
-.tableau td {
-  text-align: left;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: middle;
   font-variant-numeric: tabular-nums;
 }
 
-.tableau thead th {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
+.carte:hover {
+  border-color: var(--line-fort);
 }
 
-.tableau tbody tr:last-child td {
-  border-bottom: none;
+.carteEntete {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-3);
+  min-width: 0;
 }
 
-.colIndex {
-  width: 2.75rem;
+.carteIndex {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.date {
+.carteDate {
   white-space: nowrap;
   color: var(--ink-doux);
   font-variant-numeric: tabular-nums;
-}
-
-.ligne:hover {
-  background: var(--surface-2);
-}
-
-.titreCellule {
-  min-width: 180px;
-  max-width: 420px;
 }
 
 .titreBouton {
@@ -183,12 +174,7 @@ textarea.controle {
   overflow-wrap: anywhere;
 }
 
-/* Detail inline : la ligne depliable reste dans le flux du tableau. */
-.ligneDetail td {
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-}
-
+/* Detail deplie dans la carte de la proposition. */
 .detail {
   display: grid;
   gap: var(--ui-space-3);
@@ -234,92 +220,28 @@ textarea.controle {
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 1080px) {
-  .rangee {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 640px) {
-  .tableau th,
-  .tableau td {
-    padding: 8px 9px;
+  .carte {
+    padding: var(--espace-3);
     font-size: var(--ui-text-small);
+  }
+
+  .carteDate {
+    white-space: normal;
   }
 
   .auteur {
     font-size: 11px;
   }
 
-  .colIndex {
-    width: 2rem;
-  }
-
-  /* Telephone : chaque proposition devient une carte empilee, chaque cellule
-     garde son intitulé via `data-label` ; la ligne de détail reste ouverte
-     dans la carte, le bouton titre garde toute sa place. */
-  .tableEnveloppe {
-    overflow-x: visible;
-  }
-
-  .tableau,
-  .tableau tbody,
-  .tableau tr,
-  .tableau td {
-    display: block;
-    width: auto;
-  }
-
-  .tableau thead {
-    display: none;
-  }
-
-  .tableau tbody tr {
-    padding: var(--espace-3);
-    border: 1px solid var(--line);
-    border-radius: var(--rayon-lg);
-    background: var(--surface);
-  }
-
-  .tableau tbody tr + tr {
-    margin-top: var(--espace-2);
-  }
-
-  .tableau td {
-    padding: 4px 0;
-    border-bottom: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .tableau td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .titreCellule {
-    min-width: 0;
-    max-width: none;
-  }
-
   .titreBouton {
     width: 100%;
+    min-height: 44px;
     overflow-wrap: anywhere;
-  }
-
-  .date {
-    white-space: normal;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ligne,
   .titreBouton,
   .controle {
     transition: none;
@@ -339,6 +261,6 @@ textarea.controle {
   background: var(--console-surface);
 }
 
-.zone table {
+.zone ul {
   font-variant-numeric: tabular-nums;
 }

@@ -648,6 +648,8 @@
 }
 
 .editeurVerrouille {
+  display: grid;
+  gap: var(--espace-4);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -778,8 +780,14 @@
   border: 1px solid var(--console-bord);
   border-radius: 16px;
   background: var(--console-surface);
-  padding: var(--ui-space-4);
-  margin-bottom: var(--ui-space-4);
+  padding: var(--espace-5);
+  margin-bottom: 0;
+}
+
+@media (max-width: 620px) {
+  .racine :global(.panel-subsection) {
+    padding: var(--espace-3);
+  }
 }
 
 .racine :global(.panel-subsection) h3 {

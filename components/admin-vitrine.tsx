@@ -2184,7 +2184,7 @@ function CarteMaintenanceVitrine({
   const indisponible = chargee && !serveur;
 
   return (
-    <Section
+    <PanneauConsole
       titre="Mode maintenance du site vitrine"
       description="Quand il est activé, les visiteurs voient la page de maintenance du site vitrine ; le centre de contrôle et l’API restent actifs."
     >
@@ -2242,7 +2242,7 @@ function CarteMaintenanceVitrine({
           </div>
         </fieldset>
       ) : null}
-    </Section>
+    </PanneauConsole>
   );
 }
 
@@ -2722,7 +2722,7 @@ export function AdminVitrine({
           Lecture seule : les modifications de la vitrine exigent le droit de gestion de l’agence.
         </p>
       ) : null}
-      <fieldset disabled={!peutGerer} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <fieldset disabled={!peutGerer} className={styles.editeurVerrouille}>
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Votre vitrine"
@@ -2761,8 +2761,7 @@ export function AdminVitrine({
           </>
         }
       />
-      <PanneauConsole sansEntete>
-        <FileMessages messages={messages} onEffacer={retirer} />
+      <FileMessages messages={messages} onEffacer={retirer} />
 
       {erreurLien ? (
         <p className="notice warning" role="status">
@@ -2855,7 +2854,6 @@ export function AdminVitrine({
           />
         </fieldset>
       ) : null}
-      </PanneauConsole>
       </fieldset>
     </div>
   );

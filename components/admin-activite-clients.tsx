@@ -835,29 +835,18 @@ export function AdminActiviteClients({
 
       {resultat && type === "inscriptions" ? (
         resultat.lignes.filter(estInscription).length ? (
-          <div className={`table-wrap ${styles.tableau}`}>
-            <table>
-              <caption className="visually-hidden">Nouveaux clients inscrits sur les espaces commerciaux</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date d’inscription</th>
-                  <th scope="col">Boutique</th>
-                  <th scope="col">Nom</th>
-                  <th scope="col">Email</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resultat.lignes.filter(estInscription).map((ligne) => (
-                  <tr key={`inscription:${ligne.profil_id}`}>
-                    <td>{dateLisible(ligne.created_at)}</td>
-                    <td>{ligne.boutique_name ?? ligne.boutique_slug ?? "—"}</td>
-                    <td>{ligne.nom ?? "—"}</td>
-                    <td><code>{ligne.email}</code></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className={styles.flux} aria-label="Nouveaux clients inscrits sur les espaces commerciaux">
+            {resultat.lignes.filter(estInscription).map((ligne) => (
+              <li key={`inscription:${ligne.profil_id}`} className={styles.fluxLigne}>
+                <span className={styles.fluxDate}>{dateLisible(ligne.created_at)}</span>
+                <span className={styles.fluxPrincipal}>
+                  <strong>{ligne.nom ?? "—"}</strong>
+                  <small className={styles.contact}><code>{ligne.email}</code></small>
+                </span>
+                <span>{ligne.boutique_name ?? ligne.boutique_slug ?? "—"}</span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <EtatVide
             titre={recherche ? "Aucune inscription ne correspond à cette recherche." : "Aucun nouveau client sur cette période."}
@@ -879,43 +868,30 @@ export function AdminActiviteClients({
 
       {resultat && type === "achats" ? (
         resultat.lignes.filter(estAchat).length ? (
-          <div className={`table-wrap ${styles.tableau}`}>
-            <table>
-              <caption className="visually-hidden">Achats récents des clients</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Boutique</th>
-                  <th scope="col">Acheteur</th>
-                  <th scope="col">Articles</th>
-                  <th scope="col" className="ui-droite">Montant</th>
-                  <th scope="col">Statut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resultat.lignes.filter(estAchat).map((achat) => (
-                  <tr key={`${achat.tenant_id}:${achat.commande_id}`}>
-                    <td>{dateLisible(achat.created_at)}</td>
-                    <td>{achat.boutique}</td>
-                    <td>
-                      <strong>{achat.acheteur}</strong>
-                      {achat.contact ? <small className={styles.contact}>{achat.contact}</small> : null}
-                    </td>
-                    <td>
-                      {achat.articles.length
-                        ? <ul className={styles.articles}>{achat.articles.map((article, index) => (
-                          <li key={`${article.nom}:${index}`}>{article.nom} × {article.quantite}</li>
-                        ))}</ul>
-                        : "Articles non disponibles"}
-                      <small className={styles.contact}>Commande {achat.commande_id}</small>
-                    </td>
-                    <td className="ui-droite">{montantLisible(achat.montant)}</td>
-                    <td>{statutCommande(achat.statut)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className={styles.flux} aria-label="Achats récents des clients">
+            {resultat.lignes.filter(estAchat).map((achat) => (
+              <li key={`${achat.tenant_id}:${achat.commande_id}`} className={styles.fluxLigne}>
+                <span className={styles.fluxDate}>{dateLisible(achat.created_at)}</span>
+                <span className={styles.fluxPrincipal}>
+                  <strong>{achat.acheteur}</strong>
+                  {achat.contact ? <small className={styles.contact}>{achat.contact}</small> : null}
+                  <small className={styles.contact}>{achat.boutique}</small>
+                </span>
+                <span className={styles.fluxArticles}>
+                  {achat.articles.length
+                    ? <ul className={styles.articles}>{achat.articles.map((article, index) => (
+                      <li key={`${article.nom}:${index}`}>{article.nom} × {article.quantite}</li>
+                    ))}</ul>
+                    : "Articles non disponibles"}
+                  <small className={styles.contact}>Commande {achat.commande_id}</small>
+                </span>
+                <span className={styles.fluxMontant}>
+                  <strong>{montantLisible(achat.montant)}</strong>
+                  {statutCommande(achat.statut)}
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <EtatVide
             titre={recherche ? "Aucun achat ne correspond à cette recherche." : "Aucune activité sur cette période."}
@@ -935,37 +911,25 @@ export function AdminActiviteClients({
 
       {resultat && type === "actions" ? (
         resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).length ? (
-          <div className={`table-wrap ${styles.tableau}`}>
-            <table>
-              <caption className="visually-hidden">Connexions et actions des clients</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Boutique</th>
-                  <th scope="col">Personne</th>
-                  <th scope="col">Action</th>
-                  <th scope="col">Détail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).map((ligne) => {
-                  const boutique = resultat.boutiques.find((element) => element.id === ligne.tenant_id);
-                  return (
-                    <tr key={ligne.id}>
-                      <td>{dateLisible(ligne.created_at)}</td>
-                      <td>{boutique?.name ?? (ligne.action === "connexion" ? "Compte partagé" : "Boutique inconnue")}</td>
-                      <td>
-                        <strong>{ligne.actor_label}</strong>
-                        <small className={styles.contact}>{ligne.actor_kind === "equipe" ? "Équipe boutique" : ligne.actor_kind === "systeme" ? "Automatisme / non identifié" : "Client"}</small>
-                      </td>
-                      <td>{libelleAction(ligne)}</td>
-                      <td>{texteDetail(ligne)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className={styles.flux} aria-label="Connexions et actions des clients">
+            {resultat.lignes.filter((ligne): ligne is Activite => !estAchat(ligne)).map((ligne) => {
+              const boutique = resultat.boutiques.find((element) => element.id === ligne.tenant_id);
+              return (
+                <li key={ligne.id} className={styles.fluxLigne}>
+                  <span className={styles.fluxDate}>{dateLisible(ligne.created_at)}</span>
+                  <span className={styles.fluxPrincipal}>
+                    <strong>{ligne.actor_label}</strong>
+                    <small className={styles.contact}>{ligne.actor_kind === "equipe" ? "Équipe boutique" : ligne.actor_kind === "systeme" ? "Automatisme / non identifié" : "Client"}</small>
+                    <small className={styles.contact}>{boutique?.name ?? (ligne.action === "connexion" ? "Compte partagé" : "Boutique inconnue")}</small>
+                  </span>
+                  <span className={styles.fluxArticles}>
+                    <strong>{libelleAction(ligne)}</strong>
+                    <span>{texteDetail(ligne)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <EtatVide
             titre={
@@ -1053,39 +1017,39 @@ export function AdminActiviteClients({
                   </li>
                 ))}
               </ol>
-              <div className={`table-wrap ${styles.tableau}`}>
-                <table>
-                  <caption className="visually-hidden">Activité par espace client, en lecture seule</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Espace</th>
-                      <th scope="col" className="ui-droite">Achats</th>
-                      <th scope="col" className="ui-droite">Montant</th>
-                      <th scope="col">Dernière activité</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resultat.agregat.lignes.map((ligne) => (
-                      <tr key={ligne.tenant_id}>
-                        <td>
-                          <strong>{ligne.name}</strong> <small className={styles.contact}>{ligne.slug}</small>
-                        </td>
-                        <td className="ui-droite">{ligne.achats.toLocaleString("fr-FR")}</td>
-                        <td className="ui-droite">{montantLisible(ligne.montant)}</td>
-                        <td>{ligne.derniere_activite ? dateLisible(ligne.derniere_activite) : "Aucune activité sur la période"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th scope="row">Total affiché</th>
-                      <td className="ui-droite">{resultat.agregat.achats.toLocaleString("fr-FR")}</td>
-                      <td className="ui-droite">{montantLisible(resultat.agregat.montant)}</td>
-                      <td>{resultat.agregat.actions.toLocaleString("fr-FR")} action(s)</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+              <ul className={styles.flux} aria-label="Activité par espace client, en lecture seule">
+                {resultat.agregat.lignes.map((ligne) => (
+                  <li key={ligne.tenant_id} className={styles.fluxLigne}>
+                    <span className={styles.fluxPrincipal}>
+                      <strong>{ligne.name}</strong>
+                      <small className={styles.contact}>{ligne.slug}</small>
+                    </span>
+                    <span>
+                      {ligne.achats.toLocaleString("fr-FR")} achat(s)
+                    </span>
+                    <span className={styles.fluxMontant}>
+                      <strong>{montantLisible(ligne.montant)}</strong>
+                      <small className={styles.contact}>
+                        {ligne.derniere_activite ? dateLisible(ligne.derniere_activite) : "Aucune activité sur la période"}
+                      </small>
+                    </span>
+                  </li>
+                ))}
+                <li className={`${styles.fluxLigne} ${styles.fluxTotal}`}>
+                  <span className={styles.fluxPrincipal}>
+                    <strong>Total affiché</strong>
+                  </span>
+                  <span>
+                    {resultat.agregat.achats.toLocaleString("fr-FR")} achat(s)
+                  </span>
+                  <span className={styles.fluxMontant}>
+                    <strong>{montantLisible(resultat.agregat.montant)}</strong>
+                    <small className={styles.contact}>
+                      {resultat.agregat.actions.toLocaleString("fr-FR")} action(s)
+                    </small>
+                  </span>
+                </li>
+              </ul>
               <p className="muted">
                 {resultat.agregat.achats.toLocaleString("fr-FR")} achat(s) · {montantLisible(resultat.agregat.montant)} ·
                 panier moyen {montantLisible(resultat.agregat.panier_moyen)}, sur les

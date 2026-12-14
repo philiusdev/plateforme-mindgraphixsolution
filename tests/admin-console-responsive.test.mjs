@@ -30,7 +30,7 @@ test("les tableaux de devis d'agence utilisent le rendu cartes mobiles existant"
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label \}\}/);
 });
 
-test("securite, sessions et propositions empilent leurs tableaux en cartes avec intitulés", () => {
+test("securite et sessions empilent leurs tableaux en cartes avec intitulés, propositions en cartes sobres", () => {
   const securite = lire("components/admin-securite.tsx");
   const securiteCss = lire("components/admin-securite.module.css");
   const sessions = lire("components/admin/vue-sessions.tsx");
@@ -44,14 +44,17 @@ test("securite, sessions et propositions empilent leurs tableaux en cartes avec 
     ['data-label="Adresse appelée"', securite],
     ['data-label="Utilisateur"', sessions],
     ['data-label="Adresse IP"', sessions],
-    ['data-label="Catégorie"', propositions],
-    ['data-label="Auteur"', propositions],
   ]) {
     assert.ok(source.includes(marqueur), `intitulé manquant : ${marqueur}`);
   }
   assert.match(securiteCss, /@media \(max-width: 600px\) \{[\s\S]*?content: attr\(data-label\);/);
   assert.match(sessionsCss, /@media \(max-width: 600px\) \{[\s\S]*?content: attr\(data-label\);/);
-  assert.match(propositionsCss, /@media \(max-width: 640px\) \{[\s\S]*?content: attr\(data-label\);/);
+  // Les propositions sont des cartes a tous les formats : categorie et statut
+  // restent visibles dans l'en-tete de carte, sans tableau ni data-label.
+  assert.match(propositions, /className=\{styles\.cartes\}/);
+  assert.match(propositions, /Suggestions de tous les administrateurs/);
+  assert.doesNotMatch(propositions, /<table/);
+  assert.match(propositionsCss, /\.carte \{[\s\S]*?border: 1px solid var\(--carte-border\);/);
 });
 
 test("les liens seuls-sur-leur-ligne des fiches prennent la hauteur tactile en mobile", () => {

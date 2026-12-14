@@ -372,7 +372,7 @@ export function PanneauPropositions() {
           titre={estProprietaire ? "Toutes les propositions" : "Vos propositions"}
           description={
             estProprietaire
-              ? "Philippe — vous — voyez chaque proposition, son auteur et son statut. Touchez une ligne pour lire le détail et trancher."
+              ? "Philippe — vous — voyez chaque proposition, son auteur et son statut. Touchez un titre pour lire le détail et trancher."
               : `Vous voyez les vôtres. Philippe voit les ${nombre(total)} propositions de la plateforme.`
           }
           className={styles.listeCarte}>
@@ -403,112 +403,93 @@ export function PanneauPropositions() {
                   {messageDecision.texte}
                 </p>
               ) : null}
-              <div className={styles.tableEnveloppe}>
-                <table className={styles.tableau}>
-                  <caption className="visually-hidden">
-                    {estProprietaire
-                      ? "Suggestions de tous les administrateurs"
-                      : "Mes suggestions"}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" className={styles.colIndex}>#</th>
-                      <th scope="col">Date</th>
-                      <th scope="col">Catégorie</th>
-                      <th scope="col">Titre</th>
-                      <th scope="col">Statut</th>
-                      {estProprietaire ? <th scope="col">Auteur</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {propositions.map((proposition, index) => {
-                      const ouverte = ligneOuverte === proposition.id;
-                      const detailId = `proposition-detail-${proposition.id}`;
-                      return [
-                        <tr key={proposition.id} className={styles.ligne}>
-                          <td data-label="#" className={styles.colIndex}>{String(index + 1).padStart(2, "0")}</td>
-                          <td data-label="Date" className={styles.date}>{displayDate(proposition.created_at)}</td>
-                          <td data-label="Catégorie"><Badge ton="neutre">{LIBELLES_CATEGORIE[proposition.categorie] ?? proposition.categorie}</Badge></td>
-                          <td data-label="Titre" className={styles.titreCellule}>
-                            <button
-                              type="button"
-                              className={styles.titreBouton}
-                              aria-expanded={ouverte}
-                              aria-controls={detailId}
-                              onClick={() => {
-                                setLigneOuverte(ouverte ? null : proposition.id);
-                                setDecisionArmee(null);
-                              }}>
-                              <span className={styles.chevron} aria-hidden="true">{ouverte ? "▾" : "▸"}</span>
-                              {proposition.titre}
-                            </button>
-                          </td>
-                          <td data-label="Statut">
-                            <Badge ton={TONS_STATUT[proposition.statut] ?? "neutre"}>
-                              {LIBELLES_STATUT[proposition.statut] ?? proposition.statut}
-                            </Badge>
-                          </td>
-                          {estProprietaire ? <td data-label="Auteur" className={styles.auteur}>{proposition.author_email}</td> : null}
-                        </tr>,
-                        ouverte ? (
-                          <tr key={`${proposition.id}-detail`} className={styles.ligneDetail}>
-                            <td colSpan={estProprietaire ? 6 : 5}>
-                              <div id={detailId} className={styles.detail}>
-                                <p className={styles.detailDescription}>{proposition.description}</p>
-                                <p className={styles.detailMeta}>
-                                  Proposée par {proposition.author_email} le {displayDate(proposition.created_at)}
-                                  {proposition.resolved_at
-                                    ? ` — ${LIBELLES_STATUT[proposition.statut] ?? proposition.statut} le ${displayDate(proposition.resolved_at)}${proposition.resolved_by ? ` par ${proposition.resolved_by}` : ""}`
-                                    : null}
+              <ul
+                className={styles.cartes}
+                aria-label={
+                  estProprietaire
+                    ? "Suggestions de tous les administrateurs"
+                    : "Mes suggestions"
+                }>
+                {propositions.map((proposition, index) => {
+                  const ouverte = ligneOuverte === proposition.id;
+                  const detailId = `proposition-detail-${proposition.id}`;
+                  return (
+                    <li key={proposition.id} className={styles.carte}>
+                      <div className={styles.carteEntete}>
+                        <span className={styles.carteIndex}>{String(index + 1).padStart(2, "0")}</span>
+                        <span className={styles.carteDate}>{displayDate(proposition.created_at)}</span>
+                        <Badge ton="neutre">{LIBELLES_CATEGORIE[proposition.categorie] ?? proposition.categorie}</Badge>
+                        <Badge ton={TONS_STATUT[proposition.statut] ?? "neutre"}>
+                          {LIBELLES_STATUT[proposition.statut] ?? proposition.statut}
+                        </Badge>
+                        {estProprietaire ? <span className={styles.auteur}>{proposition.author_email}</span> : null}
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.titreBouton}
+                        aria-expanded={ouverte}
+                        aria-controls={detailId}
+                        onClick={() => {
+                          setLigneOuverte(ouverte ? null : proposition.id);
+                          setDecisionArmee(null);
+                        }}>
+                        <span className={styles.chevron} aria-hidden="true">{ouverte ? "▾" : "▸"}</span>
+                        {proposition.titre}
+                      </button>
+                      {ouverte ? (
+                        <div id={detailId} className={styles.detail}>
+                          <p className={styles.detailDescription}>{proposition.description}</p>
+                          <p className={styles.detailMeta}>
+                            Proposée par {proposition.author_email} le {displayDate(proposition.created_at)}
+                            {proposition.resolved_at
+                              ? ` — ${LIBELLES_STATUT[proposition.statut] ?? proposition.statut} le ${displayDate(proposition.resolved_at)}${proposition.resolved_by ? ` par ${proposition.resolved_by}` : ""}`
+                              : null}
+                          </p>
+                          {estProprietaire && proposition.statut === "ouverte" ? (
+                            decisionArmee?.id === proposition.id ? (
+                              <div className={styles.decisionArmee} role="alertdialog" aria-label="Confirmer la décision">
+                                <p>
+                                  Marquer cette proposition « {decisionArmee.statut === "traitee" ? "traitée" : "refusée"} » ?
                                 </p>
-                                {estProprietaire && proposition.statut === "ouverte" ? (
-                                  decisionArmee?.id === proposition.id ? (
-                                    <div className={styles.decisionArmee} role="alertdialog" aria-label="Confirmer la décision">
-                                      <p>
-                                        Marquer cette proposition « {decisionArmee.statut === "traitee" ? "traitée" : "refusée"} » ?
-                                      </p>
-                                      <div className={styles.decisionActions}>
-                                        <Bouton
-                                          variante="secondary"
-                                          taille="small"
-                                          chargement={decisionEnCours === proposition.id}
-                                          onClick={() => void trancher(proposition.id, decisionArmee.statut)}>
-                                          Confirmer
-                                        </Bouton>
-                                        <Bouton
-                                          variante="ghost"
-                                          taille="small"
-                                          onClick={() => setDecisionArmee(null)}>
-                                          Annuler
-                                        </Bouton>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <div className={styles.decisionActions}>
-                                      <Bouton
-                                        variante="secondary"
-                                        taille="small"
-                                        onClick={() => setDecisionArmee({ id: proposition.id, statut: "traitee" })}>
-                                        Marquer traitée
-                                      </Bouton>
-                                      <Bouton
-                                        variante="danger"
-                                        taille="small"
-                                        onClick={() => setDecisionArmee({ id: proposition.id, statut: "refusee" })}>
-                                        Marquer refusée
-                                      </Bouton>
-                                    </div>
-                                  )
-                                ) : null}
+                                <div className={styles.decisionActions}>
+                                  <Bouton
+                                    variante={decisionArmee.statut === "refusee" ? "danger" : "secondary"}
+                                    taille="small"
+                                    chargement={decisionEnCours === proposition.id}
+                                    onClick={() => void trancher(proposition.id, decisionArmee.statut)}>
+                                    Confirmer
+                                  </Bouton>
+                                  <Bouton
+                                    variante="ghost"
+                                    taille="small"
+                                    onClick={() => setDecisionArmee(null)}>
+                                    Annuler
+                                  </Bouton>
+                                </div>
                               </div>
-                            </td>
-                          </tr>
-                        ) : null,
-                      ];
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            ) : (
+                              <div className={styles.decisionActions}>
+                                <Bouton
+                                  variante="secondary"
+                                  taille="small"
+                                  onClick={() => setDecisionArmee({ id: proposition.id, statut: "traitee" })}>
+                                  Marquer traitée
+                                </Bouton>
+                                <Bouton
+                                  variante="secondary"
+                                  taille="small"
+                                  onClick={() => setDecisionArmee({ id: proposition.id, statut: "refusee" })}>
+                                  Marquer refusée
+                                </Bouton>
+                              </div>
+                            )
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
             </>
           )}
         </PanneauConsole>

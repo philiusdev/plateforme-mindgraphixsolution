@@ -563,7 +563,7 @@ export function PanneauAnnonces({
           note={stats.urgentes === null ? "total en attente de lecture" : "importance critique, en cours"}
         />
       </GrilleKpi>
-      <div className="panel-grid">
+      <div className={styles.empilement}>
       {peutGerer ? <PanneauConsole
         titre={edition ? "Modifier l’annonce" : "Publier une annonce"}
         description={edition
@@ -761,7 +761,7 @@ export function PanneauAnnonces({
                   {cibles.size ? (
                     <div className="record">
                       <strong>Destinataires retenus</strong>
-                      <Bouton variante="text" danger onClick={() => setCibles(new Map())}>
+                      <Bouton variante="text" onClick={() => setCibles(new Map())}>
                         Tout retirer
                       </Bouton>
                       {Array.from(cibles.values()).map((site) => (
@@ -769,7 +769,6 @@ export function PanneauAnnonces({
                           {site.name}{" "}
                           <Bouton
                             variante="text"
-                            danger
                             aria-label={`Retirer ${site.name} des destinataires`}
                             onClick={() => basculerCible(site, false)}>
                             Retirer
@@ -876,7 +875,6 @@ export function PanneauAnnonces({
                   </Bouton>
                   <Bouton
                     variante="text"
-                    danger
                     desactive={busyTotal}
                     aria-label={`Supprimer l’annonce ${annonce.title}`}
                     onClick={() => demanderSuppression(annonce)}>

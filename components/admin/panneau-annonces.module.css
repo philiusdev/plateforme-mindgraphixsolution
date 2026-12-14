@@ -1,7 +1,7 @@
-/* Annonces (Réglages) : feuille scopee creee au lot 6. Le composant gardait
-   les classes globales de la console (`panel-grid`, `record`, `stack`) ; cette
-   racine les habille aux jetons communs sans toucher aux handlers ni au
-   formulaire de publication. */
+/* Annonces (Reglages) : feuille scopee creee au lot 6. Le composant gardait
+   les classes globales de la console (`record`, `stack`) ; cette racine les
+   habille aux jetons communs sans toucher aux handlers ni au formulaire de
+   publication. */
 
 .racine {
   font-family: var(--police-modele);
@@ -13,11 +13,25 @@
   border-radius: 16px;
 }
 
+/* Patron commun des Reglages : panneaux empiles en une colonne. */
+.empilement {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+
 .racine :global(.record) {
+  padding: var(--espace-4);
   border: 1px solid var(--console-bord);
   border-radius: 16px;
   background: var(--console-surface);
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  .racine :global(.record) {
+    padding: var(--espace-3);
+  }
 }
 
 .racine input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
