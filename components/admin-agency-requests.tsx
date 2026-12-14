@@ -402,9 +402,14 @@ function statutConnu(statut: string) {
   return (STATUTS as readonly string[]).includes(statut);
 }
 
-/** Une prestation est payante des qu'un montant strictement positif existe. */
+/**
+ * Un montant reste a encaisser quand il est chiffre et non gratuit, au
+ * sens du verdict prix du backend : un 0 « inclus » reste a marquer paye
+ * avant livraison (le serveur refuse de livrer un inclus non regle), une
+ * prestation gratuite chiffree a un montant n'a rien a encaisser.
+ */
 function estPayante(demande: Demande) {
-  return (demande.quoted_price_cents ?? 0) > 0;
+  return demande.prix.chiffre && !demande.prix.gratuite;
 }
 
 function echeanceDepassee(demande: Demande) {
@@ -416,26 +421,35 @@ function echeanceDepassee(demande: Demande) {
 /**
  * Raison pour laquelle la livraison est refusee, ou `null` si elle est permise.
  *
- * C'est le meme test que `agency_demande_peut_etre_cloturee`. Le flag renvoye
- * par l'API prime : la base reste la source de verite. Le calcul local ne sert
- * qu'a expliquer, et a tenir l'ecran debout si le flag manque.
+ * C'est, a l'identique, la garde `livrer` du backend (`TRANSITIONS` +
+ * controles prix dans `agency-request-actions.ts` chez mgs) : demande ouverte,
+ * montant chiffre, et — sauf prestation gratuite — reglement enregistre. Le
+ * verdict prix relaie par l'API fait foi sur les montants ; le flag
+ * `peut_etre_cloturee` reste un garde-fou supplementaire quand il parle, mais
+ * il ne suffit pas : il autorise un « inclus » non regle que `livrer` refuse.
  */
 function raisonBlocage(demande: Demande): string | null {
   if (estClose(demande.status)) return "Demande close.";
-  if (demande.cloturable === true) return null;
-  if (demande.cloturable === false) return "La base refuse cette clôture pour cette demande.";
-  if (!estPayante(demande)) return null;
-  if (!demande.paiement_renseigne) {
-    return "Paiement non indiqué par l’API : la livraison reste bloquée tant que l’encaissement n’est pas confirmé.";
+  if (!demande.prix.chiffre) {
+    return demande.formation_initiale_incluse
+      ? "Livraison bloquée : la formation initiale est incluse, mais aucun montant n’est chiffré — le serveur refuse la livraison sans chiffrage."
+      : "Livraison bloquée : cette demande n’a pas encore de devis. Chiffrez-la avant de la livrer : une prestation livrée sans devis ne serait ni facturée, ni justifiable.";
   }
-  if (!demande.is_paid) {
+  if (!demande.prix.gratuite && !demande.is_paid) {
+    if (!demande.paiement_renseigne) {
+      return "Paiement non indiqué par l’API : la livraison reste bloquée tant que l’encaissement n’est pas confirmé.";
+    }
     const echeance = demande.due_at
       ? echeanceDepassee(demande)
         ? ` Son échéance du ${jour(demande.due_at)} est dépassée.`
         : ` Son échéance est le ${jour(demande.due_at)}.`
       : " Aucun délai de paiement n’a été fixé.";
-    return `Livraison bloquée : ${montant(demande.quoted_price_cents ?? 0, demande.currency)} non réglé.${echeance} Enregistrez l’encaissement avant de livrer.`;
+    const libelle =
+      demande.prix.libelle ??
+      ((demande.quoted_price_cents ?? 0) > 0 ? montant(demande.quoted_price_cents ?? 0, demande.currency) : "le montant de cette demande");
+    return `Livraison bloquée : le règlement de ${libelle} n’est pas encore enregistré.${echeance} Enregistrez l’encaissement avant de livrer.`;
   }
+  if (demande.cloturable === false) return "La base refuse cette clôture pour cette demande.";
   return null;
 }
 
@@ -566,6 +580,14 @@ type Demande = {
   site_name: string | null;
   quoted_price_cents: number | null;
   currency: string;
+  /**
+   * Verdict prix du backend (`prix` de `decrirePrixDemandeAdmin` chez mgs),
+   * relu tel quel quand il est envoye : `chiffre` (montant pose), `gratuite`
+   * (rien a encaisser, meme chiffre a un montant), `inclus` (0 chiffre au
+   * titre de l'abonnement). Sans `prix` dans la reponse, repli derive des
+   * colonnes : la prestation gratuite du catalogue n'y est alors pas connue.
+   */
+  prix: { chiffre: boolean; gratuite: boolean; inclus: boolean; libelle: string | null };
   is_paid: boolean;
   site_creation_purchase: boolean;
   formation_initiale_incluse: boolean;
@@ -597,6 +619,33 @@ function centimes(valeur: unknown): number | null {
 
 function texte(valeur: unknown, defaut: string) {
   return typeof valeur === "string" && valeur.trim() ? valeur.trim() : defaut;
+}
+
+/**
+ * Le verdict prix renvoye par le backend prime ; il est l'unique
+ * implementation de « chiffre / gratuite / inclus » (`decrirePrixDemandeAdmin`
+ * chez mgs, qui connait la prestation jointe). Le repli ci-dessous ne sert
+ * qu'aux reponses sans `prix` : il n'y connait ni la prestation gratuite du
+ * catalogue ni son plan de facturation, donc seule la formation incluse a 0
+ * est retrouvee gratuite — un verdict plus strict, jamais plus permissif
+ * que celui du serveur pour livrer ou marquer payee.
+ */
+function lirePrix(
+  ligne: Record<string, unknown>,
+  cents: number | null,
+  formationIncluse: boolean,
+): Demande["prix"] {
+  const brut = ligne.prix && typeof ligne.prix === "object" ? (ligne.prix as Record<string, unknown>) : null;
+  if (brut && typeof brut.chiffre === "boolean" && typeof brut.gratuite === "boolean" && typeof brut.inclus === "boolean") {
+    return {
+      chiffre: brut.chiffre,
+      gratuite: brut.gratuite,
+      inclus: brut.inclus,
+      libelle: texte(brut.libelle, "") || null,
+    };
+  }
+  const gratuite = cents === 0 && formationIncluse;
+  return { chiffre: cents !== null, gratuite, inclus: cents === 0 && !gratuite, libelle: null };
 }
 
 /**
@@ -664,6 +713,7 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
     site_name: texte(ligne.site_name, "") || null,
     quoted_price_cents: centimes(ligne.quoted_price_cents),
     currency: texte(ligne.currency, "XOF"),
+    prix: lirePrix(ligne, centimes(ligne.quoted_price_cents), ligne.formation_initiale_incluse === true),
     is_paid: paye === true,
     site_creation_purchase: ligne.site_creation_purchase === true,
     formation_initiale_incluse: ligne.formation_initiale_incluse === true,
@@ -853,8 +903,8 @@ function LignePrix({ demande }: { demande: Demande }) {
       <>
         <Badge>Pas de devis</Badge>
         <small>
-          Tant qu’aucun devis n’est émis, la demande est traitée comme gratuite et la
-          livraison est autorisée sans encaissement.
+          Tant qu’aucun devis n’est émis, aucun montant ne peut être encaissé et la
+          demande ne peut pas être livrée : chiffrez-la d’abord.
         </small>
       </>
     );
@@ -863,8 +913,12 @@ function LignePrix({ demande }: { demande: Demande }) {
   if (cents === 0) {
     return (
       <>
-        <Badge ton="vert">Inclus</Badge>
-        <small>Aucun montant à encaisser sur cette demande.</small>
+        {demande.prix.gratuite ? <Badge ton="vert">Gratuit</Badge> : <Badge ton="vert">Inclus</Badge>}
+        <small>
+          {demande.prix.gratuite
+            ? "Aucun montant à encaisser sur cette demande : la livraison est possible sans règlement."
+            : "Montant nul inclus dans l’abonnement : enregistrez l’encaissement avant de livrer."}
+        </small>
       </>
     );
   }
@@ -874,6 +928,8 @@ function LignePrix({ demande }: { demande: Demande }) {
       <strong>{montant(cents, demande.currency)}</strong>
       {demande.is_paid ? (
         <Badge ton="vert">Payé</Badge>
+      ) : demande.prix.gratuite ? (
+        <Badge ton="vert">Gratuit</Badge>
       ) : demande.paiement_renseigne ? (
         <Badge ton="rouge">Non réglé</Badge>
       ) : (
@@ -882,11 +938,13 @@ function LignePrix({ demande }: { demande: Demande }) {
       <small>
         {demande.is_paid
           ? `Encaissé le ${horodatage(demande.paid_at)}`
-          : demande.due_at
-            ? echeanceDepassee(demande)
-              ? `Échéance du ${jour(demande.due_at)} dépassée`
-              : `À encaisser avant le ${jour(demande.due_at)}`
-            : "Aucun délai de paiement fixé"}
+          : demande.prix.gratuite
+            ? "Prestation gratuite : aucun encaissement à enregistrer, la livraison est possible."
+            : demande.due_at
+              ? echeanceDepassee(demande)
+                ? `Échéance du ${jour(demande.due_at)} dépassée`
+                : `À encaisser avant le ${jour(demande.due_at)}`
+              : "Aucun délai de paiement fixé"}
       </small>
     </>
   );
@@ -1017,6 +1075,19 @@ function BlocConfirmation({
   );
 }
 
+/** Nombre saisi d'un champ du devis, virgule decimale comprise ; vide vaut NaN (absent). */
+function nombreDevis(valeur: string): number {
+  const nettoye = valeur.trim().replace(",", ".");
+  return nettoye === "" ? Number.NaN : Number(nettoye);
+}
+
+/** Pourcentage facultatif d'un champ du devis : vide (absent) ou entre 0 et 100. */
+function pctDevisValide(valeur: string): boolean {
+  if (valeur.trim() === "") return true;
+  const nombre = nombreDevis(valeur);
+  return Number.isFinite(nombre) && nombre >= 0 && nombre <= 100;
+}
+
 /** La saisie du devis en lignes, rattachee a la demande qui la porte. */
 type SaisieDevis = {
   demandeId: string;
@@ -1061,7 +1132,43 @@ function FormulaireDevis({
   const jours = Number(saisie.joursValidite);
   const joursInvalides = !Number.isInteger(jours) || jours < 1 || jours > 365;
   const echeanceAnterieure = saisie.echeance !== "" && saisie.echeance <= aujourdhui;
-  const bloque = analyse.erreur !== null || joursInvalides || echeanceAnterieure;
+  // Erreurs par champ reel, aux bornes du serveur : `analyserLignes` ne rend
+  // qu'un message global (« Ligne 2 : la remise… »), qui ne dit ni le champ a
+  // corriger ni ou poser le focus. Chaque champ fautif porte donc sa propre
+  // erreur liee, et la soumission focalise le premier dans l'ordre du DOM.
+  const erreursLignes = saisie.lignes.map((ligne) => {
+    const quantite = nombreDevis(ligne.quantite);
+    const prix = nombreDevis(ligne.prixUnitaire);
+    const description = ligne.label.trim();
+    return {
+      label: description.length < 1 || description.length > 200,
+      quantite: !Number.isFinite(quantite) || Math.round(quantite * 1000) / 1000 <= 0 || quantite > 1_000_000,
+      prix: !Number.isFinite(prix) || Math.round(prix) < 0 || Math.round(prix) > 100_000_000,
+      remise: !pctDevisValide(ligne.remisePct ?? ""),
+      tva: !pctDevisValide(ligne.tauxTvaPct ?? ""),
+    };
+  });
+  const aucuneErreurLigne = erreursLignes.every(
+    (erreur) => !erreur.label && !erreur.quantite && !erreur.prix && !erreur.remise && !erreur.tva,
+  );
+  const remiseGlobaleInvalide = !pctDevisValide(saisie.remiseGlobalePct);
+  const acompteInvalide = !pctDevisValide(saisie.acomptePct);
+  const delaiLivraison = nombreDevis(saisie.delaiLivraisonJours);
+  const delaiInvalide =
+    saisie.delaiLivraisonJours.trim() !== "" &&
+    (!Number.isInteger(delaiLivraison) || delaiLivraison < 1 || delaiLivraison > 3650);
+  // Plafond du schema `chiffrer` cote mgs : au-dela, la creation aboutit mais
+  // la transition enchainee est refusee — le blocage se joue ici, avant l'envoi.
+  const totalHorsBornes = analyse.erreur === null && analyse.total_cents > 2_000_000_000;
+  const bloque =
+    analyse.erreur !== null ||
+    totalHorsBornes ||
+    joursInvalides ||
+    echeanceAnterieure ||
+    !aucuneErreurLigne ||
+    remiseGlobaleInvalide ||
+    acompteInvalide ||
+    delaiInvalide;
 
   function changerLigne(index: number, patch: Partial<LigneSaisie>) {
     onChange({
@@ -1075,10 +1182,33 @@ function FormulaireDevis({
       noValidate
       onSubmit={(evenement) => {
         evenement.preventDefault();
-        if (!bloque) onValider();
-        else if (analyse.erreur) document.getElementById(`devis-label-${demande.id}-0`)?.focus();
-        else if (joursInvalides) document.getElementById(`devis-validite-${demande.id}`)?.focus();
+        if (!bloque) {
+          onValider();
+          return;
+        }
+        for (const [index, erreur] of erreursLignes.entries()) {
+          const cible = erreur.label
+            ? `devis-label-${demande.id}-${index}`
+            : erreur.quantite
+              ? `devis-quantite-${demande.id}-${index}`
+              : erreur.prix
+                ? `devis-prix-${demande.id}-${index}`
+                : erreur.remise
+                  ? `devis-remise-${demande.id}-${index}`
+                  : erreur.tva
+                    ? `devis-tva-${demande.id}-${index}`
+                    : null;
+          if (cible) {
+            document.getElementById(cible)?.focus();
+            return;
+          }
+        }
+        if (joursInvalides) document.getElementById(`devis-validite-${demande.id}`)?.focus();
         else if (echeanceAnterieure) document.getElementById(`devis-echeance-${demande.id}`)?.focus();
+        else if (remiseGlobaleInvalide) document.getElementById(`devis-remise-globale-${demande.id}`)?.focus();
+        else if (delaiInvalide) document.getElementById(`devis-delai-${demande.id}`)?.focus();
+        else if (acompteInvalide) document.getElementById(`devis-acompte-${demande.id}`)?.focus();
+        else document.getElementById(`devis-label-${demande.id}-0`)?.focus();
       }}
     >
       <p className="muted">
@@ -1131,11 +1261,16 @@ function FormulaireDevis({
                 type="text"
                 required
                 maxLength={200}
-                aria-invalid={analyse.erreur !== null}
-                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
+                aria-invalid={erreursLignes[index].label}
+                aria-describedby={erreursLignes[index].label ? `devis-erreur-label-${demande.id}-${index}` : undefined}
                 value={ligne.label}
                 onChange={(evenement) => changerLigne(index, { label: evenement.target.value })}
               />
+              {erreursLignes[index].label ? (
+                <p className="notice warning" role="alert" id={`devis-erreur-label-${demande.id}-${index}`}>
+                  Indiquez une description de 1 à 200 caractères.
+                </p>
+              ) : null}
             </div>
             <div className={styles.devisChamp}>
               <label htmlFor={`devis-quantite-${demande.id}-${index}`}>Quantité</label>
@@ -1146,11 +1281,16 @@ function FormulaireDevis({
                 min={0}
                 step="any"
                 inputMode="decimal"
-                aria-invalid={analyse.erreur !== null}
-                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
+                aria-invalid={erreursLignes[index].quantite}
+                aria-describedby={erreursLignes[index].quantite ? `devis-erreur-quantite-${demande.id}-${index}` : undefined}
                 value={ligne.quantite}
                 onChange={(evenement) => changerLigne(index, { quantite: evenement.target.value })}
               />
+              {erreursLignes[index].quantite ? (
+                <p className="notice warning" role="alert" id={`devis-erreur-quantite-${demande.id}-${index}`}>
+                  La quantité doit être supérieure à zéro (1 000 000 au maximum).
+                </p>
+              ) : null}
             </div>
             <div className={styles.devisChamp}>
               <label htmlFor={`devis-prix-${demande.id}-${index}`}>Prix unitaire ({demande.currency})</label>
@@ -1161,11 +1301,16 @@ function FormulaireDevis({
                 min={0}
                 step={1}
                 inputMode="numeric"
-                aria-invalid={analyse.erreur !== null}
-                aria-describedby={analyse.erreur ? `devis-erreur-${demande.id}` : undefined}
+                aria-invalid={erreursLignes[index].prix}
+                aria-describedby={erreursLignes[index].prix ? `devis-erreur-prix-${demande.id}-${index}` : undefined}
                 value={ligne.prixUnitaire}
                 onChange={(evenement) => changerLigne(index, { prixUnitaire: evenement.target.value })}
               />
+              {erreursLignes[index].prix ? (
+                <p className="notice warning" role="alert" id={`devis-erreur-prix-${demande.id}-${index}`}>
+                  Indiquez un prix unitaire positif ou nul, en francs.
+                </p>
+              ) : null}
             </div>
             <div className={styles.devisChamp}>
               <label htmlFor={`devis-remise-${demande.id}-${index}`}>Remise (%)</label>
@@ -1177,9 +1322,16 @@ function FormulaireDevis({
                 step="any"
                 inputMode="decimal"
                 placeholder="0"
+                aria-invalid={erreursLignes[index].remise}
+                aria-describedby={erreursLignes[index].remise ? `devis-erreur-remise-${demande.id}-${index}` : undefined}
                 value={ligne.remisePct ?? ""}
                 onChange={(evenement) => changerLigne(index, { remisePct: evenement.target.value })}
               />
+              {erreursLignes[index].remise ? (
+                <p className="notice warning" role="alert" id={`devis-erreur-remise-${demande.id}-${index}`}>
+                  La remise doit valoir entre 0 et 100 %.
+                </p>
+              ) : null}
             </div>
             <div className={styles.devisChamp}>
               <label htmlFor={`devis-tva-${demande.id}-${index}`}>TVA (%)</label>
@@ -1191,9 +1343,16 @@ function FormulaireDevis({
                 step="any"
                 inputMode="decimal"
                 placeholder="0"
+                aria-invalid={erreursLignes[index].tva}
+                aria-describedby={erreursLignes[index].tva ? `devis-erreur-tva-${demande.id}-${index}` : undefined}
                 value={ligne.tauxTvaPct ?? ""}
                 onChange={(evenement) => changerLigne(index, { tauxTvaPct: evenement.target.value })}
               />
+              {erreursLignes[index].tva ? (
+                <p className="notice warning" role="alert" id={`devis-erreur-tva-${demande.id}-${index}`}>
+                  Le taux de TVA doit valoir entre 0 et 100 %.
+                </p>
+              ) : null}
               <div className="actions">
                 <Bouton variante="text" type="button" onClick={() => changerLigne(index, { tauxTvaPct: "0" })}>
                   {"0 %"}
@@ -1252,7 +1411,11 @@ function FormulaireDevis({
           </>
         )}
       </div>
-      {analyse.erreur ? (
+      {totalHorsBornes ? (
+        <p className="notice warning" role="alert" id={`devis-erreur-${demande.id}`}>
+          Le total du devis dépasse le maximum accepté par le serveur (20 000 000 {demande.currency}) : réduisez les prix ou les quantités.
+        </p>
+      ) : analyse.erreur && aucuneErreurLigne && !remiseGlobaleInvalide ? (
         <p className="notice warning" role="alert" id={`devis-erreur-${demande.id}`}>
           {analyse.erreur}
         </p>
@@ -1311,9 +1474,16 @@ function FormulaireDevis({
           step="any"
           inputMode="decimal"
           placeholder="0"
+          aria-invalid={remiseGlobaleInvalide}
+          aria-describedby={remiseGlobaleInvalide ? `devis-remise-globale-erreur-${demande.id}` : undefined}
           value={saisie.remiseGlobalePct}
           onChange={(evenement) => onChange({ remiseGlobalePct: evenement.target.value })}
         />
+        {remiseGlobaleInvalide ? (
+          <p className="notice warning" role="alert" id={`devis-remise-globale-erreur-${demande.id}`}>
+            La remise globale doit valoir entre 0 et 100 %.
+          </p>
+        ) : null}
       </div>
 
       <div className={styles.devisChampLarge}>
@@ -1332,13 +1502,21 @@ function FormulaireDevis({
         <input
           id={`devis-delai-${demande.id}`}
           type="number"
-          min={0}
+          min={1}
+          max={3650}
           step={1}
           inputMode="numeric"
           placeholder="Facultatif"
+          aria-invalid={delaiInvalide}
+          aria-describedby={delaiInvalide ? `devis-delai-erreur-${demande.id}` : undefined}
           value={saisie.delaiLivraisonJours}
           onChange={(evenement) => onChange({ delaiLivraisonJours: evenement.target.value })}
         />
+        {delaiInvalide ? (
+          <p className="notice warning" role="alert" id={`devis-delai-erreur-${demande.id}`}>
+            Le délai de livraison doit valoir entre 1 et 3 650 jours.
+          </p>
+        ) : null}
       </div>
 
       <div className={styles.devisChamp}>
@@ -1351,9 +1529,16 @@ function FormulaireDevis({
           step="any"
           inputMode="decimal"
           placeholder="Facultatif"
+          aria-invalid={acompteInvalide}
+          aria-describedby={acompteInvalide ? `devis-acompte-erreur-${demande.id}` : undefined}
           value={saisie.acomptePct}
           onChange={(evenement) => onChange({ acomptePct: evenement.target.value })}
         />
+        {acompteInvalide ? (
+          <p className="notice warning" role="alert" id={`devis-acompte-erreur-${demande.id}`}>
+            L’acompte doit valoir entre 0 et 100 %.
+          </p>
+        ) : null}
       </div>
 
       <div className="tenant-row">
@@ -1922,7 +2107,9 @@ export function AdminAgencyRequests({
       let noteEchouee = "";
       if (note && action !== "refuser" && action !== "annuler") {
         try {
-          await envoyer({ ids, action: "note", texte: note });
+          if (!(await envoyer({ ids, action: "note", texte: note }))) {
+            noteEchouee = "code personnel non saisi pour la note.";
+          }
         } catch (erreur) {
           noteEchouee = raisonDe(erreur);
         }
@@ -2007,13 +2194,14 @@ export function AdminAgencyRequests({
       setFormulaireDevis(null);
 
       // La demande porte le montant du devis cree : meme total, jamais un
-      // second montant saisi. L'echeance eventuelle suit la regle historique
-      // (fin de journee UTC) pour rester posterieure a maintenant.
+      // second montant saisi. L'echeance part en AAAA-MM-JJ : c'est ce format
+      // qu'exige le schema backend de `chiffrer` (une date complete y vaut
+      // un refus 400), et le formulaire refuse deja le jour courant.
       const chiffre = await envoyer({
         ids: [demande.id],
         action: "chiffrer",
         montant_cents: construit.total_cents,
-        ...(saisie.echeance ? { echeance: `${saisie.echeance}T23:59:59.000Z` } : {}),
+        ...(saisie.echeance ? { echeance: saisie.echeance } : {}),
       });
       if (!chiffre) {
         ajouter(
@@ -2482,7 +2670,12 @@ export function AdminAgencyRequests({
             const suivi = suivis[demande.id];
             const indisponible = ouvert && demande.evenements === null && suivi === "indisponible";
             const identifiantMotif = `motif-blocage-${demande.id}`;
-            const peutMarquerPayee = payante && !demande.is_paid && !demande.formation_initiale_incluse && (ouverte || demande.status === "livree");
+            // Meme garde que `marquer_payee` chez mgs : ouverte ou livree,
+            // montant chiffre non gratuit, reglement pas encore enregistre.
+            // Un « inclus » a 0 y figure (le serveur y marque le reglement,
+            // puis autorise la livraison) ; une gratuite chiffree non.
+            const peutMarquerPayee = payante && !demande.is_paid && (ouverte || demande.status === "livree");
+            const devisTranche = demande.devis_statut === "accepte" || demande.devis_statut === "refuse";
             const sansDevisPourMiseEnCours = demande.status === "nouvelle" && demande.quoted_price_cents === null && !demande.formation_initiale_incluse;
             // Une seule action primaire pleine largeur selon le statut ; les
             // autres restent secondaires, handlers inchanges.
@@ -2585,6 +2778,9 @@ export function AdminAgencyRequests({
                         {LIBELLE_ACTION.accepter}
                       </Bouton>
                     ) : null}
+                    {demande.status === "en_attente_client" && raisonDevis === null && demande.devis_statut === null && demande.quoted_price_cents === null ? (
+                      <span className="muted">Accepter le devis est indisponible : aucun devis n’a été émis pour cette demande.</span>
+                    ) : null}
                     {demande.status === "nouvelle" ? (
                       <Bouton variante="text" type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
                         {LIBELLE_ACTION.mettre_en_cours}
@@ -2628,6 +2824,9 @@ export function AdminAgencyRequests({
                 <div className="actions">
                   {statutConnu(demande.status) && ouverte ? (
                     <>
+                      {devisTranche ? (
+                        <span className="muted">Décision sur le devis indisponible : le devis de cette demande a déjà été tranché. Retrouvez-le dans le panneau des devis.</span>
+                      ) : null}
                       {demande.devis_statut === null || demande.devis_statut === "envoye" ? (
                       <Bouton variante="text" danger type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "refuser")}>
                         {demande.devis_statut === "envoye" ? "Refuser le devis" : "Refuser la demande"}

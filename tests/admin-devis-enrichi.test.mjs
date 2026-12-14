@@ -149,6 +149,7 @@ test("creation de devis enrichi : les champs payload exacts partent, les absents
   assert.match(construireCorpsCreationDevis({ ...base, acomptePct: "101" }).erreur, /acompte/);
   assert.match(construireCorpsCreationDevis({ ...base, delaiLivraisonJours: "1,5" }).erreur, /délai de livraison/);
   assert.match(construireCorpsCreationDevis({ ...base, delaiLivraisonJours: "-1" }).erreur, /délai de livraison/);
+  assert.match(construireCorpsCreationDevis({ ...base, delaiLivraisonJours: "0" }).erreur, /délai de livraison/);
   assert.match(construireCorpsCreationDevis({ ...base, conditionsPaiement: "x".repeat(2001) }).erreur, /conditions de paiement/);
 });
 

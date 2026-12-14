@@ -343,8 +343,8 @@ export function construireCorpsCreationDevis(params: {
   }
   if (params.delaiLivraisonJours?.trim()) {
     const delai = Number(params.delaiLivraisonJours.trim().replace(",", "."));
-    if (!Number.isInteger(delai) || delai < 0 || delai > DELAI_LIVRAISON_MAX_JOURS) {
-      return { corps: {}, total_cents: 0, erreur: "Le délai de livraison doit être un nombre entier de jours, entre 0 et 3 650." };
+    if (!Number.isInteger(delai) || delai < 1 || delai > DELAI_LIVRAISON_MAX_JOURS) {
+      return { corps: {}, total_cents: 0, erreur: "Le délai de livraison doit être un nombre entier de jours, entre 1 et 3 650." };
     }
     enrichi.delai_livraison_jours = delai;
   }

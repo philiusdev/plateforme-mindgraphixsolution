@@ -45,14 +45,17 @@ test("A3 : devis envoye ou brouillon expliques par raisonCreationDevis, bouton m
   assert.match(source, /raisonDevis === null/);
 });
 
-// A5 : la formation initiale incluse n'a rien a encaisser (pas de bouton
-// Marquer payee), et une demande livree impayee peut encore l'etre : le
-// texte « plus aucune transition » ne s'affiche que sans cette issue.
-test("A5 : Marquer payee absent si formation incluse, texte de cloture conditionnel", () => {
+// A5 : Marquer payee suit la garde backend (montant chiffre non gratuit,
+// pas encore regle, ouverte ou livree) via le verdict prix — une gratuite
+// chiffree a un montant n'a rien a encaisser, un « inclus » a 0 reste a
+// marquer avant livraison ; une demande livree impayee peut encore l'etre :
+// le texte « plus aucune transition » ne s'affiche que sans cette issue.
+test("A5 : Marquer payee garde backend sur verdict prix, texte de cloture conditionnel", () => {
   assert.match(
     source,
-    /const peutMarquerPayee = payante && !demande\.is_paid && !demande\.formation_initiale_incluse && \(ouverte \|\| demande\.status === "livree"\);/,
+    /const peutMarquerPayee = payante && !demande\.is_paid && \(ouverte \|\| demande\.status === "livree"\);/,
   );
+  assert.match(source, /return demande\.prix\.chiffre && !demande\.prix\.gratuite;/);
   assert.match(source, /\{peutMarquerPayee \? \(/);
   assert.match(source, /peutMarquerPayee \? "Demande livrée : seul l’enregistrement du paiement reste possible\."/);
   assert.match(source, /"Demande close : plus aucune transition possible\."/);
@@ -100,6 +103,58 @@ test("C3 : fermeture apres succes seulement, abandon step-up conserve la saisie 
   const creer = source.slice(source.indexOf("async function creerDevis"), source.indexOf("function basculerSuivi"));
   assert.match(creer, /estAnnulationStepUp\(reponse\)\) \{[\s\S]{0,300}saisie est conservée/);
   assert.ok(creer.indexOf("devisCree = {") < creer.indexOf("setFormulaireDevis(null)"));
+});
+
+// F1 : le verdict prix du backend est relu par le normalisateur (repli
+// derive sinon), et la garde Livrer le suit a l'identique : sans chiffrage
+// le serveur refuse, un « inclus » non regle aussi. Le flag de cloture ne
+// prime plus seul — il autorisait un inclus que `livrer` refuse.
+test("F1 : verdict prix normalise et garde Livrer alignee sur le backend", () => {
+  assert.match(source, /prix: lirePrix\(ligne, centimes\(ligne\.quoted_price_cents\), ligne\.formation_initiale_incluse === true\)/);
+  assert.match(source, /brut\.chiffre === "boolean"|typeof brut\.chiffre === "boolean"/);
+  assert.match(source, /if \(!demande\.prix\.chiffre\) \{/);
+  assert.match(source, /if \(!demande\.prix\.gratuite && !demande\.is_paid\) \{/);
+  assert.match(source, /Chiffrez-la avant de la livrer/);
+  assert.doesNotMatch(source, /Tant qu’aucun devis n’est émis, la demande est traitée comme gratuite/);
+});
+
+// F2 : une decision sur un devis deja tranche est expliquee avant le clic
+// (le bouton est masque, pas muet), et accepter sans aucun devis emis dit
+// pourquoi il n'est pas propose.
+test("F2 : devis tranche et absence de devis expliques dans les actions", () => {
+  assert.match(source, /const devisTranche = demande\.devis_statut === "accepte" \|\| demande\.devis_statut === "refuse";/);
+  assert.match(source, /Décision sur le devis indisponible : le devis de cette demande a déjà été tranché/);
+  assert.match(source, /Accepter le devis est indisponible : aucun devis n’a été émis/);
+});
+
+// F3 : l'echeance de `chiffrer` part en AAAA-MM-JJ, seul format accepte par
+// le schema backend ; la note enchainee apres une action rend son abandon
+// du code personnel au lieu de se taire.
+test("F3 : echeance AAAA-MM-JJ pour chiffrer, abandon step-up de la note signale", () => {
+  assert.match(source, /\.\.\.\(saisie\.echeance \? \{ echeance: saisie\.echeance \} : \{\}\)/);
+  assert.doesNotMatch(source, /T23:59:59/);
+  assert.match(source, /if \(!\(await envoyer\(\{ ids, action: "note", texte: note \}\)\)\) \{\s*noteEchouee = "code personnel non saisi pour la note\.";/);
+});
+
+// F4 : le formulaire devis lie chaque erreur a son champ (remise et TVA de
+// ligne, remise globale, delai, acompte) et focalise le premier champ
+// fautif dans l'ordre du DOM ; le total au-dela du plafond `chiffrer` est
+// bloque avant l'envoi plutot qu'apres la creation du brouillon.
+test("F4 : erreurs devis par champ avec focus premier champ fautif", () => {
+  assert.match(source, /aria-invalid=\{erreursLignes\[index\]\.remise\}/);
+  assert.match(source, /aria-invalid=\{erreursLignes\[index\]\.tva\}/);
+  assert.match(source, /aria-invalid=\{remiseGlobaleInvalide\}/);
+  assert.match(source, /aria-invalid=\{acompteInvalide\}/);
+  assert.match(source, /aria-invalid=\{delaiInvalide\}/);
+  assert.match(source, /`devis-remise-\$\{demande\.id\}-\$\{index\}`/);
+  assert.match(source, /`devis-tva-\$\{demande\.id\}-\$\{index\}`/);
+  assert.match(source, /`devis-prix-\$\{demande\.id\}-\$\{index\}`/);
+  assert.match(source, /`devis-quantite-\$\{demande\.id\}-\$\{index\}`/);
+  assert.match(source, /document\.getElementById\(`devis-remise-globale-\$\{demande\.id\}`\)\?\.focus\(\)/);
+  assert.match(source, /document\.getElementById\(`devis-delai-\$\{demande\.id\}`\)\?\.focus\(\)/);
+  assert.match(source, /document\.getElementById\(`devis-acompte-\$\{demande\.id\}`\)\?\.focus\(\)/);
+  assert.match(source, /analyse\.total_cents > 2_000_000_000/);
+  assert.doesNotMatch(source, /aria-invalid=\{analyse\.erreur !== null\}/);
 });
 
 // D1 : une seule action primaire pleine largeur selon le statut, les
