@@ -24,6 +24,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Les routes API ne rendent jamais de document : CSP fermee, comme
+        // l'API mgs-vps (Caddy). La CSP a nonce du proxy ne couvre que les
+        // pages ; sans ceci, /api/* repondait sans aucune CSP.
+        source: "/api/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           // Empeche le navigateur de deviner un type MIME different de celui
