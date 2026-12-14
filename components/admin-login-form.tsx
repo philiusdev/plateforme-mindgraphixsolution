@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   "lien-invalide": "Ce lien n’est pas valide. Demande-en un nouveau.",
   "trop-de-tentatives": "Trop de tentatives. Patientez quelques instants avant de réessayer.",
   "echec-connexion": "La connexion n’a pas abouti. Demande un nouveau lien.",
-  "compte-verrouille": "Ce compte est verrouillé. Un autre administrateur doit le débloquer avant toute nouvelle connexion.",
+  "compte-verrouille": "Ce compte est verrouillé après trois codes personnels incorrects. Un autre administrateur doit le débloquer pour confirmer les actions sensibles.",
   "second-facteur-requis": "Le code de vérification doit encore être saisi pour ouvrir la session. Demande un nouveau lien pour terminer la connexion.",
   "session-expiree": "Votre session a expiré. Demande un nouveau lien pour vous reconnecter.",
   "service-indisponible": "Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.",
