@@ -945,6 +945,7 @@ export function AdminRegistre() {
           colonnes={colonnes}
           lignes={administrateursFiltres}
           cleLigne={(administrateur) => administrateur.email}
+          carteMobile={{ titre: (administrateur) => administrateur.email }}
           resume="comptes inscrits au registre des administrateurs">
           <EtatVide
             titre={administrateurs.length ? "Aucun compte ne correspond à ces filtres." : "Registre vide"}

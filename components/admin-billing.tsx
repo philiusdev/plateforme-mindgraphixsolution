@@ -1345,6 +1345,7 @@ export function AdminBillingPanel({
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
+            carteMobile={{ titre: (a) => a.tenant?.name ?? nomDe(a.tenant_id) }}
             resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} pour la recherche « ${rechercheEspace} »`}
             colonnes={[
               {

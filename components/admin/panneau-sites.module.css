@@ -1316,6 +1316,12 @@
   }
 }
 
+@media (max-width: 620px) {
+  .kpiGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1280px) {
   .filtres {
     align-items: stretch;
