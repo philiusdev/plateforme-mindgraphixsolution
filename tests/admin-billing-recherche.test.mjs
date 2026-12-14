@@ -83,11 +83,14 @@ test("le bouton Effacer n'apparait que quand une recherche est active", () => {
 
 test("le total affiche est celui du filtre, pas celui de la base", () => {
   // Le resume du tableau et la pagination lisent pageCourante.total, que la
-  // lecture filtree remplace par le total du resultat.
-  assert.match(blocPanneau, /Factures impayées \$\{premiere\} à \$\{derniere\} sur \$\{pageCourante\.total\.toLocaleString\("fr-FR"\)\}/);
+  // lecture filtree remplace par le total du resultat ; pendant une recherche,
+  // le resume nomme le terme (« sur N pour « terme » »).
+  assert.match(blocPanneau, /Factures impayées \$\{premiere\} à \$\{derniere\} sur \$\{pageCourante\.total\.toLocaleString\("fr-FR"\)\}\$\{rechercheFactures \? ` pour « \$\{rechercheFactures\} »` : ""\}/);
   assert.match(blocPanneau, /total=\{pageCourante\.total\}/);
-  // La somme globale au-dessus reste celle de toute la dette : texte inchange.
+  // La somme globale au-dessus reste celle de toute la dette, avec le suffixe
+  // « hors recherche, toute la base » seulement pendant une recherche.
   assert.match(panneau, /Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page\./);
+  assert.match(blocPanneau, /rechercheFacturesActive \? ", hors recherche, toute la base" : ""/);
 });
 
 test("l'etat vide filtre est distinct de l'absence totale de dettes", () => {

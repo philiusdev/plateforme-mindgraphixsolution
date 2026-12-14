@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge, Bouton, Confirmation, EtatVide, Squelette } from "@/components/ui";
 import {
   decrireStatutAbonnement,
+  formaterMontant,
   formaterTarif,
   LIBELLES_TYPES_SITE,
   TYPES_SITE,
@@ -506,16 +507,20 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   <code>{formule.code}</code>
                   {formule.description ? <p>{formule.description}</p> : null}
                   <p className={styles.prix}>
-                    {/* Une formule a prix nul n'a pas d'abonnement mensuel :
-                        « Sans abonnement mensuel », comme sur la vitrine, au
-                        lieu d'un « 0 F CFA ». Les autres gardent
-                        `formaterTarif` (montant, devise, periode). */}
-                    {formule.price_cents === 0 ? "Sans abonnement mensuel" : formaterTarif(formule)}
+                    {/* Une formule a prix nul n'a pas d'abonnement :
+                        « Sans abonnement mensuel » ou « annuel » selon
+                        `billing_interval`, au lieu d'un « 0 F CFA ». Les
+                        autres gardent `formaterTarif` (montant, devise, periode). */}
+                    {formule.price_cents === 0
+                      ? formule.billing_interval === "year"
+                        ? "Sans abonnement annuel"
+                        : "Sans abonnement mensuel"
+                      : formaterTarif(formule)}
                   </p>
                   <p className="muted">
                     Création du site : {formule.setup_price_cents === null || formule.setup_price_cents === undefined
                       ? "aucun frais publié"
-                      : `${new Intl.NumberFormat("fr-FR").format(formule.setup_price_cents / 100)} F CFA, une fois`}
+                      : `${formaterMontant(formule.setup_price_cents, formule.currency)}, une fois`}
                   </p>
                   <p className="muted">
                     {formule.trial_days > 0 ? `Essai ${formule.trial_days} jours` : "Sans essai"}
@@ -527,6 +532,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                       ? `Au moins ${formule.abonnements_plafond} abonnements; compte tronqué.`
                       : `${formule.abonnements_total} abonnement(s)`}
                     {statuts ? ` · ${statuts}` : ""}
+                    {formule.abonnements_tronque && statuts ? " · détail par statut tronqué" : ""}
                     {formule.prestations_tronque
                       ? " · prestations couvertes en partie"
                       : formule.prestations.length

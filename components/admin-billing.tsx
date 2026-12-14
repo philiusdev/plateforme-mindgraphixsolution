@@ -1083,7 +1083,8 @@ export function AdminBillingPanel({
         <p className={styles.dette}>
           Dette globale :{" "}
           <strong>{montant(billing.total_impaye_cents, devise)}</strong> — somme exacte de
-          toutes les factures impayées, toutes pages comprises.
+          toutes les factures impayées, toutes pages comprises
+          {rechercheFacturesActive ? ", hors recherche, toute la base" : ""}.
         </p>
 
         {panneFactures ? (
@@ -1149,10 +1150,10 @@ export function AdminBillingPanel({
             cleLigne={(f) => f.id}
             resume={
               pageCourante.total
-                ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}, de la plus ancienne échéance à la plus récente.`
+                ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}${rechercheFactures ? ` pour « ${rechercheFactures} »` : ""}, de la plus ancienne échéance à la plus récente.`
                 : "Aucune facture en attente."
             }
-            carteMobile={{ titre: (f) => f.number }}
+            carteMobile={{ titre: (f) => f.number, colonnes: ["espace", "emise", "echeance", "statut", "montant", "actions"] }}
             colonnes={[
               {
                 cle: "numero",
@@ -1182,7 +1183,7 @@ export function AdminBillingPanel({
                   return (
                     <>
                       {date(f.due_at)}
-                      {depassee ? <small>échue</small> : null}
+                      {depassee ? <small className={styles.echue}>échue</small> : null}
                     </>
                   );
                 },
@@ -1210,12 +1211,14 @@ export function AdminBillingPanel({
                   <div className="actions">
                     <Bouton
                       variante="text"
-                      disabled={!peutGerer || busy || relanceEnCoursId !== null}
+                      disabled={!peutGerer || busy || relanceEnCoursId !== null || f.status !== "open"}
                       chargement={relanceEnCoursId === f.id}
                       title={
-                        peutGerer
-                          ? undefined
-                          : "Lecture seule : la relance exige le droit de facturation."
+                        f.status !== "open"
+                          ? "Relance réservée aux factures ouvertes (impayées)."
+                          : peutGerer
+                            ? undefined
+                            : "Lecture seule : la relance exige le droit de facturation."
                       }
                       onClick={() => setOperation({ genre: "relancer", facture: f })}
                     >

@@ -151,6 +151,9 @@ export function PanneauPreuvesPaiement({
 }) {
   const [statut, setStatut] = useState<Statut>("en_attente");
   const [preuves, setPreuves] = useState<Preuve[]>([]);
+  // Total serveur par statut, seulement s'il arrive dans la reponse : le relais
+  // actuel ne renvoie que `{ preuves }` plafonnees a 50, sans total.
+  const [totalPreuves, setTotalPreuves] = useState<number | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupeId, setOccupeId] = useState<string | null>(null);
@@ -171,6 +174,7 @@ export function PanneauPreuvesPaiement({
   // meme recherche depuis le bouton Reessayer apres une panne de lecture.
   const [rechercheComptoir, setRechercheComptoir] = useState("");
   const [resultatsComptoir, setResultatsComptoir] = useState<FactureImpayeeComptoir[]>([]);
+  const [totalComptoir, setTotalComptoir] = useState<number | null>(null);
   const [rechercheComptoirEnCours, setRechercheComptoirEnCours] = useState(false);
   const [panneRechercheComptoir, setPanneRechercheComptoir] = useState<string | null>(null);
   const [filtreIgnoreComptoir, setFiltreIgnoreComptoir] = useState(false);
@@ -187,6 +191,7 @@ export function PanneauPreuvesPaiement({
       if (!recherche) {
         sequenceComptoir.current += 1;
         setResultatsComptoir([]);
+        setTotalComptoir(null);
         setPanneRechercheComptoir(null);
         setFiltreIgnoreComptoir(false);
         setTermeLuComptoir("");
@@ -203,6 +208,7 @@ export function PanneauPreuvesPaiement({
           if (maSequence !== sequenceComptoir.current) return;
           if (!reponse.ok) {
             setResultatsComptoir([]);
+            setTotalComptoir(null);
             setFiltreIgnoreComptoir(false);
             setTermeLuComptoir(recherche);
             setPanneRechercheComptoir(
@@ -236,6 +242,12 @@ export function PanneauPreuvesPaiement({
             }];
           });
           setResultatsComptoir(trouvees);
+          const paginationComptoir = corps?.billing?.factures_impayees_pagination;
+          setTotalComptoir(
+            typeof paginationComptoir?.total === "number" && Number.isFinite(paginationComptoir.total)
+              ? paginationComptoir.total
+              : null,
+          );
           setTermeLuComptoir(recherche);
           // Detection defensive, sans accent ni casse : si aucune ligne
           // trouvee ne contient le terme cherche (numero ou nom d'espace)
@@ -258,6 +270,7 @@ export function PanneauPreuvesPaiement({
         } catch {
           if (maSequence !== sequenceComptoir.current) return;
           setResultatsComptoir([]);
+          setTotalComptoir(null);
           setFiltreIgnoreComptoir(false);
           setTermeLuComptoir(recherche);
           setPanneRechercheComptoir("La recherche des factures impayées n’a pas pu être lue. Vérifiez la connexion, puis réessayez.");
@@ -286,6 +299,7 @@ export function PanneauPreuvesPaiement({
 
   function effacerRechercheComptoir() {
     setRechercheComptoir("");
+    setTotalComptoir(null);
     setComptoirFactureId("");
     setComptoirMontant("");
   }
@@ -295,6 +309,7 @@ export function PanneauPreuvesPaiement({
   const lire = useCallback(async () => {
     const mien = ++sequence.current;
     setChargement(true);
+    setTotalPreuves(null);
     setErreur(null);
     try {
       const reponse = await fetch(`/api/admin/agency/facturation/preuves?statut=${statut}&taille=50`, { cache: "no-store" });
@@ -310,6 +325,8 @@ export function PanneauPreuvesPaiement({
           .map(normaliserPreuve)
           .filter((p): p is Preuve => Boolean(p)),
       );
+      const totalBrut = corps?.pagination?.total ?? corps?.total ?? corps?.preuves_total;
+      setTotalPreuves(typeof totalBrut === "number" && Number.isFinite(totalBrut) ? totalBrut : null);
     } catch {
       if (mien !== sequence.current) return;
       setErreur("Connexion impossible. Réessayez.");
@@ -462,7 +479,14 @@ export function PanneauPreuvesPaiement({
   const montantComptoirCents = montantSaisiCents(comptoirMontant);
   const referenceComptoirInvalide = comptoirReference.trim().length < 3 || comptoirReference.trim().length > 120;
 
-  const enAttente = preuves.filter((p) => p.status === "en_attente").length;
+  // Compteur « En attente » seulement sur son onglet, et seulement sur un
+  // nombre sur : total serveur s'il arrive, sinon la liste quand elle est
+  // complete (moins de 50, le plafond serveur). A 50 sans total, la longueur
+  // affichee dirait « 50 » pour un inconnu.
+  const compteurEnAttente =
+    statut === "en_attente" && !chargement
+      ? (totalPreuves ?? (preuves.length < 50 ? preuves.filter((p) => p.status === "en_attente").length : null))
+      : null;
   const titreComptoirLectureSeule = peutGerer
     ? undefined
     : "Lecture seule : l’enregistrement au comptoir exige le droit de facturation.";
@@ -482,7 +506,7 @@ export function PanneauPreuvesPaiement({
             type="button"
           >
             {valeur === "en_attente" ? "En attente" : valeur === "validees" ? "Validées" : "Rejetées"}
-            {valeur === "en_attente" && enAttente ? ` (${enAttente})` : ""}
+            {valeur === "en_attente" && compteurEnAttente ? ` (${compteurEnAttente})` : ""}
           </button>
         ))}
         {preuves.length > 0 && (
@@ -511,6 +535,16 @@ export function PanneauPreuvesPaiement({
         )}
       </div>
 
+      {!chargement && preuves.length > 0 ? (
+        <p className="muted" role="status">
+          {totalPreuves !== null
+            ? `${preuves.length} affichée${preuves.length > 1 ? "s" : ""} sur ${totalPreuves.toLocaleString("fr-FR")}`
+            : preuves.length >= 50
+              ? "50 premières affichées"
+              : `${preuves.length} affichée${preuves.length > 1 ? "s" : ""}`}
+        </p>
+      ) : null}
+
       {erreur ? <p className="notice error" role="alert" id="comptoir-erreur">{erreur}</p> : null}
       {succes ? <p className="notice success" role="status">{succes}</p> : null}
 
@@ -524,7 +558,8 @@ export function PanneauPreuvesPaiement({
         avec sa raison.
       */}
       <form className={styles.comptoir} noValidate onSubmit={(evenement) => void enregistrerComptoir(evenement)}>
-        <h3>Enregistrer un règlement au comptoir</h3>
+        <h3>Enregistrer un règlement au comptoir (factures d’abonnement)</h3>
+        <p className="muted">Les factures de prestation se règlent depuis leur devis.</p>
         {!peutGerer ? <p className="muted">{titreComptoirLectureSeule}</p> : null}
         <div className={styles.comptoirGrille}>
           <div className={styles.champComptoir}>
@@ -542,7 +577,9 @@ export function PanneauPreuvesPaiement({
                     ? "La recherche serveur n’est pas appliquée : les factures de la page affichée sont proposées."
                     : rechercheNormaliseeComptoir
                       ? resultatsComptoir.length > 0
-                        ? `${resultatsComptoir.length} facture${resultatsComptoir.length > 1 ? "s" : ""} impayée${resultatsComptoir.length > 1 ? "s" : ""} trouvée${resultatsComptoir.length > 1 ? "s" : ""} pour cette recherche`
+                        ? totalComptoir !== null && totalComptoir > resultatsComptoir.length && resultatsComptoir.length >= 50
+                          ? `50 premières sur ${totalComptoir.toLocaleString("fr-FR")} pour cette recherche`
+                          : `${resultatsComptoir.length} facture${resultatsComptoir.length > 1 ? "s" : ""} impayée${resultatsComptoir.length > 1 ? "s" : ""} trouvée${resultatsComptoir.length > 1 ? "s" : ""} pour cette recherche`
                         : ""
                       : "Cherchez par numéro ou par espace.")}
             </small>
@@ -648,7 +685,7 @@ export function PanneauPreuvesPaiement({
         </div>
         <p className="muted">
           Le sélecteur propose les factures impayées du panneau « Factures d’abonnement impayées » de cet
-          onglet sans recherche ; avec une recherche, il ne propose que les factures impayées trouvées pour ce numéro ou cet espace.
+          onglet, page affichée, sans recherche ; avec une recherche, il ne propose que les factures impayées trouvées pour ce numéro ou cet espace.
           Le montant doit égaler celui de la facture : le serveur refuse tout autre montant.
         </p>
         <Bouton type="submit" disabled={!peutGerer || comptoirOccupe} title={titreComptoirLectureSeule}>

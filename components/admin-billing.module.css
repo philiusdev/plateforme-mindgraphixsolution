@@ -108,6 +108,12 @@
 
 .montant { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Une echeance depassee se lit en rouge gras dans les impayees. */
+.echue {
+  color: var(--console-danger, var(--danger));
+  font-weight: 700;
+}
+
 /* ---------- Barre de page ---------- */
 
 .barre {

@@ -54,7 +54,7 @@ const conserves = [
   ["--console-accent-texte, #b33a00", 6],
   ["--console-accent-texte, #ff8a2a", 5],
   ["--console-bord, var(--line-fort)", 11],
-  ["--console-danger, var(--danger)", 9],
+  ["--console-danger, var(--danger)", 10],
   ["--console-doux, var(--ink-doux)", 33],
   ["--console-fond, #fbf6ef", 1],
   ["--console-succes, var(--success)", 7],

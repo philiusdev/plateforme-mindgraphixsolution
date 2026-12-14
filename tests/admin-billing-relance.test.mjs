@@ -78,8 +78,8 @@ test("le relais garde billing.manage et le code personnel avant proxyAdmin", () 
 
 test("le bouton Relancer est dans les actions de la facture, gate billing.manage", () => {
   assert.match(blocPanneau, /Relancer/);
-  assert.match(blocPanneau, /disabled=\{!peutGerer \|\| busy \|\| relanceEnCoursId !== null\}/);
-  assert.match(blocPanneau, /title=\{\s+peutGerer\s+\? undefined\s+:\s+"Lecture seule : la relance exige le droit de facturation\."/);
+  assert.match(blocPanneau, /disabled=\{!peutGerer \|\| busy \|\| relanceEnCoursId !== null \|\| f\.status !== "open"\}/);
+  assert.match(blocPanneau, /title=\{\s+f\.status !== "open"\s+\? "Relance réservée aux factures ouvertes \(impayées\)\."\s+:\s+peutGerer\s+\? undefined\s+:\s+"Lecture seule : la relance exige le droit de facturation\."/);
   // Le groupe d'actions garde « Marquer payée » tel quel pour qui peut gerer,
   // et le tiret d'absence d'action pour la lecture seule.
   assert.match(blocPanneau, /Marquer payée/);
