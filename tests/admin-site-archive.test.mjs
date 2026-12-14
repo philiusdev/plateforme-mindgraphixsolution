@@ -178,7 +178,9 @@ test("le filtre archive est transmis et le defaut reste actif", () => {
   assert.match(panneauSites, /Rechercher un site/);
   assert.match(panneauSites, /onChangerArchive\(site, action, motif, commentaire\)/);
   assert.match(panneauSites, /Réactiver le site/);
-  assert.match(panneauSites, /site\.archived_at && peutModifierSites/);
+  // Pied allege : reactivation dans le menu ⋯, meme confirmation confirmerArchivage.
+  assert.match(panneauSites, /site\.archived_at \? "Réactiver le site" : "Archiver le site"/);
+  assert.match(panneauSites, /confirmerArchivage\(site\)/);
   assert.match(panneauSites, /Protection Vercel enregistrée · URL à vérifier/);
   assert.match(panneauSites, /Archiver le site/);
   assert.match(panneauSites, /Sites archivés/);

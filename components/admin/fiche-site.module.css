@@ -43,7 +43,7 @@
 }
 
 .navigation button {
-  min-height: 36px;
+  min-height: var(--cible-tactile);
 }
 
 .navigation button[aria-current="page"] {
@@ -107,16 +107,16 @@
   letter-spacing: -0.01em;
 }
 
+/* Hero d'identite sobre : pas de carte dans la carte, une ligne separee
+   du reste du panneau par un simple filet. */
 .heroSite {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--espace-3);
   min-width: 0;
-  padding: var(--espace-4);
-  border: 1px solid var(--fiche-bord);
-  border-radius: 16px;
-  background: var(--fiche-surface-2);
+  padding-bottom: var(--espace-3);
+  border-bottom: 1px solid var(--fiche-bord);
 }
 
 .monogrammeSite {
@@ -309,6 +309,47 @@
   color: var(--muted);
   font-size: var(--ui-text-small);
   line-height: 1.5;
+}
+
+/* Destructif groupe en bas de l'Apercu : filet danger, fond a peine teinte. */
+.panneauDangereux {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--fiche-bord));
+  background: color-mix(in srgb, var(--danger) 5%, var(--fiche-surface));
+}
+
+/* Sommaire local de Developpement : ancres vers les panneaux empiles. */
+.ancresDeveloppement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.ancresDeveloppement a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding: 0 var(--espace-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--fiche-surface-2);
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ancresDeveloppement a:hover {
+  border-color: var(--line-fort);
+  color: var(--ink);
+}
+
+.ancresDeveloppement a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.contenu [id] {
+  scroll-margin-top: var(--espace-4);
 }
 
 .actionsSite {

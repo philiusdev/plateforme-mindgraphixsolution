@@ -63,8 +63,12 @@ test("filtres sites : groupes Type et Liaison presents, recherche honnete, aucun
   assert.match(tableau, /\{ valeur: "custom", libelle: "Sur mesure" \}/);
   assert.match(tableau, /\{ valeur: "lie", libelle: "Lié" \}/);
   assert.match(tableau, /\{ valeur: "non-lie", libelle: "Non lié" \}/);
-  assert.match(tableau, /onFiltres\(\{ type: option\.valeur, page: 1 \}\)/);
-  assert.match(tableau, /onFiltres\(\{ liaison: option\.valeur, page: 1 \}\)/);
+  assert.match(tableau, /onFiltres\(\{ type: evenement\.target\.value as FiltreTypeSite, page: 1 \}\)/);
+  assert.match(tableau, /onFiltres\(\{ liaison: evenement\.target\.value as FiltreLiaisonSite, page: 1 \}\)/);
+  // Aide Liaison visible dans la page, plus seulement en title.
+  assert.match(tableau, /<p id="aide-liaison-sites" className=\{styles\.aideFiltre\}>/);
+  assert.match(tableau, /Lié : dépôt GitHub et projet Vercel présents\. Non lié : au moins l’un des deux absent\./);
+  assert.doesNotMatch(tableau, /title="Lié : dépôt GitHub/);
 });
 
 /* ------------------------------------------------------------------ *

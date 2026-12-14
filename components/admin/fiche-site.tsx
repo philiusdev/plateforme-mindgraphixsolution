@@ -732,6 +732,7 @@ export function FicheSite({
     <>
     <Drawer
       open={Boolean(site) && !editeurOuvert}
+      size="wide"
       title={site ? `Fiche du site · ${site.name}` : "Fiche du site"}
       description={site?.tenant?.name ?? "Espace client inconnu"}
       onClose={onClose}>
@@ -826,7 +827,7 @@ export function FicheSite({
                 </button>
               </section>
             )}
-            <section className={styles.panneauActions} aria-labelledby="fiche-actions-site">
+            <section className={`${styles.panneauActions} ${styles.panneauDangereux}`} aria-labelledby="fiche-actions-site">
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>
                 L’archivage bloque les appels à la plateforme et applique la protection Vercel du projet lorsqu’il est relié. Vérifiez l’URL publique après l’opération ; l’archivage ne supprime pas les données, le dépôt GitHub ni le projet Vercel.
@@ -1239,6 +1240,12 @@ export function FicheSite({
                 </button>
               </div>
 
+              <nav className={styles.ancresDeveloppement} aria-label="Sommaire de la section Déploiements">
+                <a href="#fiche-liaison">Liaison</a>
+                <a href="#fiche-integrations">Intégrations</a>
+                <a href="#fiche-operations">Opérations</a>
+              </nav>
+
               {detail.development ? (
                 <dl>
                   <div><dt>Dépôt GitHub</dt><dd>{detail.development.github_repository ?? "Non lié"}</dd></div>
@@ -1438,7 +1445,7 @@ export function FicheSite({
               ) : null}
 
               {integrationsDuSite ? (
-                <div className={styles.integrations}>
+                <div className={styles.integrations} id="fiche-integrations">
                   <article className={styles.integration}>
                     <header className={styles.integrationEntete}>
                       <h4>GitHub</h4>
@@ -1591,6 +1598,7 @@ export function FicheSite({
               ) : null}
 
               {site ? (
+                <div id="fiche-operations">
                 <OperationsSite
                   key={site.id}
                   site={{ id: site.id, name: site.name }}
@@ -1615,6 +1623,7 @@ export function FicheSite({
                     armerRafraichissement();
                   }}
                 />
+                </div>
               ) : null}
 
               {detail.development?.github_repository ? (

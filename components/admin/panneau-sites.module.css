@@ -98,7 +98,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 14px;
   border-radius: 8px;
   font-size: 13px;
@@ -137,7 +137,7 @@
 .boutonFiche:focus-visible,
 .boutonIcone:focus-visible,
 .sousOnglet:focus-visible,
-.pillEtat:focus-visible,
+.selectFiltre:focus-visible,
 .thTri:focus-visible,
 .lienSite:focus-visible,
 .boutonEffacerFiltres:focus-visible {
@@ -271,7 +271,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--espace-2);
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid transparent;
   border-radius: var(--rayon);
@@ -327,7 +327,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--espace-2);
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
@@ -364,7 +364,7 @@
 
 .filtres {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: var(--espace-3) var(--espace-4);
   padding: var(--espace-3) var(--espace-4);
@@ -391,42 +391,32 @@
   text-transform: uppercase;
 }
 
-.pillsEtats {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--espace-1);
-  padding: var(--espace-1);
+/* Un selecteur par filtre : une rangee lisible, sans mur de pastilles.
+   La valeur choisie reste visible dans le champ, le patron natif garde
+   le clavier et le lecteur d'ecran sans logique ajoutee. */
+.selectFiltre {
+  min-height: var(--cible-tactile);
+  padding: 0 var(--espace-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
-}
-
-.pillEtat {
-  min-height: 36px;
-  padding: 0 var(--espace-3);
-  border: 1px solid transparent;
-  border-radius: var(--rayon);
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background var(--ui-motion-fast, 150ms) ease, color var(--ui-motion-fast, 150ms) ease,
-    border-color var(--ui-motion-fast, 150ms) ease;
-}
-
-.pillEtat:hover {
-  background: var(--surface-3);
   color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
 }
 
-.pillEtatActif {
+.selectFiltre:hover {
   border-color: var(--line-fort);
   background: var(--surface-3);
-  color: var(--ink);
-  font-weight: 600;
+}
+
+.aideFiltre {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 /* ---------- Cartes des sites (grille projets) ---------- */
@@ -454,7 +444,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -647,21 +637,17 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 14px;
 }
 
+/* Faits sobres, sans pastille : le point porte le ton, le texte dit le fait. */
 .liaisonItem {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--carte-bord, var(--line));
-  border-radius: 999px;
-  background: var(--carte-fond-2, var(--surface-2));
   color: var(--carte-doux, var(--ink-doux));
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
-  white-space: nowrap;
 }
 
 .pointLiaison {
@@ -763,8 +749,10 @@
 
 .activiteTexte {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
 }
 
 .activiteTitre {
@@ -831,7 +819,7 @@
   justify-content: center;
   gap: var(--espace-1);
   width: 100%;
-  min-height: 40px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid var(--carte-accent, var(--primary));
   border-radius: 10px;
@@ -859,7 +847,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--espace-1);
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid var(--line);
   border-radius: var(--rayon);
@@ -882,8 +870,8 @@
 .boutonIcone {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--rayon);
@@ -901,24 +889,19 @@
   color: var(--ink);
 }
 
+/* Declencheur ⋯ seul : le libelle « Options » vit dans l'aria-label. */
 .boutonMenuActions {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: var(--espace-2);
-  min-width: 36px;
-  width: auto;
-  min-height: 36px;
-  padding: 0 var(--espace-2);
+  min-width: var(--cible-tactile);
+  width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+  padding: 0;
   border-color: var(--line);
   background: var(--surface-2);
   color: var(--ink);
-}
-
-.libelleMenuActions {
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .boutonMenuActions:hover,
@@ -990,7 +973,9 @@
   align-items: center;
   gap: 9px;
   width: 100%;
+  min-height: var(--cible-tactile);
   padding: 8px 9px;
+  text-decoration: none;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -1057,7 +1042,7 @@
 
 .menuSuivi select {
   width: 100%;
-  min-height: 32px;
+  min-height: var(--cible-tactile);
   padding: 5px 26px 5px 9px;
   border: 1px solid var(--line-fort);
   border-radius: 7px;
@@ -1355,7 +1340,7 @@
   .boutonProposition,
   .boutonEffacerFiltres,
   .sousOnglet,
-  .pillEtat,
+  .selectFiltre,
   .boutonFiche,
   .boutonIcone,
   .boutonMenuActions,

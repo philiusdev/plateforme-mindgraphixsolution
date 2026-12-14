@@ -34,6 +34,8 @@ import {
   bornerRecherche,
   prochainTri,
   TAILLES_PAGE,
+  type FiltreLiaisonSite,
+  type FiltreTypeSite,
   type FiltresEspaces,
   type FiltresSites,
   type Page,
@@ -1513,34 +1515,28 @@ export function PanneauSites({
               </div>
 
               <div className={styles.groupeFiltre}>
-                <span className={styles.groupeLabel}>Vue</span>
-                <div className={styles.pillsEtats} role="group" aria-label="Archives">
-                  {([
-                    { valeur: "actifs", libelle: "Actifs" },
-                    { valeur: "archives", libelle: "Archives" },
-                    { valeur: "tous", libelle: "Tous" },
-                  ] as const).map((option) => (
-                    <button
-                      key={option.valeur}
-                      type="button"
-                      className={`${styles.pillEtat} ${filtres.archive === option.valeur ? styles.pillEtatActif : ""}`}
-                      aria-pressed={filtres.archive === option.valeur}
-                      onClick={() => {
-                        if (filtres.etat && option.valeur !== filtres.archive) {
-                          const libelleEtat = [...ETATS_SITE_DISPONIBILITE, ...ETATS_SITE_ACTIVITE]
-                            .find((etat) => etat.valeur === filtres.etat)?.libelle ?? filtres.etat;
-                          setMentionEtatEfface(
-                            `Filtre État effacé par le changement de vue : « ${libelleEtat} » n’est plus appliqué. Réappliquez-le depuis les filtres État si besoin.`,
-                          );
-                        } else if (option.valeur !== filtres.archive) {
-                          setMentionEtatEfface(null);
-                        }
-                        onFiltres({ archive: option.valeur, etat: "", page: 1 });
-                      }}>
-                      {option.libelle}
-                    </button>
-                  ))}
-                </div>
+                <label className={styles.groupeLabel} htmlFor="filtre-vue-sites">Vue</label>
+                <select
+                  id="filtre-vue-sites"
+                  className={styles.selectFiltre}
+                  value={filtres.archive}
+                  onChange={(evenement) => {
+                    const valeur = evenement.target.value as "actifs" | "archives" | "tous";
+                    if (filtres.etat && valeur !== filtres.archive) {
+                      const libelleEtat = [...ETATS_SITE_DISPONIBILITE, ...ETATS_SITE_ACTIVITE]
+                        .find((etat) => etat.valeur === filtres.etat)?.libelle ?? filtres.etat;
+                      setMentionEtatEfface(
+                        `Filtre État effacé par le changement de vue : « ${libelleEtat} » n’est plus appliqué. Réappliquez-le depuis les filtres État si besoin.`,
+                      );
+                    } else if (valeur !== filtres.archive) {
+                      setMentionEtatEfface(null);
+                    }
+                    onFiltres({ archive: valeur, etat: "", page: 1 });
+                  }}>
+                  <option value="actifs">Actifs</option>
+                  <option value="archives">Archives</option>
+                  <option value="tous">Tous</option>
+                </select>
               </div>
 
               {mentionEtatEfface ? (
@@ -1553,76 +1549,56 @@ export function PanneauSites({
               ) : null}
 
               {filtres.archive !== "archives" && (
-                <>
-                  <div className={styles.groupeFiltre}>
-                    <span className={styles.groupeLabel}>État · un seul filtre à la fois</span>
-                    <div className={styles.pillsEtats} role="group" aria-label="État des sites, un seul filtre à la fois">
-                      <button
-                        type="button"
-                        className={`${styles.pillEtat} ${filtres.etat === "" ? styles.pillEtatActif : ""}`}
-                        aria-pressed={filtres.etat === ""}
-                        onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: "", page: 1 }); }}>
-                        Tous
-                      </button>
+                <div className={styles.groupeFiltre}>
+                  <label className={styles.groupeLabel} htmlFor="filtre-etat-sites">État</label>
+                  <select
+                    id="filtre-etat-sites"
+                    className={styles.selectFiltre}
+                    value={filtres.etat}
+                    onChange={(evenement) => { setMentionEtatEfface(null); onFiltres({ etat: evenement.target.value, page: 1 }); }}>
+                    <option value="">Tous les états</option>
+                    <optgroup label="Disponibilité">
                       {ETATS_SITE_DISPONIBILITE.map((option) => (
-                        <button
-                          key={option.valeur}
-                          type="button"
-                          className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
-                          aria-pressed={filtres.etat === option.valeur}
-                          onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: option.valeur, page: 1 }); }}>
-                          Disponibilité · {option.libelle}
-                        </button>
+                        <option key={option.valeur} value={option.valeur}>{option.libelle}</option>
                       ))}
+                    </optgroup>
+                    <optgroup label="Activité">
                       {ETATS_SITE_ACTIVITE.map((option) => (
-                        <button
-                          key={option.valeur}
-                          type="button"
-                          className={`${styles.pillEtat} ${filtres.etat === option.valeur ? styles.pillEtatActif : ""}`}
-                          aria-pressed={filtres.etat === option.valeur}
-                          onClick={() => { setMentionEtatEfface(null); onFiltres({ etat: option.valeur, page: 1 }); }}>
-                          Activité · {option.libelle}
-                        </button>
+                        <option key={option.valeur} value={option.valeur}>{option.libelle}</option>
                       ))}
-                    </div>
-                  </div>
-                </>
+                    </optgroup>
+                  </select>
+                </div>
               )}
 
               <div className={styles.groupeFiltre}>
-                <span className={styles.groupeLabel}>Type</span>
-                <div className={styles.pillsEtats} role="group" aria-label="Type des sites">
+                <label className={styles.groupeLabel} htmlFor="filtre-type-sites">Type</label>
+                <select
+                  id="filtre-type-sites"
+                  className={styles.selectFiltre}
+                  value={filtres.type}
+                  onChange={(evenement) => onFiltres({ type: evenement.target.value as FiltreTypeSite, page: 1 })}>
                   {TYPES_SITE_FILTRE.map((option) => (
-                    <button
-                      key={option.valeur || "tous"}
-                      type="button"
-                      className={`${styles.pillEtat} ${filtres.type === option.valeur ? styles.pillEtatActif : ""}`}
-                      aria-pressed={filtres.type === option.valeur}
-                      onClick={() => onFiltres({ type: option.valeur, page: 1 })}>
-                      {option.libelle}
-                    </button>
+                    <option key={option.valeur || "tous"} value={option.valeur}>{option.libelle}</option>
                   ))}
-                </div>
+                </select>
               </div>
 
               <div className={styles.groupeFiltre}>
-                <span className={styles.groupeLabel}>Liaison</span>
-                <div
-                  className={styles.pillsEtats}
-                  role="group"
-                  aria-label="Liaison des sites : dépôt GitHub et projet Vercel présents ou non"
-                  title="Lié : dépôt GitHub et projet Vercel présents. Non lié : au moins l’un des deux absent.">
+                <label className={styles.groupeLabel} htmlFor="filtre-liaison-sites">Liaison</label>
+                <select
+                  id="filtre-liaison-sites"
+                  className={styles.selectFiltre}
+                  aria-describedby="aide-liaison-sites"
+                  value={filtres.liaison}
+                  onChange={(evenement) => onFiltres({ liaison: evenement.target.value as FiltreLiaisonSite, page: 1 })}>
                   {LIAISONS_SITE_FILTRE.map((option) => (
-                    <button
-                      key={option.valeur || "toutes"}
-                      type="button"
-                      className={`${styles.pillEtat} ${filtres.liaison === option.valeur ? styles.pillEtatActif : ""}`}
-                      aria-pressed={filtres.liaison === option.valeur}
-                      onClick={() => onFiltres({ liaison: option.valeur, page: 1 })}>
-                      {option.libelle}
-                    </button>
+                    <option key={option.valeur || "toutes"} value={option.valeur}>{option.libelle}</option>
                   ))}
-                </div>
+                </select>
+                <p id="aide-liaison-sites" className={styles.aideFiltre}>
+                  Lié : dépôt GitHub et projet Vercel présents. Non lié : au moins l’un des deux absent.
+                </p>
               </div>
             </div>
           )}
@@ -1907,51 +1883,6 @@ export function PanneauSites({
                           </button>
                         )}
                         <div className={styles.carteActionsSecondaires}>
-                          {site.archived_at && peutModifierSites && (
-                            <button
-                              className={styles.boutonFiche}
-                              type="button"
-                              disabled={actionEnCours !== null}
-                              onClick={() => confirmerArchivage(site)}
-                            >
-                              <Icone nom="restaurer" taille={14} />
-                              Réactiver
-                            </button>
-                          )}
-                          {site.deploiement?.vercel_project_id && site.deploiement.statut === null && (
-                            <button
-                              className={styles.boutonFiche}
-                              type="button"
-                              disabled={actionEnCours !== null}
-                              title={`Resynchroniser l’état Vercel de ${site.name}`}
-                              onClick={() => void resynchroniserStatutSite(site)}>
-                              <Icone nom="restaurer" taille={14} />
-                              Resynchroniser
-                            </button>
-                          )}
-                          {roleAutorisePermission(role, "sites.view") &&
-                            (site.joignable === "injoignable" || site.joignable === "inconnu") && (
-                            <button
-                              className={styles.boutonFiche}
-                              type="button"
-                              disabled={actionEnCours !== null}
-                              title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`}
-                              onClick={() => void retesterSite(site)}>
-                              <Icone nom="activite" taille={14} />
-                              {actionEnCours === site.id ? "Sondage…" : "Retester"}
-                            </button>
-                          )}
-                          {urlSite && urlReelle && !site.archived_at && (
-                            <a
-                              href={urlSite}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className={styles.boutonIcone}
-                              aria-label={`Visiter le site ${site.name}`}
-                              title="Visiter le site">
-                              <Icone nom="fleche-externe" taille={15} />
-                            </a>
-                          )}
                           <button
                             className={styles.boutonFiche}
                             type="button"
@@ -1974,7 +1905,6 @@ export function PanneauSites({
                             aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
                             onClick={(evenement) => basculerMenu(site, evenement)}>
                             <Icone nom="more" taille={17} />
-                            <span className={styles.libelleMenuActions}>Options</span>
                           </button>
                         </div>
 
@@ -2041,6 +1971,23 @@ export function PanneauSites({
                                 {proposition.libelle}
                               </button>
                             ))}
+
+                            {site.deploiement?.vercel_project_id && site.deploiement.statut === null && (
+                              <button className={styles.menuItem} type="button" role="menuitem" disabled={actionEnCours !== null} onClick={() => { setMenuOuvertId(null); void resynchroniserStatutSite(site); }}>
+                                <Icone nom="restaurer" taille={14} /> Resynchroniser
+                              </button>
+                            )}
+                            {roleAutorisePermission(role, "sites.view") &&
+                              (site.joignable === "injoignable" || site.joignable === "inconnu") && (
+                              <button className={styles.menuItem} type="button" role="menuitem" disabled={actionEnCours !== null} title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`} onClick={() => { setMenuOuvertId(null); void retesterSite(site); }}>
+                                <Icone nom="activite" taille={14} /> {actionEnCours === site.id ? "Sondage…" : "Retester"}
+                              </button>
+                            )}
+                            {urlSite && urlReelle && !site.archived_at && (
+                              <a className={styles.menuItem} role="menuitem" href={urlSite} target="_blank" rel="noreferrer noopener" aria-label={`Visiter le site ${site.name}`}>
+                                <Icone nom="fleche-externe" taille={14} /> Visiter le site
+                              </a>
+                            )}
 
                             {peutModifierSites && !site.archived_at && (
                               <>

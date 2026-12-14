@@ -25,7 +25,9 @@ test("le bouton trois-points conserve le menu ouvert au clic et ferme seulement 
   assert.match(panneau, /aria-controls=\{menuEstOuvert \? `menu-actions-\$\{site\.id\}` : undefined\}/);
   assert.match(panneau, /id=\{`menu-actions-\$\{site\.id\}`\}/);
   assert.match(panneau, /styles\.boutonMenuActions/);
-  assert.match(panneau, /<span className=\{styles\.libelleMenuActions\}>Options<\/span>/);
+  // Pied allege : le declencheur est le ⋯ seul, sans libelle visible.
+  assert.doesNotMatch(panneau, /libelleMenuActions/);
+  assert.match(panneau, /aria-label=\{`Actions pour \$\{site\.name\}`\}/);
   assert.match(styles, /z-index:\s*1400/);
   assert.match(panneau, /fill="currentColor" stroke="none"/);
 });
@@ -40,8 +42,8 @@ test("les actions d’une ligne gardent une cible tactile adaptée", () => {
   assert.notEqual(debutMobile, -1);
   const stylesMobiles = styles.slice(debutMobile);
 
-  assert.match(styles, /\.boutonFiche\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
-  assert.match(styles, /\.boutonMenuActions\s*\{[^}]*min-height:\s*36px/);
+  assert.match(styles, /\.boutonFiche\s*\{[^}]*min-height:\s*var\(--cible-tactile\);[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(styles, /\.boutonMenuActions\s*\{[^}]*min-height:\s*var\(--cible-tactile\)/);
   assert.match(stylesMobiles, /\.boutonMenuActions,[\s\S]*?\.champInput\s*\{\s*min-height:\s*var\(--cible-tactile\)/);
   assert.match(stylesMobiles, /\.boutonMenuActions\s*\{\s*min-width:\s*var\(--cible-tactile\);/);
 });
@@ -57,8 +59,11 @@ test("la grille de cartes garde les actions dans la carte, hors de l'identite", 
 
 test("les sous-onglets et filtres de Sites utilisent les tokens de thème", () => {
   assert.match(styles, /\.barreNavigation\s*\{[^}]*gap:\s*var\(--espace-3\)/s);
-  assert.match(styles, /\.sousOnglet\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
-  assert.match(styles, /\.pillEtat\s*\{[^}]*min-height:\s*36px;[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.match(styles, /\.sousOnglet\s*\{[^}]*min-height:\s*var\(--cible-tactile\);[^}]*border-radius:\s*var\(--rayon\)/s);
+  // Filtres en listes libellees : plus de mur de pastilles.
+  assert.match(styles, /\.selectFiltre\s*\{[^}]*min-height:\s*var\(--cible-tactile\);[^}]*border-radius:\s*var\(--rayon\)/s);
+  assert.doesNotMatch(panneau, /pillEtat/);
+  assert.doesNotMatch(styles, /\.pillEtat/);
   assert.match(
     styles,
     /\.sousOngletActif\s*\{[^}]*box-shadow:\s*inset 0 1px 0 color-mix\(in srgb, var\(--ink\) 4%, transparent\)/s,

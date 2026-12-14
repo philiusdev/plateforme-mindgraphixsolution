@@ -50,7 +50,7 @@
 }
 
 .fenetre select {
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 32px 0 11px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
@@ -78,7 +78,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);
