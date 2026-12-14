@@ -25,7 +25,15 @@ import { Badge, Bouton, EtatVide, Pagination, Squelette, TableauDonnees, type Co
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
-import { compter, displayDate, libelleMembre, nombre, precisionMembre } from "./affichage";
+import {
+  compter,
+  displayDate,
+  espaceEstActif,
+  libelleMembre,
+  libelleStatutEspace,
+  nombre,
+  precisionMembre,
+} from "./affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { TAILLES_PAGE, libelleOnglet, surtitreOnglet, type FiltresEspaces, type Membre, type Page, type Tenant } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
@@ -236,7 +244,7 @@ export function PanneauAdmins({
       cle: "etat",
       titre: "État",
       rendu: (espace) => (
-        espace.status === "active" ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">Suspendu</Badge>
+        espaceEstActif(espace.status) ? <Badge ton="vert">Actif</Badge> : <Badge ton="orange">{libelleStatutEspace(espace.status)}</Badge>
       ),
     },
     {
@@ -327,9 +335,9 @@ export function PanneauAdmins({
         />
         <KpiConsole
           icone="securite"
-          ton={espaceActif?.status === "active" ? "vert" : "orange"}
+          ton={espaceActif && espaceEstActif(espaceActif.status) ? "vert" : "orange"}
           libelle="État de l’espace"
-          valeur={espaceActif ? (espaceActif.status === "active" ? "Actif" : "Suspendu") : "—"}
+          valeur={espaceActif ? libelleStatutEspace(espaceActif.status) : "—"}
           note="les nominations ne rouvrent pas un espace suspendu"
         />
       </GrilleKpi>
@@ -403,7 +411,7 @@ export function PanneauAdmins({
                 </p>
               </div>
             </div>
-            {espaceActif.status !== "active" && (
+            {libelleStatutEspace(espaceActif.status) === "Suspendu" && (
               <p className="notice warning">
                 Cet espace est suspendu : son administration est coupée, et une nomination n’y
                 redonnera pas l’accès.
@@ -445,7 +453,7 @@ export function PanneauAdmins({
                     maxLength={254}
                     placeholder="prenom.nom@exemple.com"
                     value={saisies[espaceActif.id] ?? ""}
-                    disabled={espaceActif.status !== "active"}
+                    disabled={!espaceEstActif(espaceActif.status)}
                     aria-invalid={erreurNomination !== null}
                     aria-describedby={erreurNomination !== null ? `nomination-erreur-${espaceActif.id}` : undefined}
                     onChange={(evenement) => {
@@ -457,7 +465,7 @@ export function PanneauAdmins({
                 <label htmlFor={`role-${espaceActif.id}`}>
                   Droit
                   <select
-                    disabled={espaceActif.status !== "active"}
+                    disabled={!espaceEstActif(espaceActif.status)}
                     id={`role-${espaceActif.id}`}
                     value={droits[espaceActif.id] ?? "admin"}
                     onChange={(evenement) =>
@@ -471,11 +479,11 @@ export function PanneauAdmins({
                   </select>
                 </label>
                 <div className={styles.actionsNomination}>
-                  <button type="submit" disabled={busy || espaceActif.status !== "active"}>Nommer</button>
+                  <button type="submit" disabled={busy || !espaceEstActif(espaceActif.status)}>Nommer</button>
                   <button
                     className="button-secondary"
                     type="button"
-                    disabled={busy || espaceActif.status !== "active"}
+                    disabled={busy || !espaceEstActif(espaceActif.status)}
                     onClick={() => {
                       const adresse = (saisies[espaceActif.id] ?? "").trim();
                       if (!/^[^\s@]+@[^\s@]+$/.test(adresse)) {

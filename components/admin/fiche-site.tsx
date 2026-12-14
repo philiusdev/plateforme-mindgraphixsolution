@@ -8,7 +8,7 @@ import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { compter, displayDate, displayDateSeule, etatSiteBadge, nombre } from "./affichage";
+import { compter, displayDate, displayDateSeule, espaceEstActif, etatSiteBadge, libelleStatutEspace, nombre } from "./affichage";
 import { nonRenseigneAccorde } from "./console-pro";
 import {
   inventaireSuspension,
@@ -676,9 +676,9 @@ export function FicheSite({
       : detail.url || detail.development?.vercel_project_id
         ? "Ancienne archive · accès public à vérifier"
         : "Désactivé · aucun déploiement public relié"
-    : detail?.tenant?.status === "suspended"
+    : detail?.tenant && libelleStatutEspace(detail.tenant.status) === "Suspendu"
       ? "Espace client suspendu · protection de l’URL publique à vérifier"
-      : detail?.tenant?.status === "active"
+      : detail?.tenant && espaceEstActif(detail.tenant.status)
         ? "Actif"
         : "État de l’espace client inconnu · accès public à vérifier";
   // Le verdict de la fiche est celui de la liste (`etatSiteBadge`, rendu dans
@@ -797,11 +797,7 @@ export function FicheSite({
               <div>
                 <dt>État de l’espace</dt>
                 <dd>
-                  {detail.tenant?.status === "active"
-                    ? "Actif"
-                    : detail.tenant?.status === "suspended"
-                      ? "Suspendu"
-                      : "Statut à vérifier"}
+                  {libelleStatutEspace(detail.tenant?.status)}
                 </dd>
               </div>
               <div><dt>Type de site</dt><dd>{libelleTypeSite(detail.site_type)}</dd></div>

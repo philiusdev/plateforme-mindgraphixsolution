@@ -79,6 +79,7 @@ test("la fiche site distingue un espace suspendu d’un site actif ou archivé",
   // de l'espace reste affiche a part, libelle comme tel, dans le detail.
   assert.match(fiche, /\{site \? etatSiteBadge\(site\) : null\}/);
   assert.doesNotMatch(fiche, /tonStatutVisuel/);
-  assert.match(fiche, /detail\.tenant\?\.status === "suspended"\s*\?\s*"Suspendu"/);
+  assert.match(fiche, /libelleStatutEspace\(detail\.tenant\.status\) === "Suspendu"/);
+  assert.match(fiche, /libelleStatutEspace\(detail\.tenant\?\.status\)/);
   assert.match(fiche, /<dt>État de l’espace<\/dt>/);
 });

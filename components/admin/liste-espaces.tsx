@@ -31,7 +31,7 @@ import { urlHttpExterne } from "@/lib/http-url";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
 import { nonRenseigneAccorde } from "./console-pro";
-import { compter, displayDate, etatEspaceBadge } from "./affichage";
+import { compter, displayDate, espaceEstActif, etatEspaceBadge } from "./affichage";
 import {
   bornerRecherche,
   ETATS_ESPACE,
@@ -366,7 +366,7 @@ export function ListeEspaces({
       rendu: (espace) => (
         peutGerer ? (
           <div style={{ display: "inline-flex", alignItems: "center", gap: "var(--ui-space-3)" }}>
-            {espace.status === "active" ? (
+            {espaceEstActif(espace.status) ? (
               <Bouton variante="text" desactive={busy} onClick={() => confirmer(suspendre(espace, onStatut))}>
                 Suspendre
               </Bouton>

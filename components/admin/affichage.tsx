@@ -24,6 +24,24 @@ import { nonRenseigneAccorde } from "./console-pro";
 
 import type { Membre, Site } from "./contrat";
 
+/**
+ * Statut d'espace tel que renvoye par les listes du backend : le vocabulaire
+ * brut de la base (« actif »/« suspendu ») pour les espaces, le vocabulaire
+ * traduit (« active »/« suspended ») pour les sites rattaches. Les deux
+ * formes disent la meme chose — comparer a une seule suffisait a afficher
+ * « Suspendu » sur des espaces actifs (bug mesure en production).
+ */
+export function espaceEstActif(statut: unknown): boolean {
+  return statut === "active" || statut === "actif";
+}
+
+export function libelleStatutEspace(statut: unknown): string {
+  if (statut === "active" || statut === "actif") return "Actif";
+  if (statut === "suspended" || statut === "suspendu") return "Suspendu";
+  if (statut === "archived" || statut === "archive") return "Archivé";
+  return "Statut à vérifier";
+}
+
 export function displayDate(value: string | null) {
   return formaterDateAdmin(value);
 }
@@ -165,11 +183,12 @@ export function etatSiteBadge(site: Site) {
  * demain — rend « Statut à vérifier » plutot qu'un etat invente.
  */
 export function etatEspaceBadge(statut: string) {
-  const badge = statut === "active"
+  const libelle = libelleStatutEspace(statut);
+  const badge = libelle === "Actif"
     ? <Badge ton="vert">Actif</Badge>
-    : statut === "suspended"
+    : libelle === "Suspendu"
       ? <Badge ton="orange">Suspendu</Badge>
-      : <Badge>Statut à vérifier</Badge>;
+      : <Badge>{libelle}</Badge>;
   return <span title={TITRE_STATUT_COMPTE_ESPACE}>{badge}</span>;
 }
 

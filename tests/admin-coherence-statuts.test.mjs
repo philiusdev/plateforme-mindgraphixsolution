@@ -139,8 +139,9 @@ test("fiche site : l'en-tete rend le badge partage, sans formulation locale dupl
 });
 
 test("statut d'espace inconnu : repli defensif « Statut à vérifier », jamais un etat devine", () => {
-  assert.match(affichage, /: <Badge>Statut à vérifier<\/Badge>;/);
-  assert.match(ficheSite, /: "Statut à vérifier"/);
+  assert.match(affichage, /libelle === "Suspendu"[\s\S]*?: <Badge>\{libelle\}<\/Badge>/);
+  assert.match(affichage, /return "Statut à vérifier";/);
+  assert.match(ficheSite, /libelleStatutEspace\(detail\.tenant\?\.status\)/);
 });
 
 /* ------------------------------------------------------------------ *

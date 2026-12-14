@@ -37,7 +37,7 @@ import {
 
 import styles from "../admin-dashboard.module.css";
 import stylesMessagerie from "./panneau-demandes.module.css";
-import { compter, displayDate, displayRelatif, LIBELLES_ROLES, nombre } from "./affichage";
+import { compter, displayDate, displayRelatif, espaceEstActif, LIBELLES_ROLES, nombre } from "./affichage";
 import { BarreFiltres, EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./console-ui";
 import { exporterListeCsv } from "./export-csv";
 import {
@@ -492,7 +492,7 @@ export function PanneauDemandes({
             && "name" in espace
             && typeof espace.name === "string"
             && "status" in espace
-            && espace.status === "active",
+            && espaceEstActif(espace.status),
           ));
         if (!controleur.signal.aborted) {
           setResultatEspaces({
@@ -548,7 +548,7 @@ export function PanneauDemandes({
 
   const espacesDestinataires = new Map<string, Pick<ClientTenant, "id" | "name">>();
   for (const espace of espaces) {
-    if (espace.status === "active") espacesDestinataires.set(espace.id, { id: espace.id, name: espace.name });
+    if (espaceEstActif(espace.status)) espacesDestinataires.set(espace.id, { id: espace.id, name: espace.name });
   }
   for (const espace of espacesSelection?.lignes ?? []) {
     espacesDestinataires.set(espace.id, { id: espace.id, name: espace.name });
