@@ -11,14 +11,14 @@
 
 /* ---------- Hero d'etat ---------- */
 
+/* Hero plat : date, phrase d'etat et geste discret, sans carte autour. */
 .hero {
   display: grid;
   gap: var(--ui-space-3);
-  padding: var(--ui-space-4) var(--ui-space-5);
-  border: 1px solid var(--console-bord);
-  border-radius: 16px;
-  background: var(--console-surface);
-  box-shadow: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .dateJour {
@@ -43,13 +43,17 @@
   min-width: 0;
 }
 
+/* Display de l'accueil public (« modele ») : Montserrat 800, serre,
+   echelle clamp du titre de section de la vitrine. Meme police que le
+   reste de la console (--police-modele), seule la graisse change. */
 .heroTitre h2 {
   margin: 0;
-  color: var(--ink);
-  font-size: var(--ui-text-page-heading);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  color: var(--console-encre);
+  font-size: clamp(2.2rem, 5vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
 .heroTitre p {
@@ -99,9 +103,34 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--console-bord);
-  border-radius: 16px;
+  border-radius: var(--console-rayon);
   background: var(--console-surface);
   box-shadow: none;
+}
+
+/* Sections plates : l'en-tete respire sur le fond de page, seules les
+   lignes, tuiles et le corps d'activite portent une carte. */
+.sectionPlate {
+  display: grid;
+  gap: var(--ui-space-3);
+  min-width: 0;
+}
+
+.sectionPlate .entetePanneau {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.sectionPlate .corpsPanneau {
+  padding: var(--ui-space-4) var(--ui-space-5);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface-2);
+}
+
+.sectionPlate .corpsActivite {
+  max-height: none;
+  overflow: visible;
 }
 
 .entetePanneau {
@@ -158,39 +187,29 @@
 
 /* ---------- Priorites ---------- */
 
+/* Une tache = une carte sobre sur le fond : aucune teinte ni liseré de
+   severite, seule l'icone porte la couleur d'etat. */
 .listePriorites {
   display: grid;
+  gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .priorite {
-  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--ui-space-3);
-  padding: var(--ui-space-3) var(--ui-space-5);
-  border-bottom: 1px solid var(--line);
-}
-
-.priorite:last-child {
-  border-bottom: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface-2);
 }
 
 .priorite:hover {
-  background: var(--surface-2);
-}
-
-.priorite[data-ton="rouge"] {
-  background: color-mix(in srgb, var(--danger) 6%, var(--carte));
-  box-shadow: inset 2px 0 var(--danger);
-}
-
-.priorite[data-ton="orange"] {
-  background: color-mix(in srgb, var(--warning) 6%, var(--carte));
-  box-shadow: inset 2px 0 var(--warning);
+  border-color: var(--line-fort);
 }
 
 .iconePriorite {
@@ -199,10 +218,10 @@
   height: var(--ui-space-6);
   flex: none;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface-2);
-  color: var(--ink-doux);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  background: var(--console-surface);
+  color: var(--console-doux);
 }
 
 .iconePriorite svg {
@@ -277,7 +296,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--ui-space-3);
-  padding: var(--ui-space-3) 0;
+  padding: var(--ui-space-2) 0;
   border-bottom: 1px solid var(--console-bord);
 }
 
@@ -347,47 +366,56 @@
 
 /* ---------- Actions de ligne ---------- */
 
+/* Bouton fantome : les actions de ligne se disent en texte, sans cadre.
+   La seule pleine reste .actionPrincipale, sur la premiere tache. */
 .boutonLigne {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  color: var(--ink-doux);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--console-accent-texte);
   font-size: var(--ui-text-small);
-  font-weight: 550;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .boutonLigne:hover:not(:disabled) {
-  border-color: var(--line-fort);
-  background: var(--surface-2);
-  color: var(--ink);
+  border-color: transparent;
+  background: var(--console-surface);
+  color: var(--console-accent-texte);
 }
 
 /* Une seule action pleine par ecran : la premiere ligne a traiter. Les
    autres restent en secondaire, le geste reste le meme. */
+/* La pilule orange de la vitrine (« btn-orange » du modele) : encre
+   toujours sombre posee sur l'orange, dans les deux themes, et survol
+   inverse vers l'encre — jamais de creme sur l'orange, illisible. */
 .actionPrincipale {
+  padding-inline: var(--ui-space-5);
   border-color: transparent;
   border-radius: 999px;
   background: var(--console-accent, var(--primary));
-  color: var(--sur-accent);
+  color: var(--console-sur-accent);
+  font-weight: 700;
 }
 
 .actionPrincipale:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--primary-vif);
-  color: var(--sur-accent);
+  background: var(--console-encre);
+  color: var(--console-fond);
 }
 
 /* Les actions du titre doublent la barre d'outils de la coquille
    (« Actualiser » y figure deja) : en retrait discret, sans bordure pleine. */
 .heroActions > button {
-  border-color: transparent;
+  min-height: var(--cible-tactile);
+  border-color: var(--console-bord);
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
 }
@@ -415,27 +443,29 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: var(--ui-space-2);
-  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+  padding: 0;
 }
 
+/* Tuile sobre : surface blanche sur le fond, l'icone porte la teinte. */
 .raccourci {
   display: flex;
   align-items: center;
   gap: var(--ui-space-3);
   width: 100%;
   min-width: 0;
+  min-height: var(--cible-tactile);
   padding: var(--ui-space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface-2);
-  color: var(--ink);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--console-rayon);
+  background: var(--console-surface-2);
+  color: var(--console-encre);
   text-align: left;
   cursor: pointer;
 }
 
 .raccourci:hover {
   border-color: var(--line-fort);
-  background: var(--surface-3);
+  background: var(--console-surface);
 }
 
 .iconeRaccourci {
@@ -444,10 +474,10 @@
   height: var(--ui-space-6);
   flex: none;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--ui-radius);
-  background: var(--surface);
-  color: var(--ink-doux);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  background: var(--console-surface);
+  color: var(--console-doux);
 }
 
 .raccourci:hover .iconeRaccourci {
@@ -489,6 +519,35 @@
   color: var(--ink);
 }
 
+/* ---------- Indicateurs groupes par nature ---------- */
+
+/* La grille partagee (.kpiGridAuto) garde ses cartes : ici seuls le titre
+   discret et le remplissage en auto-fill (une carte seule ne s'etire pas
+   sur toute la rangee) sont poses par cette feuille. Les notes des valeurs
+   « — » restent affichees a ≤620px par la regle partagee de console-ui. */
+.groupeKpi {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+
+.titreGroupeKpi {
+  margin: 0;
+  color: var(--console-doux);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.groupeKpi > div {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+}
+
+.groupeKpi strong {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1120px) {
@@ -521,6 +580,16 @@
 
 }
 
+@media (max-width: 620px) {
+  .groupeKpi > div {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  }
+
+  .sectionPlate .corpsPanneau {
+    padding-inline: var(--ui-space-4);
+  }
+}
+
 @media (max-width: 560px) {
   .hero {
     gap: var(--ui-space-3);
@@ -533,10 +602,6 @@
 
   .heroTitre {
     gap: var(--ui-space-1);
-  }
-
-  .heroTitre h2 {
-    font-size: var(--ui-text-page-heading);
   }
 
   .heroTitre p {

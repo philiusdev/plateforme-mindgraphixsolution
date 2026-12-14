@@ -654,7 +654,7 @@ export function AccueilConsole({
         </p>
       )}
 
-      <section className={styles.panneau} aria-labelledby="titre-priorites">
+      <section className={styles.sectionPlate} aria-labelledby="titre-priorites">
         <header className={styles.entetePanneau}>
           <div className={styles.titrePanneau}>
             <h3 id="titre-priorites">
@@ -691,7 +691,7 @@ export function AccueilConsole({
       </section>
 
       {lignesIndisponibles.length > 0 ? (
-        <section className={styles.panneau} aria-labelledby="titre-mesures-indisponibles">
+        <section className={styles.sectionPlate} aria-labelledby="titre-mesures-indisponibles">
           <header className={styles.entetePanneau}>
             <div className={styles.titrePanneau}>
               <h3 id="titre-mesures-indisponibles">Mesures indisponibles</h3>
@@ -707,149 +707,170 @@ export function AccueilConsole({
         </section>
       ) : null}
 
-      <GrilleKpi auto>
-        {voirClients ? (
-          <KpiConsole
-            icone="users"
-            ton="bleu"
-            libelle="Clients actifs"
-            valeur={nombre(clientsActifs)}
-            note="espaces clients en service"
-          />
-        ) : null}
-        {voirSites ? (
-          <KpiConsole
-            icone="sites"
-            ton={sitesEnService !== null && sitesEnService > 0 ? "vert" : "neutre"}
-            libelle="Sites en service"
-            valeur={nombre(sitesEnService)}
-            note={sitesTotal !== null ? `sur ${compter(sitesTotal, "site suivi", "sites suivis")}` : "au dernier test"}
-          />
-        ) : null}
-        {voirSites ? (
-          <KpiConsole
-            icone="alerte"
-            ton={
-              sitesInjoignables === null
-                ? "neutre"
-                : sitesInjoignables > 0
-                  ? "rouge"
-                  : "vert"
-            }
-            libelle="Sites injoignables"
-            valeur={nombre(sitesInjoignables)}
-            note={sitesInjoignables === null ? "mesure indisponible" : "au dernier test"}
-          />
-        ) : null}
-        {voirSites ? (
-          <KpiConsole
-            icone="alerte"
-            ton={
-              operationsEchouees === null
-                ? "neutre"
-                : operationsEchouees > 0
-                  ? "rouge"
-                  : "vert"
-            }
-            libelle="Opérations échouées"
-            valeur={nombre(operationsEchouees)}
-            note={operationsEchouees === null ? "mesure indisponible" : "30 derniers jours"}
-          />
-        ) : null}
-        {voirSupport ? (
-          <KpiConsole
-            icone="ticket"
-            ton={
-              ticketsOuverts === null
-                ? "neutre"
-                : ticketsOuverts > 0
-                  ? "orange"
-                  : "vert"
-            }
-            libelle="Tickets ouverts"
-            valeur={nombre(ticketsOuverts)}
-            note={ticketsOuverts === null ? "mesure indisponible" : "file support"}
-          />
-        ) : null}
-        {voirFacturation ? (
-          <KpiConsole
-            icone="facture"
-            ton={
-              facturesImpayees === null
-                ? "neutre"
-                : facturesImpayees > 0
-                  ? "orange"
-                  : "vert"
-            }
-            libelle="Factures d’abonnement impayées"
-            valeur={nombre(facturesImpayees)}
-            note={
-              facturationIndisponible
-                ? "données indisponibles"
-                : !facturationLue
-                  ? "lecture en cours"
-                  : facturesImpayees === null
+      {voirClients || voirSites ? (
+        <section className={styles.groupeKpi} aria-labelledby="titre-kpi-aujourdhui">
+          <h3 id="titre-kpi-aujourdhui" className={styles.titreGroupeKpi}>Aujourd’hui</h3>
+          <GrilleKpi auto>
+            {voirClients ? (
+              <KpiConsole
+                icone="users"
+                ton="bleu"
+                libelle="Clients actifs"
+                valeur={nombre(clientsActifs)}
+                note="espaces clients en service"
+              />
+            ) : null}
+            {voirSites ? (
+              <KpiConsole
+                icone="sites"
+                ton={sitesEnService !== null && sitesEnService > 0 ? "vert" : "neutre"}
+                libelle="Sites en service"
+                valeur={nombre(sitesEnService)}
+                note={sitesTotal !== null ? `sur ${compter(sitesTotal, "site suivi", "sites suivis")}` : "au dernier test"}
+              />
+            ) : null}
+            {voirSites ? (
+              <KpiConsole
+                icone="alerte"
+                ton={
+                  sitesInjoignables === null
+                    ? "neutre"
+                    : sitesInjoignables > 0
+                      ? "rouge"
+                      : "vert"
+                }
+                libelle="Sites injoignables"
+                valeur={nombre(sitesInjoignables)}
+                note={sitesInjoignables === null ? "mesure indisponible" : "au dernier test"}
+              />
+            ) : null}
+            {voirSites ? (
+              <KpiConsole
+                icone="alerte"
+                ton={
+                  operationsEchouees === null
+                    ? "neutre"
+                    : operationsEchouees > 0
+                      ? "rouge"
+                      : "vert"
+                }
+                libelle="Opérations échouées"
+                valeur={nombre(operationsEchouees)}
+                note={operationsEchouees === null ? "mesure indisponible" : "30 derniers jours"}
+              />
+            ) : null}
+          </GrilleKpi>
+        </section>
+      ) : null}
+
+      {voirSupport || voirAgence ? (
+        <section className={styles.groupeKpi} aria-labelledby="titre-kpi-travail">
+          <h3 id="titre-kpi-travail" className={styles.titreGroupeKpi}>Travail</h3>
+          <GrilleKpi auto>
+            {voirSupport ? (
+              <KpiConsole
+                icone="ticket"
+                ton={
+                  ticketsOuverts === null
+                    ? "neutre"
+                    : ticketsOuverts > 0
+                      ? "orange"
+                      : "vert"
+                }
+                libelle="Tickets ouverts"
+                valeur={nombre(ticketsOuverts)}
+                note={ticketsOuverts === null ? "mesure indisponible" : "file support"}
+              />
+            ) : null}
+            {voirAgence ? (
+              <KpiConsole
+                icone="agence"
+                ton={devisEnvoyesAgregat === null ? "neutre" : "bleu"}
+                libelle="Devis envoyés"
+                valeur={nombre(devisEnvoyesAgregat)}
+                note={devisEnvoyesAgregat === null ? "mesure indisponible" : "devis de prestation"}
+              />
+            ) : null}
+            {voirAgence ? (
+              <KpiConsole
+                icone="agence"
+                ton={devisAcceptesAgregat === null ? "neutre" : "vert"}
+                libelle="Devis acceptés"
+                valeur={nombre(devisAcceptesAgregat)}
+                note={devisAcceptesAgregat === null ? "mesure indisponible" : "devis de prestation"}
+              />
+            ) : null}
+            {voirAgence ? (
+              <KpiConsole
+                icone="agence"
+                ton="neutre"
+                libelle="Devis refusés"
+                valeur={nombre(devisRefusesAgregat)}
+                note={devisRefusesAgregat === null ? "mesure indisponible" : "devis de prestation"}
+              />
+            ) : null}
+            {voirAgence ? (
+              <KpiConsole
+                icone="agence"
+                ton="neutre"
+                libelle="Taux de conversion des devis"
+                valeur={tauxConversion === null ? "—" : `${Math.round(tauxConversion * 100)} %`}
+                note={
+                  devisEnvoyesAgregat === null || devisAcceptesAgregat === null || devisRefusesAgregat === null
                     ? "mesure indisponible"
-                    : "factures de prestation : « Devis et prestations »"
-            }
-          />
-        ) : null}
-        {voirFacturation ? (
-          <KpiConsole
-            icone="facture"
-            ton={revenuPrestationsCents !== null && revenuPrestationsCents > 0 ? "vert" : "neutre"}
-            libelle="Chiffre d’affaires des prestations payées"
-            valeur={revenuPrestationsCents === null ? "—" : formaterMontant(revenuPrestationsCents)}
-            note={revenuPrestationsCents === null ? "mesure indisponible" : "encaissé en XOF, toutes périodes"}
-            notePrioritaire
-          />
-        ) : null}
-        {voirAgence ? (
-          <KpiConsole
-            icone="agence"
-            ton={devisEnvoyesAgregat === null ? "neutre" : "bleu"}
-            libelle="Devis envoyés"
-            valeur={nombre(devisEnvoyesAgregat)}
-            note={devisEnvoyesAgregat === null ? "mesure indisponible" : "devis de prestation"}
-          />
-        ) : null}
-        {voirAgence ? (
-          <KpiConsole
-            icone="agence"
-            ton={devisAcceptesAgregat === null ? "neutre" : "vert"}
-            libelle="Devis acceptés"
-            valeur={nombre(devisAcceptesAgregat)}
-            note={devisAcceptesAgregat === null ? "mesure indisponible" : "devis de prestation"}
-          />
-        ) : null}
-        {voirAgence ? (
-          <KpiConsole
-            icone="agence"
-            ton="neutre"
-            libelle="Devis refusés"
-            valeur={nombre(devisRefusesAgregat)}
-            note={devisRefusesAgregat === null ? "mesure indisponible" : "devis de prestation"}
-          />
-        ) : null}
-        {voirAgence ? (
-          <KpiConsole
-            icone="agence"
-            ton="neutre"
-            libelle="Taux de conversion des devis"
-            valeur={tauxConversion === null ? "—" : `${Math.round(tauxConversion * 100)} %`}
-            note={
-              devisEnvoyesAgregat === null || devisAcceptesAgregat === null || devisRefusesAgregat === null
-                ? "mesure indisponible"
-                : "acceptés sur envoyés, acceptés et refusés"
-            }
-            notePrioritaire
-          />
-        ) : null}
-      </GrilleKpi>
+                    : "acceptés sur envoyés, acceptés et refusés"
+                }
+                notePrioritaire
+              />
+            ) : null}
+          </GrilleKpi>
+        </section>
+      ) : null}
+
+      {voirFacturation ? (
+        <section className={styles.groupeKpi} aria-labelledby="titre-kpi-argent">
+          <h3 id="titre-kpi-argent" className={styles.titreGroupeKpi}>Argent</h3>
+          <GrilleKpi auto>
+            {voirFacturation ? (
+              <KpiConsole
+                icone="facture"
+                ton={
+                  facturesImpayees === null
+                    ? "neutre"
+                    : facturesImpayees > 0
+                      ? "orange"
+                      : "vert"
+                }
+                libelle="Factures d’abonnement impayées"
+                valeur={nombre(facturesImpayees)}
+                note={
+                  facturationIndisponible
+                    ? "données indisponibles"
+                    : !facturationLue
+                      ? "lecture en cours"
+                      : facturesImpayees === null
+                        ? "mesure indisponible"
+                        : "factures de prestation : « Devis et prestations »"
+                }
+              />
+            ) : null}
+            {voirFacturation ? (
+              <KpiConsole
+                icone="facture"
+                ton={revenuPrestationsCents !== null && revenuPrestationsCents > 0 ? "vert" : "neutre"}
+                libelle="Chiffre d’affaires des prestations payées"
+                valeur={revenuPrestationsCents === null ? "—" : formaterMontant(revenuPrestationsCents)}
+                note={revenuPrestationsCents === null ? "mesure indisponible" : "encaissé en XOF, toutes périodes"}
+                notePrioritaire
+              />
+            ) : null}
+          </GrilleKpi>
+        </section>
+      ) : null}
 
       <div className={styles.grillePrincipale} data-journal={voirJournal ? "visible" : "masque"}>
         <div className={styles.colonnePrincipale}>
-          <section className={styles.panneau} aria-labelledby="titre-raccourcis">
+          <section className={styles.sectionPlate} aria-labelledby="titre-raccourcis">
             <header className={styles.entetePanneau}>
               <div className={styles.titrePanneau}>
                 <h3 id="titre-raccourcis">Accès rapides</h3>
@@ -961,7 +982,7 @@ export function AccueilConsole({
         </div>
 
         {voirJournal ? (
-          <section className={styles.panneau} aria-labelledby="titre-activite">
+          <section className={styles.sectionPlate} aria-labelledby="titre-activite">
             <header className={styles.entetePanneau}>
               <div className={styles.titrePanneau}>
                 <h3 id="titre-activite">Activité récente</h3>
