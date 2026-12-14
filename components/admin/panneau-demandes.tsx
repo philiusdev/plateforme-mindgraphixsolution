@@ -145,6 +145,18 @@ function initialeDe(nom: string) {
   return premiere ? premiere.toLocaleUpperCase("fr-FR") : "?";
 }
 
+/**
+ * Options du select d'affectation : les administrateurs du registre, tries.
+ * Registre vide ou illisible, la base devient les responsables deja presents
+ * sur les tickets charges. La valeur actuelle du ticket, quand elle n'est
+ * dans aucune de ces listes, est ajoutee en derniere option : une attribution
+ * heritee ne disparait jamais du select.
+ */
+function optionsAffectation(valeurActuelle: string, administrateurs: string[], responsablesTickets: string[]): string[] {
+  const base = administrateurs.length ? administrateurs : responsablesTickets;
+  return valeurActuelle && !base.includes(valeurActuelle) ? [...base, valeurActuelle] : base;
+}
+
 type TonConversation = "agence" | "devis" | "ticket";
 
 const CLASSE_AVATAR: Record<TonConversation, string> = {
@@ -363,6 +375,11 @@ export function PanneauDemandes({
   // identifiant d'espace n'accompagne la ligne dans cette liste. Les autres
   // filtres partent au serveur, qui restreint avant de paginer.
   const [siteTicket, setSiteTicket] = useState("");
+  // Administrateurs du registre pour l'affectation des tickets : charges une
+  // seule fois au montage. Un registre illisible (403, panne) laisse la liste
+  // vide ; le select reste utilisable avec les valeurs deja attribuees.
+  const [administrateurs, setAdministrateurs] = useState<string[]>([]);
+  const [registreIndisponible, setRegistreIndisponible] = useState(false);
   const devisSelectionne = selectionRecherche?.famille === "devis"
     ? devis.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
     : null;
@@ -397,6 +414,8 @@ export function PanneauDemandes({
   };
   const sitesTickets = [...new Set(tickets.map((ticket) => ticket.site_name))].sort((a, b) => a.localeCompare(b, "fr"));
   const responsablesTickets = [...new Set(tickets.flatMap((ticket) => ticket.assigned_to ? [ticket.assigned_to] : []))]
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  const responsablesFiltre = [...new Set([...administrateurs, ...responsablesTickets])]
     .sort((a, b) => a.localeCompare(b, "fr"));
   // Conversation affichee dans le panneau de droite, par canal. Aucune
   // selection au depart : le panneau montre alors l'etat vide sobre. La
@@ -500,6 +519,34 @@ export function PanneauDemandes({
 
     return () => controleur.abort();
   }, [cleEspaces, pageEspaces, rechercheEspaces, tentativeEspaces]);
+
+  useEffect(() => {
+    const controleur = new AbortController();
+    void (async () => {
+      try {
+        const reponse = await fetch("/api/admin/registre", { cache: "no-store", signal: controleur.signal });
+        if (!reponse.ok) throw new Error(`Registre illisible (code ${reponse.status}).`);
+        const corps = await reponse.json().catch(() => null);
+        const lignes = (corps as { administrateurs?: unknown } | null)?.administrateurs;
+        if (!Array.isArray(lignes)) throw new Error("Registre illisible.");
+        const emails = [...new Set(lignes.flatMap((ligne) => (
+          ligne && typeof ligne === "object" && "email" in ligne && typeof ligne.email === "string" && ligne.email.trim()
+            ? [ligne.email.trim()]
+            : []
+        )))].sort((a, b) => a.localeCompare(b, "fr"));
+        if (!controleur.signal.aborted) {
+          setAdministrateurs(emails);
+          setRegistreIndisponible(false);
+        }
+      } catch {
+        if (!controleur.signal.aborted) {
+          setAdministrateurs([]);
+          setRegistreIndisponible(true);
+        }
+      }
+    })();
+    return () => controleur.abort();
+  }, []);
 
   const espacesDestinataires = new Map<string, Pick<ClientTenant, "id" | "name">>();
   for (const espace of espaces) {
@@ -1208,7 +1255,7 @@ export function PanneauDemandes({
               onChange={(event) => onFiltresTickets({ attribution: event.target.value })}>
               <option value="">Tous les responsables</option>
               <option value="__non_attribue__">Non attribué</option>
-              {responsablesTickets.map((responsable) => (
+              {responsablesFiltre.map((responsable) => (
                 <option key={responsable} value={responsable}>{responsable}</option>
               ))}
             </select>
@@ -1366,21 +1413,25 @@ export function PanneauDemandes({
                   </label>
                   <label>
                     Administrateur responsable
-                    <input
-                      type="email"
-                      autoComplete="off"
-                      maxLength={254}
+                    <select
                       value={ticketsModifies[ticket.id]?.assignedTo ?? ticket.assigned_to ?? ""}
                       disabled={busy}
-                      placeholder="Non attribué"
                       onChange={(event) => setTicketsModifies((current) => ({
                         ...current,
                         [ticket.id]: {
                           priority: current[ticket.id]?.priority ?? ticket.priority,
                           assignedTo: event.target.value,
                         },
-                      }))} />
+                      }))}>
+                      <option value="">Non attribué</option>
+                      {optionsAffectation(ticketsModifies[ticket.id]?.assignedTo ?? ticket.assigned_to ?? "", administrateurs, responsablesTickets).map((administrateur) => (
+                        <option key={administrateur} value={administrateur}>{administrateur}</option>
+                      ))}
+                    </select>
                   </label>
+                  {registreIndisponible ? (
+                    <span className="muted">Liste des administrateurs indisponible</span>
+                  ) : null}
                   <Bouton
                     variante="text"
                     desactive={
