@@ -10,7 +10,7 @@ const demandes = lire("../components/admin-agency-requests.tsx");
 const dashboard = lire("../components/admin-dashboard.tsx");
 
 test("L1 : les pastilles devis/tickets affichent les mesures en attente non filtrees, pas les totaux filtres", () => {
-  assert.match(panneau, /`Devis vitrine \(\$\{openLeads\} en attente\)`/);
+  assert.match(panneau, /`Devis du site \(\$\{openLeads\} en attente\)`/);
   assert.match(panneau, /`Tickets \(\$\{openTickets\} en attente\)`/);
   assert.doesNotMatch(panneau, /\["demandes", "Devis vitrine", chargement \? undefined : devisPagination\.total\]/);
   assert.doesNotMatch(panneau, /\["tickets", "Tickets", chargement \? undefined : ticketsPagination\.total\]/);

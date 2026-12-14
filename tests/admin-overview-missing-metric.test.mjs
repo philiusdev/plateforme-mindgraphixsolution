@@ -85,7 +85,7 @@ test("accueil F7/D1/F2/F4 : etat vide conditionne, tri par ton, details honnetes
   // F2 : aucune vue filtree sur les operations echouees, dit tel quel.
   assert.match(accueil, /Aucune vue filtrée sur les opérations échouées/);
   // F4 (detail) : statut ouvert exact, plus de promesse de premiere reponse.
-  assert.match(accueil, /Tickets au statut « ouvert », non archivés/);
+  assert.match(accueil, /Tickets au statut « ouvert », lus ou non/);
   assert.doesNotMatch(accueil, /attend une première réponse|attendent une première réponse/);
   // F4 (handler) : la file visee repart de ses filtres par defaut.
   assert.match(dashboard, /patcherDemandes\(\s*vue === "tickets" \? "tickets" : "leads",\s*vue === "tickets" \? FILTRES_DEMANDES_DEFAUT\.tickets : FILTRES_DEMANDES_DEFAUT\.leads,\s*\)/);
