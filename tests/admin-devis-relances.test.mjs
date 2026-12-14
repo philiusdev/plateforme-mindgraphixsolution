@@ -96,7 +96,7 @@ test("bouton Relancer du devis : statut envoye seul (aucune garde de date), gard
     /disabled=\{occupe !== null \|\| lecturePerimee \|\| !peutGerer\}\s+title=\{titreLectureSeuleAgence\}\s+onClick=\{\(\) => setConfirmer\("relance-devis"\)\}/,
   );
   assert.match(devis, /titreLectureSeuleAgence = peutGerer \? undefined : "Lecture seule : le droit de gestion de l’agence est requis\."/);
-  assert.match(devis, /occupe === "relance-devis" \? "Relance en cours…" : "Relancer"/);
+  assert.match(devis, /occupe === "relance-devis" \? "Relance en cours…" : "Relancer le devis"/);
   // La date de validite ne masque pas le bouton : seul le statut le conditionne.
   assert.doesNotMatch(devis, /valid_until[\s\S]{0,200}relance-devis/);
 });
@@ -111,7 +111,7 @@ test("bouton Relancer de la facture de prestation : statut emise seul, garde bil
     /disabled=\{occupe !== null \|\| lecturePerimee \|\| !peutFacturer\}\s+title=\{titreLectureSeuleFacturation\}\s+onClick=\{\(\) => setConfirmer\("relance-facture"\)\}/,
   );
   assert.match(devis, /titreLectureSeuleFacturation = peutFacturer \? undefined : "Lecture seule : le droit de facturation est requis\."/);
-  assert.match(devis, /occupe === "relance-facture" \? "Relance en cours…" : "Relancer"/);
+  assert.match(devis, /occupe === "relance-facture" \? "Relance en cours…" : "Relancer la facture"/);
 });
 
 test("les deux relances passent par Confirmation puis le rejeu step-up, jamais un fetch direct", () => {

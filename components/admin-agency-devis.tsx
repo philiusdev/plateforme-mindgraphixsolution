@@ -114,15 +114,22 @@ type Facture = {
 };
 
 type Detail = {
-  devis: (Devis & { notes: string | null; declined_reason: string | null; lignes?: LigneDevis[] });
+  devis: (Devis & {
+    notes: string | null;
+    declined_reason: string | null;
+    lignes?: LigneDevis[];
+    // Bloc demandeur du detail backend : `presenterDevis(devis, lignes,
+    // demandeLiee)` le pose dans le devis, relu sur la demande liee.
+    demande?: { requester_name?: string | null; requester_email?: string | null; requester_phone?: string | null } | null;
+  });
   lignes?: LigneDevis[];
   contrat: Contrat | null;
   factures: Facture[];
-  // Demande liee si le backend l'expose dans le detail : le DTO actuel
-  // (`presenterDevis`, sans la demande) ne rend ni demandeur ni telephone,
-  // donc ces champs restent absents et le bouton WhatsApp reste desactive.
-  demande?: { requester_name?: string | null; requester_phone?: string | null } | null;
+  // Trajets defensifs des formes anciennes du detail : jamais prioritaires
+  // sur le bloc demandeur du devis quand il est present.
+  demande?: { requester_name?: string | null; requester_email?: string | null; requester_phone?: string | null } | null;
   requester_name?: string | null;
+  requester_email?: string | null;
   requester_phone?: string | null;
 };
 
@@ -858,12 +865,21 @@ function DevisDetail({
     }
   }
 
+  // Demandeur affiche en en-tete : bloc du devis d'abord (detail backend),
+  // trajet de repli ensuite, toujours tel que renvoye, jamais complete.
+  const nomDemandeur =
+    devis.demande?.requester_name?.trim() || detail.demande?.requester_name?.trim() || detail.requester_name?.trim() || "";
+  const emailDemandeur =
+    devis.demande?.requester_email?.trim() || detail.demande?.requester_email?.trim() || detail.requester_email?.trim() || "";
+  const telDemandeur =
+    devis.demande?.requester_phone?.trim() || detail.demande?.requester_phone?.trim() || detail.requester_phone?.trim() || "";
+
   // Lien WhatsApp construit depuis les donnees deja lues : numero du
   // demandeur seulement s'il est expose, nom du demandeur sinon celui du
   // signataire du contrat. Sans numero, `null` et bouton desactive.
   const lienWhatsAppDevis = construireLienWhatsAppDevis({
-    telephone: detail.demande?.requester_phone ?? detail.requester_phone ?? null,
-    nom: detail.demande?.requester_name ?? detail.requester_name ?? contrat?.signed_by_name ?? null,
+    telephone: telDemandeur || null,
+    nom: nomDemandeur || contrat?.signed_by_name || null,
     numero: devis.number,
     montantTexte: devis.total_cents === null ? null : montant(devis.total_cents, devis.currency),
   });
@@ -878,6 +894,32 @@ function DevisDetail({
           </p>
         </header>
 
+        {nomDemandeur || emailDemandeur || telDemandeur ? (
+          <div className={styles.demandeur}>
+            <h3 className={styles.titreSection}>Demandeur</h3>
+            <dl className={styles.dl}>
+              {nomDemandeur ? (
+                <div className={styles.dlLigne}>
+                  <dt>Nom</dt>
+                  <dd>{nomDemandeur}</dd>
+                </div>
+              ) : null}
+              {emailDemandeur ? (
+                <div className={styles.dlLigne}>
+                  <dt>E-mail</dt>
+                  <dd>{emailDemandeur}</dd>
+                </div>
+              ) : null}
+              {telDemandeur ? (
+                <div className={styles.dlLigne}>
+                  <dt>Téléphone</dt>
+                  <dd>{telDemandeur}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+        ) : null}
+
         {lignes.length === 0 ? (
           <p className="muted">Ce devis n’a aucune ligne : Dupliquer et Envoyer au client sont indisponibles, il n’y a rien à faire facturer ni à copier.</p>
         ) : (
@@ -889,69 +931,101 @@ function DevisDetail({
           />
         )}
 
-        {totauxEnrichis ? (
-          <div>
-            <p>
-              <strong>Totaux du devis</strong>
-            </p>
-            {typeof devis.sous_total_cents === "number" ? (
-              <p>Sous-total : {montant(devis.sous_total_cents, devis.currency)}</p>
-            ) : null}
-            {typeof devis.remise_globale_cents === "number" ? (
-              <p>
-                Remise globale
-                {typeof devis.remise_globale_pct === "number" ? ` (${formaterPct(devis.remise_globale_pct)})` : ""} : −
-                {montant(devis.remise_globale_cents, devis.currency)}
-              </p>
-            ) : null}
-            {typeof devis.total_tva_cents === "number" ? (
-              <p>Total TVA : {montant(devis.total_tva_cents, devis.currency)}</p>
-            ) : null}
+        {totauxEnrichis ||
+        devis.conditions_paiement?.trim() ||
+        typeof devis.delai_livraison_jours === "number" ||
+        typeof devis.acompte_pct === "number" ? (
+          <div className={styles.totaux}>
+            <h3 className={styles.titreSection}>Totaux et conditions</h3>
+            <dl className={styles.dl}>
+              {typeof devis.sous_total_cents === "number" ? (
+                <div className={styles.dlLigne}>
+                  <dt>Sous-total</dt>
+                  <dd>{montant(devis.sous_total_cents, devis.currency)}</dd>
+                </div>
+              ) : null}
+              {typeof devis.remise_globale_cents === "number" ? (
+                <div className={styles.dlLigne}>
+                  <dt>
+                    Remise globale
+                    {typeof devis.remise_globale_pct === "number" ? ` (${formaterPct(devis.remise_globale_pct)})` : ""}
+                  </dt>
+                  <dd>−{montant(devis.remise_globale_cents, devis.currency)}</dd>
+                </div>
+              ) : null}
+              {typeof devis.total_tva_cents === "number" ? (
+                <div className={styles.dlLigne}>
+                  <dt>Total TVA</dt>
+                  <dd>{montant(devis.total_tva_cents, devis.currency)}</dd>
+                </div>
+              ) : null}
+              {devis.conditions_paiement?.trim() ? (
+                <div className={styles.dlLigne}>
+                  <dt>Conditions de paiement</dt>
+                  <dd>{devis.conditions_paiement.trim()}</dd>
+                </div>
+              ) : null}
+              {typeof devis.delai_livraison_jours === "number" ? (
+                <div className={styles.dlLigne}>
+                  <dt>Délai de livraison</dt>
+                  <dd>
+                    {devis.delai_livraison_jours} jour{devis.delai_livraison_jours > 1 ? "s" : ""} ouvrable
+                    {devis.delai_livraison_jours > 1 ? "s" : ""}
+                  </dd>
+                </div>
+              ) : null}
+              {typeof devis.acompte_pct === "number" ? (
+                <div className={styles.dlLigne}>
+                  <dt>Acompte</dt>
+                  <dd>{formaterPct(devis.acompte_pct)}</dd>
+                </div>
+              ) : null}
+            </dl>
           </div>
         ) : null}
 
-        {devis.conditions_paiement?.trim() ? (
-          <p>Conditions de paiement : {devis.conditions_paiement.trim()}</p>
+        {devis.notes ? (
+          <div className={styles.notes}>
+            <h3 className={styles.titreSection}>Notes</h3>
+            <p className={styles.notesTexte}>{devis.notes}</p>
+          </div>
         ) : null}
-        {typeof devis.delai_livraison_jours === "number" ? (
-          <p>
-            Délai de livraison : {devis.delai_livraison_jours} jour{devis.delai_livraison_jours > 1 ? "s" : ""} ouvrable
-            {devis.delai_livraison_jours > 1 ? "s" : ""}
-          </p>
-        ) : null}
-        {typeof devis.acompte_pct === "number" ? (
-          <p>Acompte : {formaterPct(devis.acompte_pct)}</p>
-        ) : null}
-
-        {devis.notes ? <p>{devis.notes}</p> : null}
         {devis.declined_reason ? (
           <p className="muted">Motif du refus : {devis.declined_reason}</p>
         ) : null}
 
         {contrat ? (
           <SuiviDossiers type="contract" ids={[contrat.id]}>
-            <p>
-              Contrat <strong>{contrat.number}</strong> signé par {contrat.signed_by_name} le{" "}
-              {jour(contrat.signed_at)}.
-            </p>
-            <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} lectureSeule={!peutGererSuivi} />
+            <div className={styles.carteDocument}>
+              <p className={styles.carteTitre}>
+                Contrat <strong>{contrat.number}</strong>
+              </p>
+              <p className={styles.carteLigne}>
+                Signé par {contrat.signed_by_name} le {jour(contrat.signed_at)}.
+              </p>
+              <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} lectureSeule={!peutGererSuivi} />
+            </div>
           </SuiviDossiers>
         ) : null}
 
         {factureEmise ? (
           <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
-            <p>
-              Facture de prestation <strong>{factureEmise.number}</strong> — {libelleFacturePrestation(factureEmise.status)}{" "}
-              ({montant(factureEmise.total_cents, factureEmise.currency)})
-              {factureEmise.due_at ? (
-                <>
-                  {" "}· échéance le {jour(factureEmise.due_at)}
-                  {new Date(factureEmise.due_at).getTime() < Date.now() ? " (échue)" : ""}
-                </>
-              ) : null}
-              {autresFacturesDuContrat > 0 ? <> · + {autresFacturesDuContrat} autres factures</> : null}.
-            </p>
-            <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} lectureSeule={!peutGererSuivi} />
+            <div className={styles.carteDocument}>
+              <p className={styles.carteTitre}>
+                Facture de prestation <strong>{factureEmise.number}</strong>
+              </p>
+              <p className={styles.carteLigne}>
+                {libelleFacturePrestation(factureEmise.status)} ({montant(factureEmise.total_cents, factureEmise.currency)})
+                {factureEmise.due_at ? (
+                  <>
+                    {" "}· échéance le {jour(factureEmise.due_at)}
+                    {new Date(factureEmise.due_at).getTime() < Date.now() ? " (échue)" : ""}
+                  </>
+                ) : null}
+                {autresFacturesDuContrat > 0 ? <> · + {autresFacturesDuContrat} autres factures</> : null}.
+              </p>
+              <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} lectureSeule={!peutGererSuivi} />
+            </div>
           </SuiviDossiers>
         ) : contrat ? (
           <p className="muted">
@@ -987,119 +1061,134 @@ function DevisDetail({
           </p>
         ) : null}
 
-        <div className={styles.actions}>
-          <Bouton
-            type="button"
-            variante="secondary"
-            chargement={occupe === "pdf"}
-            disabled={occupe !== null || lecturePerimee}
-            onClick={() => void telechargerPdf()}
-          >
-            {occupe === "pdf" ? "Téléchargement…" : "Télécharger le PDF"}
-          </Bouton>
+        {devis.status === "brouillon" ||
+        (devis.status === "accepte" && contrat && !factureEmise) ||
+        (factureEmise && factureEmise.status === "emise") ? (
+          <div className={styles.actionPrincipale}>
+            {devis.status === "brouillon" ? (
+              <Bouton
+                type="button"
+                disabled={lignes.length === 0 || occupe !== null || lecturePerimee || !peutGerer}
+                title={titreLectureSeuleAgence}
+                onClick={() => setConfirmer("envoyer")}
+              >
+                Envoyer au client
+              </Bouton>
+            ) : null}
 
-          {lienWhatsAppDevis ? (
-            <Bouton
-              variante="secondary"
-              href={lienWhatsAppDevis}
-              target="_blank"
-              rel="noreferrer noopener"
-              title="Ouvre la conversation WhatsApp avec le message du devis prêt à envoyer : joignez-y à la main le PDF téléchargé."
-            >
-              Envoyer par WhatsApp
-            </Bouton>
-          ) : (
+            {devis.status === "accepte" && contrat && !factureEmise ? (
+              <Bouton
+                type="button"
+                chargement={occupe === "facture"}
+                disabled={occupe !== null || lecturePerimee || !peutFacturer}
+                title={titreLectureSeuleFacturation}
+                onClick={() => setConfirmer("emettre-facture")}
+              >
+                {occupe === "facture" ? "Émission…" : "Émettre la facture"}
+              </Bouton>
+            ) : null}
+
+            {factureEmise && factureEmise.status === "emise" ? (
+              <Bouton
+                type="button"
+                chargement={occupe === "encaisser"}
+                disabled={occupe !== null || lecturePerimee || !peutFacturer}
+                title={titreLectureSeuleFacturation}
+                onClick={() => setConfirmer("encaisser")}
+              >
+                {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
+              </Bouton>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className={styles.zone}>
+          <h3 className={styles.zoneTitre}>Partager et copier</h3>
+          <div className={styles.actions}>
             <Bouton
               type="button"
               variante="secondary"
-              disabled
-              title="Aucun numéro de téléphone n’est connu pour ce devis : la conversation WhatsApp ne peut pas être ouverte."
+              chargement={occupe === "pdf"}
+              disabled={occupe !== null || lecturePerimee}
+              onClick={() => void telechargerPdf()}
             >
-              Envoyer par WhatsApp
+              {occupe === "pdf" ? "Téléchargement…" : "Télécharger le PDF"}
             </Bouton>
-          )}
 
-          <Bouton
-            type="button"
-            variante="secondary"
-            chargement={occupe === "dupliquer"}
-            disabled={lignes.length === 0 || occupe !== null || lecturePerimee || !peutGerer}
-            title={titreLectureSeuleAgence}
-            onClick={() => void dupliquerDevis()}
-          >
-            {occupe === "dupliquer" ? "Duplication…" : "Dupliquer"}
-          </Bouton>
+            {lienWhatsAppDevis ? (
+              <Bouton
+                variante="secondary"
+                href={lienWhatsAppDevis}
+                target="_blank"
+                rel="noreferrer noopener"
+                title="Ouvre la conversation WhatsApp avec le message du devis prêt à envoyer : joignez-y à la main le PDF téléchargé."
+              >
+                Envoyer par WhatsApp
+              </Bouton>
+            ) : (
+              <Bouton
+                type="button"
+                variante="secondary"
+                disabled
+                title="Aucun numéro de téléphone n’est connu pour ce devis : la conversation WhatsApp ne peut pas être ouverte."
+              >
+                Envoyer par WhatsApp
+              </Bouton>
+            )}
 
-          {devis.status === "brouillon" ? (
             <Bouton
               type="button"
+              variante="secondary"
+              chargement={occupe === "dupliquer"}
               disabled={lignes.length === 0 || occupe !== null || lecturePerimee || !peutGerer}
               title={titreLectureSeuleAgence}
-              onClick={() => setConfirmer("envoyer")}
+              onClick={() => void dupliquerDevis()}
             >
-              Envoyer au client
+              {occupe === "dupliquer" ? "Duplication…" : "Dupliquer"}
             </Bouton>
-          ) : null}
-
-          {devis.status === "envoye" ? (
-            <>
-              <Bouton type="button" disabled={occupe !== null || lecturePerimee || !peutGerer} title={titreLectureSeuleAgence} onClick={() => setConfirmer("decision")} variante="text">
-                {confirmer === "decision" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
-              </Bouton>
-            </>
-          ) : null}
-
-          {devis.status === "envoye" ? (
-            <Bouton
-              type="button"
-              variante="text"
-              chargement={occupe === "relance-devis"}
-              disabled={occupe !== null || lecturePerimee || !peutGerer}
-              title={titreLectureSeuleAgence}
-              onClick={() => setConfirmer("relance-devis")}
-            >
-              {occupe === "relance-devis" ? "Relance en cours…" : "Relancer"}
-            </Bouton>
-          ) : null}
-
-          {devis.status === "accepte" && contrat && !factureEmise ? (
-            <Bouton
-              type="button"
-              chargement={occupe === "facture"}
-              disabled={occupe !== null || lecturePerimee || !peutFacturer}
-              title={titreLectureSeuleFacturation}
-              onClick={() => setConfirmer("emettre-facture")}
-            >
-              {occupe === "facture" ? "Émission…" : "Émettre la facture"}
-            </Bouton>
-          ) : null}
-
-          {factureEmise && factureEmise.status === "emise" ? (
-            <Bouton
-              type="button"
-              variante="text"
-              chargement={occupe === "relance-facture"}
-              disabled={occupe !== null || lecturePerimee || !peutFacturer}
-              title={titreLectureSeuleFacturation}
-              onClick={() => setConfirmer("relance-facture")}
-            >
-              {occupe === "relance-facture" ? "Relance en cours…" : "Relancer"}
-            </Bouton>
-          ) : null}
-
-          {factureEmise && factureEmise.status === "emise" ? (
-            <Bouton
-              type="button"
-              chargement={occupe === "encaisser"}
-              disabled={occupe !== null || lecturePerimee || !peutFacturer}
-              title={titreLectureSeuleFacturation}
-              onClick={() => setConfirmer("encaisser")}
-            >
-              {occupe === "encaisser" ? "Enregistrement…" : "Enregistrer l’encaissement"}
-            </Bouton>
-          ) : null}
-
+          </div>
         </div>
+
+        {devis.status === "envoye" || (factureEmise && factureEmise.status === "emise") ? (
+          <div className={styles.zone}>
+            <h3 className={styles.zoneTitre}>Décision et relances</h3>
+            <div className={styles.actions}>
+              {devis.status === "envoye" ? (
+                <>
+                  <Bouton type="button" disabled={occupe !== null || lecturePerimee || !peutGerer} title={titreLectureSeuleAgence} onClick={() => setConfirmer("decision")} variante="secondary">
+                    {confirmer === "decision" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
+                  </Bouton>
+                </>
+              ) : null}
+
+              {devis.status === "envoye" ? (
+                <Bouton
+                  type="button"
+                  variante="secondary"
+                  chargement={occupe === "relance-devis"}
+                  disabled={occupe !== null || lecturePerimee || !peutGerer}
+                  title={titreLectureSeuleAgence}
+                  onClick={() => setConfirmer("relance-devis")}
+                >
+                  {occupe === "relance-devis" ? "Relance en cours…" : "Relancer le devis"}
+                </Bouton>
+              ) : null}
+
+              {factureEmise && factureEmise.status === "emise" ? (
+                <Bouton
+                  type="button"
+                  variante="secondary"
+                  chargement={occupe === "relance-facture"}
+                  disabled={occupe !== null || lecturePerimee || !peutFacturer}
+                  title={titreLectureSeuleFacturation}
+                  onClick={() => setConfirmer("relance-facture")}
+                >
+                  {occupe === "relance-facture" ? "Relance en cours…" : "Relancer la facture"}
+                </Bouton>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {confirmer === "envoyer" ? (
           <Confirmation

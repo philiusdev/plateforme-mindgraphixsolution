@@ -74,6 +74,36 @@ test("annulation step-up : message orange explicite aux sites envoyer et relance
   assert.match(relancer, /if \(estAnnulationStepUp\(reponse\)\) \{\s+ajouter\("orange", "Annulé : rien n’a été envoyé\."\)/);
 });
 
+test("tiroir redesign : demandeur du devis en en-tete, zones libellees, une action pleine, relances desambiguisees, totaux en dl", () => {
+  // Bloc demandeur : lu dans le devis (detail backend), replis defensifs,
+  // chaque champ affiche seulement quand il est renvoye.
+  assert.match(devis, /devis\.demande\?\.requester_name/);
+  assert.match(devis, /devis\.demande\?\.requester_email/);
+  assert.match(devis, /devis\.demande\?\.requester_phone/);
+  assert.match(devis, /className=\{styles\.titreSection\}>Demandeur<\/h3>/);
+  assert.match(devis, /<dt>E-mail<\/dt>/);
+
+  // Une seule zone d'action pleine (bouton primaire par defaut), puis les
+  // zones transmission et decision distinctes, libellees simplement.
+  assert.match(devis, /className=\{styles\.actionPrincipale\}/);
+  assert.match(devis, /<h3 className=\{styles\.zoneTitre\}>Partager et copier<\/h3>/);
+  assert.match(devis, /<h3 className=\{styles\.zoneTitre\}>Décision et relances<\/h3>/);
+
+  // Doublons « Relancer » desambiguises, aucun libelle bare ne subsiste.
+  assert.match(devis, /"Relancer le devis"/);
+  assert.match(devis, /"Relancer la facture"/);
+  assert.doesNotMatch(devis, /: "Relancer"/);
+
+  // Totaux et conditions en definition list, notes en zone separee.
+  assert.match(devis, /<h3 className=\{styles\.titreSection\}>Totaux et conditions<\/h3>\s*<dl className=\{styles\.dl\}>/);
+  assert.doesNotMatch(devis, /<p>Sous-total :/);
+  assert.match(devis, /className=\{styles\.notes\}/);
+  assert.match(devis, /<h3 className=\{styles\.titreSection\}>Notes<\/h3>/);
+
+  // Contrat et facture en cartes sobres.
+  assert.match(devis, /className=\{styles\.carteDocument\}/);
+});
+
 test("en-tete : Cree le si brouillon, Total TTC libelle sans double total, raison visible a 0 ligne, tiroir wide", () => {
   assert.match(devis, /status === "brouillon" \? `Créé le /);
   assert.match(devis, /Émis le /);

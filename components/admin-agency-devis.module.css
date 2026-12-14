@@ -50,6 +50,131 @@
 }
 
 /**
+ * Titres de sections du tiroir (demandeur, totaux, notes) et de zones
+ * d'action : petit libelle sobre, jamais une seconde hierarchie visuelle
+ * qui concurrencerait le titre du tiroir et l'action pleine.
+ */
+.titreSection,
+.zoneTitre {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.zoneTitre {
+  margin-bottom: 0;
+}
+
+.demandeur,
+.totaux {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Definitions alignees : le libelle garde sa colonne, la valeur suit en
+   chiffres tabulaires, y compris les conditions longues qui se replient. */
+.dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.dlLigne {
+  display: grid;
+  grid-template-columns: minmax(130px, 190px) 1fr;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+
+.dlLigne dt {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.dlLigne dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .dlLigne {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+}
+
+/* Notes du devis : zone de lecture distincte des conditions, qui vivent
+   dans la definition ci-dessus. Fond attenue, texte doux, rien d'autre. */
+.notes {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+
+.notesTexte {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Contrat et facture du devis : cartes sobres, titre puis ligne de detail. */
+.carteDocument {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.carteTitre {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.carteLigne {
+  margin: 0;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Une seule action pleine a la fois, selon le statut : pleine largeur
+   pour etre lue comme LA prochaine etape, sans cadre supplementaire. */
+.actionPrincipale {
+  display: flex;
+  flex-direction: column;
+}
+
+.actionPrincipale :global(.ui-bouton) {
+  width: 100%;
+}
+
+/* Zones d'action secondaires, separees par un filet : transmission d'un
+   cote, decision et relances de l'autre, jamais melangees a l'action pleine. */
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/**
  * Zone de saisie d'une decision.
  *
  * La raison du refus est obligatoire des que le refus est choisi, mais elle
