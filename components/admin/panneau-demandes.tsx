@@ -43,6 +43,7 @@ import { exporterListeCsv } from "./export-csv";
 import {
   bornerRecherche,
   libelleOnglet,
+  lireCompteurMessagesEnAttente,
   surtitreOnglet,
   ETIQUETTE_CATEGORIE_TICKET,
   ETIQUETTE_STATUT_DEVIS,
@@ -143,6 +144,55 @@ function CarteFile({
 function initialeDe(nom: string) {
   const premiere = nom.trim().charAt(0);
   return premiere ? premiere.toLocaleUpperCase("fr-FR") : "?";
+}
+
+/**
+ * Citation du message client dans le corps d'un `mailto:` : un « > » par
+ * ligne, comme une reponse de messagerie classique. Bornee : un tres long
+ * message exploserait l'URL (les navigateurs coupent vers 2 000 a 8 000
+ * caracteres) et le lien casserait au lieu d'ouvrir le brouillon.
+ */
+function citerMessage(message: string): string {
+  const borne = message.length > 1500 ? `${message.slice(0, 1500)}…` : message;
+  return borne.split("\n").map((ligne) => `> ${ligne}`).join("\n");
+}
+
+/**
+ * Lien de reponse par e-mail d'un devis : objet et corps pre-remplis, le
+ * corps rappelant la reference (demande recue le ..., au nom de ...) et
+ * citant le message du client, pour que la reponse parte du bon contexte
+ * sans rien recopier a la main.
+ */
+function lienMailDevis(devis: Lead): string {
+  const corps = [
+    `Bonjour ${devis.name},`,
+    "",
+    `Merci pour votre demande de devis reçue le ${displayDate(devis.created_at)}.`,
+    "",
+    "Votre message :",
+    citerMessage(devis.message),
+    "",
+    "Nous revenons vers vous très vite.",
+    "",
+    "L’équipe MindGraphix Solution",
+  ].join("\n");
+  return `mailto:${devis.email ?? ""}?subject=${encodeURIComponent("Votre demande de devis")}&body=${encodeURIComponent(corps)}`;
+}
+
+/** Meme reponse pre-remplie pour un ticket : reference = objet, site et date de creation. */
+function lienMailTicket(ticket: Ticket): string {
+  const corps = [
+    `Bonjour ${ticket.requester_name},`,
+    "",
+    `Concernant votre ticket « ${ticket.subject} » (${ticket.site_name}, reçu le ${displayDate(ticket.created_at)}) :`,
+    "",
+    citerMessage(ticket.message),
+    "",
+    "Nous revenons vers vous très vite.",
+    "",
+    "L’équipe MindGraphix Solution",
+  ].join("\n");
+  return `mailto:${ticket.requester_email}?subject=${encodeURIComponent(`Re : ${ticket.subject}`)}&body=${encodeURIComponent(corps)}`;
 }
 
 /**
@@ -403,6 +453,16 @@ export function PanneauDemandes({
     filtresTickets.q || filtresTickets.statut || filtresTickets.priorite
     || filtresTickets.attribution || siteTicket || filtresTickets.archive !== "actifs",
   );
+  // LA source des compteurs, la meme que le badge de navigation et
+  // l'accueil (`lireCompteurMessagesEnAttente`, `contrat.ts`) : les mesures
+  // absentes ou sans le droit du canal sont exclues, jamais comptees a
+  // zero, et `null` quand rien n'est mesure. L'en-tete et le KPI lisent
+  // cette seule valeur, plus aucune somme recopiee ici.
+  const messagesEnAttente = lireCompteurMessagesEnAttente({
+    open_tickets: peutVoirSupport ? openTickets : null,
+    open_leads: peutVoirSupport ? openLeads : null,
+    agency_waiting_replies: peutVoirAgence ? attenteReponseAgence : null,
+  });
   const effacerFiltresDevis = () => {
     onFiltresDevis({ q: "", statut: "", archive: "actifs" });
   };
@@ -682,19 +742,9 @@ export function PanneauDemandes({
       <EnTeteConsole
         surtitre={surtitreOnglet("support")}
         titre={libelleOnglet("support")}
-        compteur={(() => {
-          // Meme somme que le KPI « en attente » de cet ecran et le badge de
-          // navigation : les parties illisibles sont exclues, jamais comptees
-          // a zero, et rien ne s'affiche quand tout est inconnu ou a zero.
-          const parties = [
-            ...(peutVoirAgence && attenteReponseAgence !== null ? [attenteReponseAgence] : []),
-            ...(peutVoirSupport && openLeads !== null ? [openLeads] : []),
-            ...(peutVoirSupport && openTickets !== null ? [openTickets] : []),
-          ];
-          if (parties.length === 0) return undefined;
-          const total = parties.reduce((somme, partie) => somme + partie, 0);
-          return total > 0 ? compter(total, "message client en attente", "messages clients en attente") : undefined;
-        })()}
+        compteur={messagesEnAttente !== null && messagesEnAttente > 0
+          ? compter(messagesEnAttente, "message client en attente", "messages clients en attente")
+          : undefined}
         description="Les demandes des clients au même endroit : les demandes d’agence, avec la réponse dans la conversation ; les tickets et les devis du site vitrine, dont la réponse se fait par e-mail — l’adresse du client est affichée sur chaque ligne. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
       />
       {selectionRecherche ? (
@@ -745,25 +795,10 @@ export function PanneauDemandes({
         ) : null}
         <KpiConsole
           icone="horloge"
-          ton={
-            (peutVoirSupport && openLeads !== null && openLeads > 0)
-            || (peutVoirSupport && openTickets !== null && openTickets > 0)
-            || (peutVoirAgence && attenteReponseAgence !== null && attenteReponseAgence > 0)
-              ? "orange"
-              : "vert"
-          }
+          ton={messagesEnAttente !== null && messagesEnAttente > 0 ? "orange" : "vert"}
           libelle="Messages clients en attente"
-          valeur={(() => {
-            // Meme definition que le badge de navigation et l'accueil : une
-            // mesure absente est exclue, jamais comptee comme zero.
-            const parties = [
-              ...(peutVoirSupport && openLeads !== null ? [openLeads] : []),
-              ...(peutVoirSupport && openTickets !== null ? [openTickets] : []),
-              ...(peutVoirAgence && attenteReponseAgence !== null ? [attenteReponseAgence] : []),
-            ];
-            return parties.length ? nombre(parties.reduce((total, partie) => total + partie, 0)) : "—";
-          })()}
-          note="tickets, devis vitrine et demandes d’agence confondus"
+          valeur={messagesEnAttente !== null ? nombre(messagesEnAttente) : "—"}
+          note="tickets, devis vitrine et demandes d’agence"
         />
       </GrilleKpi>
       {/* La recherche vit dans chaque file, pas dans la barre du haut :
@@ -858,7 +893,7 @@ export function PanneauDemandes({
               </p>
               <div className={styles.filtresBoite} aria-label="Filtres des demandes de devis">
                 <label className={styles.champ}>
-                  <span>Afficher</span>
+                  <span>Archives</span>
                   <select
                     value={filtresDevis.archive}
                     disabled={chargement}
@@ -1065,7 +1100,7 @@ export function PanneauDemandes({
               {devis.email ? (
                 <a
                   className="ui-bouton-fantome"
-                  href={`mailto:${devis.email}?subject=${encodeURIComponent("Votre demande de devis")}`}
+                  href={lienMailDevis(devis)}
                 >
                   Écrire au client : {devis.email}
                 </a>
@@ -1393,7 +1428,7 @@ export function PanneauDemandes({
               </p>
               <a
                 className="ui-bouton-fantome"
-                href={`mailto:${ticket.requester_email}?subject=${encodeURIComponent(`Re : ${ticket.subject}`)}`}
+                href={lienMailTicket(ticket)}
               >
                 Écrire au client : {ticket.requester_email}
               </a>

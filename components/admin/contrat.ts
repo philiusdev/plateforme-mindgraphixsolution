@@ -216,8 +216,10 @@ export type Mesures = {
  * tronque. Zero explicite : zero, que l'appelant traite comme « rien a
  * signaler » au meme titre que les autres compteurs.
  */
-export function lireCompteurAttenteReponse(mesures: Mesures | null | undefined): number | null {
-  const valeur = (mesures as Mesures | null | undefined)?.agency_waiting_replies;
+export function lireCompteurAttenteReponse(
+  mesures: Pick<Mesures, "agency_waiting_replies"> | null | undefined,
+): number | null {
+  const valeur = mesures?.agency_waiting_replies;
   if (typeof valeur !== "number" || !Number.isFinite(valeur) || valeur < 0) return null;
   return Math.trunc(valeur);
 }
@@ -234,7 +236,9 @@ export function lireCompteurAttenteReponse(mesures: Mesures | null | undefined):
  * Avant ce lot, le badge Messages ignorait les demandes d'agence et pouvait
  * donc afficher zero pendant que des clients attendaient une reponse.
  */
-export function lireCompteurMessagesEnAttente(mesures: Mesures | null | undefined): number | null {
+export function lireCompteurMessagesEnAttente(
+  mesures: Pick<Mesures, "open_tickets" | "open_leads" | "agency_waiting_replies"> | null | undefined,
+): number | null {
   if (!mesures) return null;
   const parties: number[] = [];
   for (const valeur of [mesures.open_tickets, mesures.open_leads]) {

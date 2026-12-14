@@ -152,7 +152,16 @@ export function MessagesDemandeAdmin({
 
   async function envoyer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const texte = contenu.replace(/\s+/g, " ").trim();
+    // Meme normalisation multiligne que `texteSaisi` cote serveur
+    // (`lib/agency-validation.ts`) : les espaces horizontaux se replient,
+    // les retours de ligne saisis (Maj+Entree) survivent. Le backend
+    // (`contenu: trim().max(2000)` des deux routes messages) ne touche
+    // qu'aux bords : aplatir entierement detruisait la mise en forme.
+    const texte = contenu
+      .replace(/[^\S\r\n]+/g, " ")
+      .replace(/[ \t]*\r?\n[ \t]*/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
     if (!texte || envoi) return;
     setEnvoi(true);
     setErreur(null);

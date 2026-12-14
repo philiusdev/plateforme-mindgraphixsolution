@@ -1799,10 +1799,20 @@ export function AdminAgencyRequests({
   const aTraiterVide = filtres.archive !== "archives" && onglet === "a_traiter" && !pageVide && aTraiter.length === 0;
   // La demande affichee a droite : le choix de l'agent, sinon la demande
   // epinglee depuis la cloche ou la recherche quand elle est dans la page.
+  // File filtree « client en attente » (arrivee depuis l'accueil par le
+  // nonce, ou case cochee a la main) : la premiere conversation ou le
+  // client attend une reponse s'ouvre d'elle-meme — son fil se charge
+  // (`actif`), marque les messages comme lus et rend la main prete a
+  // repondre, sans clic supplementaire. Apres l'envoi confirme, la file
+  // relue n'attend plus de reponse sur cette demande : la suivante prend
+  // sa place automatiquement.
   const selectionIdEffective =
     (selectionId && visibles.some((demande) => demande.id === selectionId) ? selectionId : null)
     ?? (demandeRechercheId && visibles.some((demande) => demande.id === demandeRechercheId) ? demandeRechercheId : null)
-    ?? (demandeEpinglee && visibles.some((demande) => demande.id === demandeEpinglee.id) ? demandeEpinglee.id : null);
+    ?? (demandeEpinglee && visibles.some((demande) => demande.id === demandeEpinglee.id) ? demandeEpinglee.id : null)
+    ?? (filtres.clientAttendReponse
+      ? visibles.find((demande) => demande.client_attend_reponse === true)?.id ?? null
+      : null);
   // Ce qui reste ailleurs. Ce n'est plus une troncature : la pagination va
   // chercher le reste, et c'est ce qu'il faut dire.
   const autresPages = pageAffichee ? Math.max(0, pagination.total - demandes.length) : 0;
@@ -2317,7 +2327,7 @@ export function AdminAgencyRequests({
             À traiter ({nombre(aTraiter.length)} sur cette page)
           </Bouton>
           <Bouton type="button" className={onglet === "toutes" ? "active" : ""} aria-pressed={onglet === "toutes"} onClick={() => setOnglet("toutes")}>
-            Toutes ({nombre(triees.length)} sur cette page)
+            Toutes les demandes ({nombre(triees.length)} sur cette page)
           </Bouton>
         </div>
       ) : null}

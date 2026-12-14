@@ -85,3 +85,64 @@ test("L2 : le clic sur une ligne en attente de reponse ouvre son fil (ouvertAuMo
     /ouvertAuMontage=\{demandeRechercheId === demande\.id \|\| \(demande\.client_attend_reponse === true && demande\.id === selectionIdEffective\)\}/,
   );
 });
+
+test("L7 : l'envoi preserve les retours de ligne, comme la validation serveur (trim().max(2000), \n acceptes)", () => {
+  const blocEnvoyer = messages.slice(
+    messages.indexOf("async function envoyer"),
+    messages.indexOf("const idErreur"),
+  );
+  // Plus d'aplatissement total des espaces : seuls les espaces horizontaux
+  // se replient, les sauts de ligne saisis (Maj+Entree) survivent, bornes
+  // comprises — meme normalisation multiligne que `texteSaisi` cote serveur.
+  assert.doesNotMatch(blocEnvoyer, /replace\(\/\\s\+/);
+  assert.match(blocEnvoyer, /\.replace\(\/\[\^\\S\\r\\n\]\+\/g, " "\)/);
+  assert.match(blocEnvoyer, /\.replace\(\/\[ \\t\]\*\\r\?\\n\[ \\t\]\*\/g, "\\n"\)/);
+  assert.match(blocEnvoyer, /\.replace\(\/\\n\{3,\}\/g, "\\n\\n"\)/);
+  // L'affichage sait deja les rendre : la bulle garde les lignes telles quelles.
+  const css = lire("../components/admin-agency-requests.module.css");
+  assert.match(css, /\.messageTexte \{[^}]*white-space: pre-wrap;/);
+});
+
+test("L8 : mailto devis/tickets avec corps pre-rempli (reference + message cite), pas le sujet seul", () => {
+  assert.match(panneau, /function citerMessage\(message: string\): string \{/);
+  assert.match(panneau, /function lienMailDevis\(devis: Lead\): string \{/);
+  assert.match(panneau, /function lienMailTicket\(ticket: Ticket\): string \{/);
+  assert.match(panneau, /&body=\$\{encodeURIComponent\(corps\)\}/);
+  // La reference et le message cite vivent dans le corps construit.
+  assert.match(panneau, /demande de devis reçue le \$\{displayDate\(devis\.created_at\)\}/);
+  assert.match(panneau, /ticket « \$\{ticket\.subject\} » \(\$\{ticket\.site_name\}, reçu le \$\{displayDate\(ticket\.created_at\)\}\)/);
+  assert.match(panneau, /href=\{lienMailDevis\(devis\)\}/);
+  assert.match(panneau, /href=\{lienMailTicket\(ticket\)\}/);
+  // L'ancien lien s'arretait au sujet (backtick fermant juste apres) ;
+  // les nouveaux helpers enchainent sur `&body=`.
+  assert.doesNotMatch(panneau, /encodeURIComponent\("Votre demande de devis"\)`\}/);
+  assert.doesNotMatch(panneau, /encodeURIComponent\(`Re : \$\{ticket\.subject\}`\)`\}/);
+});
+
+test("L9 : file « client en attente de reponse » — la premiere conversation en attente s'ouvre d'elle-meme", () => {
+  // Dernier cran de la derivation de selection : filtreur « en attente »
+  // actif (nonce de l'accueil ou case cochee), aucune conversation choisie
+  // ni epinglee visible → la premiere ligne ou le client attend sa reponse
+  // devient la selection, donc `actif` charge son fil sans clic.
+  assert.match(
+    demandes,
+    /\?\? \(filtres\.clientAttendReponse\s*\n\s*\? visibles\.find\(\(demande\) => demande\.client_attend_reponse === true\)\?\.id \?\? null\s*\n\s*: null\);/,
+  );
+});
+
+test("L10 : panneau — en-tete et KPI sur la source unique, textes « confondus »/« Toutes » nettoyes", () => {
+  assert.match(
+    panneau,
+    /const messagesEnAttente = lireCompteurMessagesEnAttente\(\{\s*open_tickets: peutVoirSupport \? openTickets : null,\s*open_leads: peutVoirSupport \? openLeads : null,\s*agency_waiting_replies: peutVoirAgence \? attenteReponseAgence : null,\s*\}\);/,
+  );
+  assert.match(panneau, /compter\(messagesEnAttente, "message client en attente", "messages clients en attente"\)/);
+  assert.match(panneau, /valeur=\{messagesEnAttente !== null \? nombre\(messagesEnAttente\) : "—"\}/);
+  // Plus aucune somme de parties recopiee dans le panneau.
+  assert.doesNotMatch(panneau, /parties\.reduce/);
+  assert.doesNotMatch(panneau, /confondus/);
+  assert.match(panneau, /note="tickets, devis vitrine et demandes d’agence"/);
+  // Les trois canaux nomment l'archive pareil.
+  assert.match(panneau, /<span>Archives<\/span>\s*<select\s*value=\{filtresDevis\.archive\}/);
+  assert.doesNotMatch(demandes, />\s*Toutes \(\{nombre/);
+  assert.match(demandes, /Toutes les demandes \(\{nombre\(triees\.length\)\} sur cette page\)/);
+});
