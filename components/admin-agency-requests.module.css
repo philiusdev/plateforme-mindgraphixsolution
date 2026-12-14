@@ -282,6 +282,12 @@
   color: var(--muted);
 }
 
+/* Action primaire de la carte : pleine largeur, les autres restent en texte. */
+.actionPrimaire {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
 /*
  * Le fil de conversation, dans le langage du chat vitrine : puits au fond,
  * bulle du client blanche bordee a gauche, bulle de l'agence teinte orange

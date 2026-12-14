@@ -454,8 +454,14 @@ function raisonCreationDevis(demande: Demande): string | null {
   if (demande.formation_initiale_incluse) {
     return "Créer un devis est indisponible : la formation initiale est incluse.";
   }
+  if (demande.devis_statut === "envoye") {
+    return "Créer un devis est indisponible : un devis est déjà envoyé pour cette demande. Retrouvez-le dans le panneau des devis.";
+  }
+  if (demande.devis_statut === "brouillon") {
+    return "Créer un devis est indisponible : un brouillon existe déjà pour cette demande. Envoyez-le depuis le panneau des devis.";
+  }
   if (demande.status === "en_cours") {
-    return "Créer un devis est indisponible : la demande est déjà en cours.";
+    return "Créer un devis est indisponible : la demande est déjà en cours. Envoyez le devis depuis le panneau des devis.";
   }
   return null;
 }
@@ -1000,11 +1006,11 @@ function BlocConfirmation({
       ) : null}
 
       <div className="tenant-row">
-        <Bouton type="submit" disabled={bloque}>
+        <Bouton type="submit">
           Vérifier et continuer
         </Bouton>
         <Bouton variante="text" type="button" onClick={onAnnuler}>
-          Annuler
+          Fermer
         </Bouton>
       </div>
     </form>
@@ -1351,11 +1357,11 @@ function FormulaireDevis({
       </div>
 
       <div className="tenant-row">
-        <Bouton type="submit" disabled={bloque}>
+        <Bouton type="submit">
           Vérifier et continuer
         </Bouton>
         <Bouton variante="text" type="button" onClick={onAnnuler}>
-          Annuler
+          Fermer
         </Bouton>
       </div>
     </form>
@@ -1883,7 +1889,6 @@ export function AdminAgencyRequests({
   async function appliquer(demande: Demande, saisie: Saisie) {
     const action = saisie.action;
     setEnCours(demande.id);
-    setFormulaire(null);
 
     const note = saisie.note.trim();
     // L'API accepte jusqu'a cinquante identifiants par appel ; cet ecran n'en
@@ -1894,8 +1899,13 @@ export function AdminAgencyRequests({
     if (action === "annuler" && note) corps.motif = note;
 
     try {
-      // Annulation silencieuse : le formulaire reste possible à reprendre plus tard.
-      if (!(await envoyer(corps))) return;
+      // Abandon du code personnel : rien n'est ecrit, le formulaire reste
+      // ouvert avec sa saisie, comme le fil de messages de la demande.
+      if (!(await envoyer(corps))) {
+        ajouter("orange", "Code personnel non saisi : rien n’a été enregistré, votre saisie est conservée. Vous pouvez réessayer ou fermer le formulaire.");
+        return;
+      }
+      setFormulaire(null);
       // Les actions accepter, mettre_en_cours, marquer_payee et
       // livrer ne portent pas de texte libre. La note de l'agent part donc en
       // evenement separe, pour ne jamais etre saisie puis jetee en silence.
@@ -1953,7 +1963,6 @@ export function AdminAgencyRequests({
       return;
     }
     setEnCours(demande.id);
-    setFormulaireDevis(null);
 
     let devisCree: { id: string; number: string } | null = null;
     try {
@@ -1962,8 +1971,12 @@ export function AdminAgencyRequests({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(construit.corps),
       });
-      // Échap : aucun code saisi, aucune écriture, aucun message.
-      if (estAnnulationStepUp(reponse)) return;
+      // Abandon du code personnel : aucun devis cree, le formulaire reste
+      // ouvert avec sa saisie, comme le fil de messages de la demande.
+      if (estAnnulationStepUp(reponse)) {
+        ajouter("orange", "Code personnel non saisi : aucun devis n’a été créé, votre saisie est conservée. Vous pouvez réessayer ou fermer le formulaire.");
+        return;
+      }
       const resultat = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
       if (!reponse.ok) {
         const messageServeur = typeof resultat?.error === "string" && resultat.error.trim() ? resultat.error : null;
@@ -1980,6 +1993,8 @@ export function AdminAgencyRequests({
         throw new ErreurApi("forme", "La création a réussi sans renvoyer le devis créé : actualisez la liste des devis avant toute nouvelle action.");
       }
       devisCree = { id, number: numero || "DEV-…" };
+      // Le devis existe : la saisie a abouti, le formulaire peut se fermer.
+      setFormulaireDevis(null);
 
       // La demande porte le montant du devis cree : meme total, jamais un
       // second montant saisi. L'echeance eventuelle suit la regle historique
@@ -2456,10 +2471,22 @@ export function AdminAgencyRequests({
             const saisieDevis = formulaireDevis?.demandeId === demande.id ? formulaireDevis : null;
             const ouvert = ouverts[demande.id] === true;
             const suivi = suivis[demande.id];
-            const enAttente = enCours === demande.id;
             const indisponible = ouvert && demande.evenements === null && suivi === "indisponible";
             const identifiantMotif = `motif-blocage-${demande.id}`;
-            const autreActionEnCours = enTraitement && !enAttente;
+            const peutMarquerPayee = payante && !demande.is_paid && !demande.formation_initiale_incluse && (ouverte || demande.status === "livree");
+            const sansDevisPourMiseEnCours = demande.status === "nouvelle" && demande.quoted_price_cents === null && !demande.formation_initiale_incluse;
+            // Une seule action primaire pleine largeur selon le statut ; les
+            // autres restent secondaires, handlers inchanges.
+            const primaire =
+              demande.status === "nouvelle" && raisonDevis === null
+                ? "creer"
+                : demande.status === "en_attente_client" && demande.devis_statut === "envoye"
+                  ? "accepter"
+                  : peutMarquerPayee
+                    ? "marquer_payee"
+                    : demande.status === "en_cours" && livrable && (demande.is_paid || !payante)
+                      ? "livrer"
+                      : null;
 
             return (
               <div className="record" key={demande.id} hidden={demande.id !== selectionIdEffective}>
@@ -2523,51 +2550,42 @@ export function AdminAgencyRequests({
                   </p>
                 ) : (
                   <div className="actions">
-                    {close ? <span className="muted">Demande close : plus aucune transition possible.</span> : null}
-                    {(demande.status === "nouvelle" || demande.status === "en_attente_client") && !demande.formation_initiale_incluse ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaireDevis(demande)}>
+                    {close ? <span className="muted">{peutMarquerPayee ? "Demande livrée : seul l’enregistrement du paiement reste possible." : "Demande close : plus aucune transition possible."}</span> : null}
+                    {(demande.status === "nouvelle" || demande.status === "en_attente_client") && raisonDevis === null ? (
+                      <Bouton variante={primaire === "creer" ? "primary" : "text"} className={primaire === "creer" ? styles.actionPrimaire : undefined} type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaireDevis(demande)}>
                         Créer un devis
                       </Bouton>
                     ) : raisonDevis ? (
                       <span className="muted">{raisonDevis}</span>
                     ) : null}
-                    {demande.status === "en_attente_client" && demande.quoted_price_cents !== null && (demande.devis_statut === null || demande.devis_statut === "envoye") ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
+                    {demande.status === "en_attente_client" && (demande.devis_statut === "envoye" || demande.quoted_price_cents !== null) ? (
+                      <Bouton variante={primaire === "accepter" ? "primary" : "text"} className={primaire === "accepter" ? styles.actionPrimaire : undefined} type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
                         {LIBELLE_ACTION.accepter}
                       </Bouton>
                     ) : null}
                     {demande.status === "nouvelle" ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
+                      <Bouton variante="text" type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "mettre_en_cours")}>
                         {LIBELLE_ACTION.mettre_en_cours}
                       </Bouton>
                     ) : null}
-                    {payante && !demande.is_paid && (ouverte || demande.status === "livree") ? (
-                      <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
+                    {peutMarquerPayee ? (
+                      <Bouton variante={primaire === "marquer_payee" ? "primary" : "text"} className={primaire === "marquer_payee" ? styles.actionPrimaire : undefined} type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "marquer_payee")}>
                         {LIBELLE_ACTION.marquer_payee}
                       </Bouton>
                     ) : null}
                     {ouverte ? (
-                      <>
-                        <Bouton
-                          variante="text"
-                          type="button"
-                          // Le blocage est annonce avant le clic, pas apres : un
-                          // agent qui ne comprend pas la regle la contourne.
-                          disabled={autreActionEnCours || !peutGerer || !livrable}
-                          title={!peutGerer ? titreLectureSeule : livrable ? undefined : motif ?? undefined}
-                          aria-describedby={livrable ? undefined : identifiantMotif}
-                          onClick={() => ouvrirFormulaire(demande, "livrer")}>
-                          {LIBELLE_ACTION.livrer}
-                        </Bouton>
-                        {demande.devis_statut === null || demande.devis_statut === "envoye" ? (
-                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "refuser")}>
-                          {LIBELLE_ACTION.refuser}
-                        </Bouton>
-                        ) : null}
-                        <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "annuler")}>
-                          {LIBELLE_ACTION.annuler}
-                        </Bouton>
-                      </>
+                      <Bouton
+                        variante={primaire === "livrer" ? "primary" : "text"}
+                        className={primaire === "livrer" ? styles.actionPrimaire : undefined}
+                        type="button"
+                        // Le blocage est annonce avant le clic, pas apres : un
+                        // agent qui ne comprend pas la regle la contourne.
+                        disabled={enTraitement || !peutGerer || !livrable}
+                        title={!peutGerer ? titreLectureSeule : livrable ? undefined : motif ?? undefined}
+                        aria-describedby={livrable ? undefined : identifiantMotif}
+                        onClick={() => ouvrirFormulaire(demande, "livrer")}>
+                        {LIBELLE_ACTION.livrer}
+                      </Bouton>
                     ) : null}
                     <Bouton
                       variante="text"
@@ -2579,8 +2597,25 @@ export function AdminAgencyRequests({
                     </Bouton>
                   </div>
                 )}
+                {sansDevisPourMiseEnCours && statutConnu(demande.status) ? (
+                  <p className="notice warning">
+                    Mettre en cours sans devis bloque la création d’un devis depuis cette demande : sans devis, envoyez le devis depuis le panneau des devis.
+                  </p>
+                ) : null}
 
                 <div className="actions">
+                  {statutConnu(demande.status) && ouverte ? (
+                    <>
+                      {demande.devis_statut === null || demande.devis_statut === "envoye" ? (
+                      <Bouton variante="text" danger type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "refuser")}>
+                        {demande.devis_statut === "envoye" ? "Refuser le devis" : "Refuser la demande"}
+                      </Bouton>
+                      ) : null}
+                      <Bouton variante="text" danger type="button" disabled={enTraitement || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "annuler")}>
+                        Annuler la demande
+                      </Bouton>
+                    </>
+                  ) : null}
                   <Bouton
                     variante="text"
                     type="button"

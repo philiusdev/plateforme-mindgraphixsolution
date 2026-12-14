@@ -112,7 +112,7 @@ test("demandes : transitions et archivage desactives avec raison sans agency.man
   for (const action of ["accepter", "mettre_en_cours", "marquer_payee", "refuser", "annuler"]) {
     assert.match(
       demandes,
-      new RegExp(`disabled=\\{autreActionEnCours \\|\\| !peutGerer\\} title=\\{titreLectureSeule\\} onClick=\\{\\(\\) => ouvrirFormulaire\\(demande, "${action}"\\)\\}`),
+      new RegExp(`disabled=\\{enTraitement \\|\\| !peutGerer\\} title=\\{titreLectureSeule\\} onClick=\\{\\(\\) => ouvrirFormulaire\\(demande, "${action}"\\)\\}`),
       `bouton ${action}`,
     );
   }
@@ -121,9 +121,9 @@ test("demandes : transitions et archivage desactives avec raison sans agency.man
   assert.doesNotMatch(demandes, /ouvrirFormulaire\(demande, "chiffrer"\)/);
   assert.match(
     demandes,
-    /disabled=\{autreActionEnCours \|\| !peutGerer\} title=\{titreLectureSeule\} onClick=\{\(\) => ouvrirFormulaireDevis\(demande\)\}>\s*Créer un devis/,
+    /disabled=\{enTraitement \|\| !peutGerer\} title=\{titreLectureSeule\} onClick=\{\(\) => ouvrirFormulaireDevis\(demande\)\}>\s*Créer un devis/,
   );
-  assert.match(demandes, /disabled=\{autreActionEnCours \|\| !peutGerer \|\| !livrable\}/);
+  assert.match(demandes, /disabled=\{enTraitement \|\| !peutGerer \|\| !livrable\}/);
   assert.match(demandes, /disabled=\{enTraitement \|\| !peutGerer\}\s*\n\s*title=\{titreLectureSeule\}/);
   assert.match(demandes, /<MessagesDemandeAdmin demandeId=\{demande\.id\} reference=\{demande\.reference\} peutGerer=\{peutGerer\} ouvertAuMontage=\{demandeRechercheId === demande\.id \|\| \(demande\.client_attend_reponse === true && demande\.id === selectionIdEffective\)\} onMessagesActualises=\{relancerApresMessages\} \/>/);
   assert.match(demandes, /lectureSeule=\{!peutGererSuivi\}/);
