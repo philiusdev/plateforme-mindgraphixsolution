@@ -151,12 +151,12 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
     const compte = etat.comptes.find((ligne) => ligne.id === id);
     return compte
       ? `@${compte.team_slug ?? compte.account_login} (${compte.admin_email})`
-      : provider === "github" ? "jeton GitHub de la plateforme" : "jeton Vercel de la plateforme";
+      : provider === "github" ? "clé d’accès GitHub de la console" : "clé d’accès Vercel de la console";
   };
 
   const avertissementMode = mode === "unique"
     ? "Activer le compte unique fait de ce compte le compte de l’entreprise : il servira pour les nouvelles créations et pour les projets non rattachés à un compte personnel. Les autres administrateurs garderont l’usage de leurs comptes personnels pour leurs propres projets."
-    : "Revenir aux comptes individuels fait que chaque administrateur publie uniquement avec son propre compte (ou les jetons serveur de la plateforme).";
+    : "Revenir aux comptes individuels fait que chaque administrateur publie uniquement avec son propre compte (ou les clés d’accès gardées dans la console).";
 
   function demanderEnregistrement(event: FormEvent) {
     event.preventDefault();
@@ -206,7 +206,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
               <label htmlFor="mode-compte-github">
                 Compte GitHub unique
                 <select id="mode-compte-github" value={github} aria-invalid={erreur !== null} aria-describedby={erreur !== null ? "mode-erreur" : undefined} onChange={(event) => setGithub(event.target.value)}>
-                  <option value="">Jeton de la plateforme (MGS_GITHUB_TOKEN)</option>
+                  <option value="">Clé d’accès de la console (MGS_GITHUB_TOKEN)</option>
                   {comptes("github").map((compte) => (
                     <option key={compte.id} value={compte.id}>@{compte.account_login} · {compte.admin_email}</option>
                   ))}
@@ -215,7 +215,7 @@ function ReglageModePublication({ etat, onChange }: { etat: EtatComptes; onChang
               <label htmlFor="mode-compte-vercel">
                 Compte Vercel unique
                 <select id="mode-compte-vercel" value={vercel} aria-invalid={erreur !== null} aria-describedby={erreur !== null ? "mode-erreur" : undefined} onChange={(event) => setVercel(event.target.value)}>
-                  <option value="">Jeton de la plateforme (MGS_VERCEL_TOKEN)</option>
+                  <option value="">Clé d’accès de la console (MGS_VERCEL_TOKEN)</option>
                   {comptes("vercel").map((compte) => (
                     <option key={compte.id} value={compte.id}>{compte.team_slug ?? `@${compte.account_login}`} · {compte.admin_email}</option>
                   ))}
@@ -318,15 +318,15 @@ function CarteCompte({
       } | null;
       const etat = typeof payload?.etat === "string" ? payload.etat : null;
       if (response.ok && etat === "verifie" && payload?.compte) {
-        setVerification({ enCours: false, ton: "succes", message: "Jeton valide : le fournisseur confirme l’accès. La date de vérification a été mise à jour." });
+        setVerification({ enCours: false, ton: "succes", message: "Clé valide : le fournisseur confirme l’accès. La date de vérification a été mise à jour." });
         onCompteEnregistre(payload.compte);
         return;
       }
       if (etat === "invalide") {
         const message = typeof payload?.message === "string"
           ? payload.message
-          : "Le fournisseur refuse ce jeton. Remplacez-le par un jeton valide.";
-        setVerification({ enCours: false, ton: "erreur", message: `${message} Remplacez le jeton pour rétablir l’accès.` });
+          : "Le fournisseur refuse cette clé. Remplacez-la par une clé valide.";
+        setVerification({ enCours: false, ton: "erreur", message: `${message} Remplacez la clé pour rétablir l’accès.` });
         return;
       }
       const erreurPayload = typeof payload?.error === "string" ? payload.error : null;
@@ -392,7 +392,7 @@ function CarteCompte({
           {provider === "vercel" && (
             <div><dt>Équipe</dt><dd>{compte.team_slug ?? "Compte personnel (sans équipe)"}</dd></div>
           )}
-          <div><dt>Jeton</dt><dd><code>{compte.token_apercu}</code> · chiffré côté serveur (jamais affiché)</dd></div>
+          <div><dt>Clé d’accès</dt><dd><code>{compte.token_apercu}</code> · gardée chiffrée côté serveur (jamais affichée)</dd></div>
           <div><dt>Enregistré le</dt><dd>{dateCourte(compte.connected_at)}</dd></div>
           <div><dt>Vérifié le</dt><dd>{compte.verified_at ? dateCourte(compte.verified_at) : "jamais"}</dd></div>
           <div><dt>Partage</dt><dd>{compte.shared ? "Visible et modifiable par les administrateurs autorisés" : "Privé"}</dd></div>
@@ -400,7 +400,7 @@ function CarteCompte({
         </dl>
       ) : (
         <p className="muted">
-          Aucun jeton enregistré. {provider === "github"
+          Aucune clé d’accès enregistrée. {provider === "github"
             ? "Reliez votre compte pour afficher vos dépôts et publier vos nouveaux projets chez vous."
             : "Reliez votre compte pour afficher vos projets et y déployer vos nouveaux sites."}
         </p>
@@ -413,7 +413,7 @@ function CarteCompte({
       )}
       {erreur && <p className="notice error" role="alert">{erreur}</p>}
       {etat.peut_gerer_mode && etat.mode?.mode === "unique" && (
-        <p className="muted">Compte unique activé : il servira pour les nouvelles créations, les projets non rattachés utilisent les jetons serveur de la plateforme.</p>
+        <p className="muted">Compte unique activé : il servira pour les nouvelles créations, les projets non rattachés utilisent les clés d’accès gardées dans la console.</p>
       )}
       {etat.peut_connecter && !etat.chiffrement_disponible && (
         <p className="notice warning">MGS_COMPTES_FOURNISSEURS_CLE manque côté serveur : la connexion est désactivée.</p>
@@ -434,7 +434,7 @@ function CarteCompte({
             </>
           )}
           <button type="button" className="ui-bouton-fantome" disabled={occupe} onClick={basculerFormulaire}>
-            {formulaire ? "Annuler" : compte ? "Remplacer le jeton" : `Connecter ${NOM_FOURNISSEUR[provider]}`}
+            {formulaire ? "Annuler" : compte ? "Remplacer la clé d’accès" : `Connecter ${NOM_FOURNISSEUR[provider]}`}
           </button>
         </div>
       )}
@@ -449,10 +449,10 @@ function CarteCompte({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Créer un jeton {NOM_FOURNISSEUR[provider]} dans un nouvel onglet
+            Créer une clé d’accès {NOM_FOURNISSEUR[provider]} dans un nouvel onglet
           </a>
           <label>
-            Jeton d’accès personnel {NOM_FOURNISSEUR[provider]}
+            Clé d’accès personnelle {NOM_FOURNISSEUR[provider]}
             <input
               type="password"
               autoComplete="off"
@@ -467,9 +467,9 @@ function CarteCompte({
           <small className="muted">
             {provider === "github"
               ? "Choisissez les dépôts concernés et les droits nécessaires : Metadata (lecture), Contents et Pull requests (lecture/écriture). Administration (écriture) permet aussi de créer un dépôt depuis un modèle et de supprimer un dépôt."
-              : "Créez un jeton dans Account Settings > Tokens. Laissez l’équipe vide pour un compte personnel ; renseignez team_… pour un compte d’équipe."}
+              : "Créez une clé d’accès dans Account Settings > Tokens. Laissez l’équipe vide pour un compte personnel ; renseignez team_… pour un compte d’équipe."}
           </small>
-          <small className="muted">Le jeton est vérifié puis chiffré côté serveur ; il n’est jamais renvoyé ni affiché à nouveau.</small>
+          <small className="muted">La clé est vérifiée puis gardée chiffrée côté serveur ; elle n’est jamais réaffichée.</small>
           {provider === "vercel" && (
             <label>
               Identifiant d’équipe Vercel (facultatif)
@@ -488,7 +488,7 @@ function CarteCompte({
       <Confirmation
         ouvert={confirmationDeconnexionOuverte}
         titre={`Déconnecter votre compte ${NOM_FOURNISSEUR[provider]} ?`}
-        description={avertissementDeconnexion.trim() || "Le jeton enregistré sera supprimé côté serveur."}
+        description={avertissementDeconnexion.trim() || "La clé enregistrée sera supprimée côté serveur."}
         libelleConfirmer={`Déconnecter le compte ${NOM_FOURNISSEUR[provider]}`}
         ton="rouge"
         enCours={occupe}
@@ -575,7 +575,7 @@ export function ParametresComptesPersonnels({
       </summary>
       <PanneauConsole
         titre="Connexions personnelles"
-        description="Reliez vos propres comptes GitHub et Vercel. Les jetons restent chiffrés côté serveur et ne sont jamais réaffichés."
+        description="Reliez vos propres comptes GitHub et Vercel. Les clés restent chiffrées côté serveur et ne sont jamais réaffichées."
         actions={
           <button type="button" className="ui-bouton-fantome" onClick={recharger}>
             Actualiser

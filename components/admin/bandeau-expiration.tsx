@@ -61,8 +61,8 @@ export function BandeauExpiration({
   return (
     <div className={styles.bandeau} role="status" aria-live="polite">
       <span className={styles.message}>
-        Session expire dans ~{libelle} — elle se fermera seule sans appel de la plateforme, au
-        plus tard à l’échéance de la session.
+        Votre connexion expire dans ~{libelle} — elle se fermera seule, au plus tard à la
+        fin du temps imparti, sauf si vous continuez à l’utiliser.
       </span>
       <button type="button" className={styles.action} onClick={onResterConnecte}>
         Rester connecté

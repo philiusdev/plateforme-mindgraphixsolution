@@ -171,7 +171,7 @@ export function AdminSecurite({
         surtitre={surtitreOnglet("security")}
         titre={libelleOnglet("security")}
         compteur={donnees?.acces ? nombre(donnees.acces.pagination.total) : undefined}
-        description="Les appels authentifiés des sites et l’état de leurs identifiants. Aucune clé, aucun secret, aucune empreinte réseau n’est affiché ici."
+        description="Ce que les sites ont appelé, et l’état de leurs clés. Aucune clé ni aucun secret n’est affiché ici."
         actions={
           <label className={styles.filtre}>
             Période observée
@@ -193,7 +193,7 @@ export function AdminSecurite({
         <KpiConsole
           icone="securite"
           ton="bleu"
-          libelle={`Accès API authentifiés · ${jours} jours`}
+          libelle={`Appels vérifiés des sites · ${jours} jours`}
           valeur={donnees?.acces ? nombre(donnees.acces.pagination.total) : "—"}
           note="toute la période"
         />
@@ -218,10 +218,10 @@ export function AdminSecurite({
           valeur={variablesManquantes === null ? "—" : nombre(variablesManquantes)}
           note={
             variablesManquantes === null
-              ? "inventaire non accessible à votre rôle"
+              ? "liste non accessible à votre rôle"
               : variablesManquantes
-                ? "variable(s) de la plateforme à définir"
-                : "toutes les variables de la plateforme sont définies"
+                ? "réglage(s) du serveur à définir"
+                : "tous les réglages du serveur sont définis"
           }
         />
       </GrilleKpi>
@@ -257,11 +257,11 @@ export function AdminSecurite({
       </PanneauConsole>
 
       <PanneauConsole
-        titre="Double authentification (2FA)"
-        description="Le second facteur TOTP est géré par Better Auth à la connexion, jamais par une table de la console. L’enrôlement se fait au premier accès : la console affiche une clé à ajouter à votre application, puis demande un code. Le secret et les codes de secours ne sont affichés qu’une fois ; conservez-les, ils sont le seul recours si le téléphone est perdu.">
+        titre="Vérification en deux étapes"
+        description="À la connexion, cette vérification demande un code à 6 chiffres de votre application, ou un code de secours. Au premier accès, la console affiche une clé à ajouter à votre application, puis demande un code pour la valider. La clé et les codes de secours ne sont affichés qu’une fois : gardez-les en lieu sûr, sans eux impossible d’entrer si votre téléphone est perdu.">
         <p className="muted">
-          Aucun secret TOTP n’est lu ni conservé par la console. Les anciennes tables
-          d’authentification de la console ne sont plus utilisées.
+          La console ne lit pas ce secret et ne le garde pas. Les anciennes données
+          de connexion de la console ne sont plus utilisées.
         </p>
       </PanneauConsole>
 
@@ -279,7 +279,7 @@ export function AdminSecurite({
                   <th scope="col">Espace / site</th>
                   <th scope="col">Créé</th>
                   <th scope="col">État</th>
-                  <th scope="col">Révocation / rotation</th>
+                  <th scope="col">Fin ou remplacement</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,7 +292,7 @@ export function AdminSecurite({
                         {identifiant.revoked_at ? "Révoqué" : "Actif"}
                       </Badge>
                     </td>
-                    <td data-label="Révocation / rotation">{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
+                    <td data-label="Fin ou remplacement">{identifiant.revoked_at ? displayDate(identifiant.rotated_at ?? identifiant.revoked_at) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -307,20 +307,20 @@ export function AdminSecurite({
 
           {donnees.secrets && (
             <PanneauConsole
-              titre="Inventaire des secrets"
-              description="État des variables de cette instance uniquement. Aucune valeur n’est lue par l’interface ni renvoyée au navigateur. Gérez chaque variable auprès du fournisseur indiqué, puis redéployez.">
+              titre="Secrets du serveur"
+              description="État des réglages secrets de ce serveur uniquement. Aucune valeur n’est affichée ici. Pour changer une valeur, voyez le fournisseur indiqué, puis redéployez.">
           <div className="notice">
-            Les identifiants des sites sont conservés sous forme d’empreintes et ne sont pas récupérables. Leur renouvellement est réservé au propriétaire et nécessite une connexion récente par code e-mail ; la nouvelle paire n’est montrée qu’une fois.
+            Les clés des sites ne sont pas gardées telles quelles : on garde seulement de quoi vérifier qu’elles sont bonnes, sans pouvoir les retrouver. Seul le propriétaire peut les remplacer, après une connexion récente avec un code reçu par e-mail. Les nouvelles clés ne sont montrées qu’une fois.
           </div>
           <div className="table-wrap">
             <table>
-              <caption className="visually-hidden">État des variables de cette instance</caption>
+              <caption className="visually-hidden">État des réglages secrets de ce serveur</caption>
               <thead>
                 <tr>
                   <th scope="col">Service</th>
                   <th scope="col">Variable</th>
                   <th scope="col">Type</th>
-                  <th scope="col">État sur cette instance</th>
+                  <th scope="col">État sur ce serveur</th>
                 </tr>
               </thead>
               <tbody>
@@ -335,14 +335,14 @@ export function AdminSecurite({
                           ? "Configuration publique"
                           : "Configuration"}
                     </td>
-                    <td data-label="État sur cette instance">
+                    <td data-label="État sur ce serveur">
                       {variable.source === "plateforme"
-                        ? variable.configuree ? "Présente sur cette instance" : "Non définie sur cette instance"
+                        ? variable.configuree ? "Présente sur ce serveur" : "À définir sur ce serveur"
                         : variable.source === "api_mgs"
-                          ? "Côté API MGS · non vérifiée ici"
+                          ? "Côté MGS · non vérifiée ici"
                           : variable.source === "github_actions"
                             ? "Gérée dans GitHub Actions · non vérifiée ici"
-                            : "Inactive · non lue par la plateforme"}
+                            : "Inactive · non utilisée ici"}
                     </td>
                   </tr>
                 ))}
@@ -350,30 +350,30 @@ export function AdminSecurite({
             </table>
           </div>
           <div className="notice warning">
-            <strong>Clés API génériques :</strong> {donnees.secrets.clesApiGeneriques.actives
+            <strong>Autres clés techniques :</strong> {donnees.secrets.clesApiGeneriques.actives
               ? "gestion active."
               : `${donnees.secrets.clesApiGeneriques.motif} Les clés techniques des sites sont suivies séparément ci-dessus.`}
           </div>
           <p className="muted">
-            Cet inventaire couvre uniquement l’environnement d’exécution de la plateforme. Les environnements propres aux autres projets Vercel ne sont pas interrogés ici.
+            Cette liste concerne uniquement ce serveur. Les réglages des autres projets Vercel ne sont pas vérifiés ici.
           </p>
             </PanneauConsole>
           )}
 
           <PanneauConsole
-            titre="Accès API authentifiés"
-            description={`${donnees.portee ?? "Les événements affichés proviennent uniquement des appels de site authentifiés."} Aucune clé, aucun secret, aucune empreinte réseau ni contenu envoyé par le client n’est affiché ici.`}>
+            titre="Appels des sites (clé vérifiée)"
+            description={`${donnees.portee ?? "Seuls les appels des sites dont la clé a été vérifiée sont affichés."} Aucune clé, aucun secret et aucun contenu envoyé par le client n’est affiché ici.`}>
 
         {donnees?.acces?.lignes.length ? (
           <>
             <div className="table-wrap">
               <table>
-                <caption className="visually-hidden">Accès API authentifiés sur la période observée</caption>
+                <caption className="visually-hidden">Appels des sites dont la clé a été vérifiée, sur la période observée</caption>
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
                     <th scope="col">Espace / site</th>
-                    <th scope="col">Endpoint</th>
+                    <th scope="col">Adresse appelée</th>
                     <th scope="col">Journal</th>
                   </tr>
                 </thead>
@@ -382,10 +382,10 @@ export function AdminSecurite({
                     <tr key={ligne.id}>
                       <td data-label="Date">{displayDate(ligne.created_at)}</td>
                       <td data-label="Espace / site">{ligne.tenant_name} · {ligne.site_name}</td>
-                      <td data-label="Endpoint" className={styles.endpoint}>{ligne.endpoint}</td>
+                      <td data-label="Adresse appelée" className={styles.endpoint}>{ligne.endpoint}</td>
                       <td data-label="Journal" className={styles.statut}>
                         <Badge ton={ligne.status === 202 ? "vert" : ligne.status >= 400 ? "rouge" : "neutre"}>
-                          {ligne.status === 202 ? "Authentifié · admis" : `Code ${ligne.status}`}
+                          {ligne.status === 202 ? "Clé vérifiée · accepté" : `Code ${ligne.status}`}
                         </Badge>
                       </td>
                     </tr>

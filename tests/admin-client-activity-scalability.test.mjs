@@ -30,7 +30,7 @@ test("les boutiques de l'activité client sont recherchées et paginées côté 
 test("l'activité client n'affiche plus un menu déroulant non borné de boutiques", () => {
 // Charte espaces + champs reels du backend (nom/slug de tenant) : le libelle
   // suit les deux lots fusionnes (coherence-parcours + coherence-statuts).
-  assert.match(composant, /Rechercher un espace par nom ou slug/);
+  assert.match(composant, /Rechercher un espace par nom ou par son adresse courte/);
   assert.match(composant, /boutiques_q:\s*rechercheBoutique/);
   assert.match(composant, /boutiques_page:\s*String\(pageBoutiques\)/);
   assert.match(composant, /boutiquesPagination\.pages/);

@@ -939,7 +939,7 @@ export function ProvisionnerSite({
             ? siteIdExistant
             : null,
         );
-        throw new Error(typeof data?.error === "string" ? data.error : "Le provisionnement a échoué.");
+        throw new Error(typeof data?.error === "string" ? data.error : "La création a échoué.");
       }
 
       const nouvelleCredential: Credential = {
@@ -1026,7 +1026,7 @@ export function ProvisionnerSite({
         : "Espace client créé ; vérification du déploiement en cours."
     : modeDepotExistant
       ? "Créez un client à partir d’un dépôt déjà accessible par un compte GitHub connecté."
-      : "Créez l’espace client et choisissez les ressources à provisionner.";
+      : "Créez l’espace client et choisissez ce qu’il faut créer.";
   const depotAffiche = depotGitHubRattache ?? deploiement?.github_repository ?? null;
 
   return createPortal(
@@ -1167,7 +1167,7 @@ export function ProvisionnerSite({
                         ? `Le déploiement de « ${name} » est confirmé par Vercel.`
                         : statutAffiche === "error"
                           ? `Vercel signale une erreur pour « ${name} ». Le projet et les ressources sont conservés.`
-                          : `Le déploiement de « ${name} » attend la confirmation du webhook Vercel.`
+                          : `Le déploiement de « ${name} » attend la confirmation de Vercel.`
                       : deploiement
                         ? siteType === "application"
                           ? `Dépôt créé pour ${langageApplication === "other" ? autreLangage || "un autre langage" : LANGAGES_APPLICATIONS.find((langage) => langage.id === langageApplication)?.label}. Le code natif reste à initialiser.`

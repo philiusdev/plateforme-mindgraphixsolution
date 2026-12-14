@@ -164,7 +164,7 @@ export default function Page() {
             <span>Mind Graphix Solution</span>
           </p>
           <section className="auth-card">
-            <h1>{etape === "enrolement" ? "Activez le second facteur" : "Vérification finale"}</h1>
+            <h1>{etape === "enrolement" ? "Activez la vérification en deux étapes" : "Vérification finale"}</h1>
             <AdminLoginTotp
               mode={etape === "challenge" ? "challenge" : "enrollment"}
               administrateur={administrateur}

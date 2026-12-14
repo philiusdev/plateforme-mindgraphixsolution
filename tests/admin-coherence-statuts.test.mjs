@@ -209,8 +209,8 @@ test("tenant absent : « Espace client inconnu » partout ou le repli est produi
 });
 
 test("recherche Activite : libelle et placeholder sur le meme concept, espace", () => {
-  assert.match(activiteClients, /Rechercher un espace par nom ou slug/);
-  assert.match(activiteClients, /placeholder="Nom ou slug de l’espace"/);
+  assert.match(activiteClients, /Rechercher un espace par nom ou par son adresse courte/);
+  assert.match(activiteClients, /placeholder="Nom ou adresse courte de l’espace"/);
   assert.doesNotMatch(activiteClients, /Rechercher une boutique par nom ou identifiant/);
 });
 

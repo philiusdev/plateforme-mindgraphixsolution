@@ -73,9 +73,9 @@ test("la reinitialisation de la 2FA relaie l'adresse vers mgs-vps", () => {
   );
 });
 
-test("l'ecran de registre expose la 2FA et sa reinitialisation", () => {
+test("l'ecran de registre expose la vérification en deux étapes et sa réinitialisation", () => {
   assert.match(registre, /two_factor_enabled: ligne\.twoFactorEnabled/);
-  assert.match(ecranRegistre, /Réinitialiser la 2FA/);
+  assert.match(ecranRegistre, /Réinitialiser la vérification en deux étapes/);
   assert.match(
     ecranRegistre,
     /fetchAvecReauthentification\("\/api\/admin\/securite\/totp\/reinitialiser", \{[\s\S]*?body: JSON\.stringify\(\{ email: aReinitialiserTotp\.email, raison \}\)/,

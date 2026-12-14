@@ -794,7 +794,7 @@ export function PanneauAnnonces({
 
       <PanneauConsole
         titre="Historique des annonces"
-        description="Les annonces récentes et à venir, avec leur période et leur périmètre de diffusion.">
+        description="Les annonces récentes et à venir, avec leur période et les sites qui les reçoivent.">
         <form
           className="stack"
           noValidate

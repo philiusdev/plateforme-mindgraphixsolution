@@ -152,7 +152,7 @@ test("G6 : sante plateforme dit partout que recherche et compteurs sont limites 
 });
 
 test("G6 : activite clients aligne ses placeholders sur les champs cherches par mgs", () => {
-  assert.match(activite, /placeholder="Nom ou slug de l’espace"/);
+  assert.match(activite, /placeholder="Nom ou adresse courte de l’espace"/);
   assert.doesNotMatch(activite, /Nom ou identifiant de l’espace/);
   assert.match(activite, /"Nom, e-mail, téléphone, identifiant de commande, article ou statut…"/);
   assert.match(activite, /type === "inscriptions"\s*\n\s*\? "Nom ou e-mail…"/);
@@ -242,7 +242,7 @@ test("G8 : l'editeur confirme ses ecritures serveur par la boite, les pertes loc
 test("G10 : analyserCauseFournisseur relit la cause classee sans en inventer", () => {
   const messageLong = "Le jeton Vercel configuré est invalide ou expiré : régénérez-le côté serveur.";
   assert.deepEqual(analyserCauseFournisseur({ code: "JETON_VERCEL_INVALIDE", message: messageLong }), {
-    causeCourte: "Jeton Vercel invalide ou expiré",
+    causeCourte: "Clé d’accès Vercel invalide ou expirée",
     titreComplet: messageLong,
     jetonVercelInvalide: true,
   });

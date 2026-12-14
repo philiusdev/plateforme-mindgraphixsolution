@@ -1527,7 +1527,7 @@ export function AdminBillingPanel({
               setPlanId("");
               setGrace("0");
             } else {
-              setErreurAbonnement({ champ: "espace", texte: "L’abonnement n’a pas pu être créé. Le motif renvoyé par le serveur est affiché en haut de la console." });
+              setErreurAbonnement({ champ: "espace", texte: "L’abonnement n’a pas pu être créé. Le message du serveur est affiché en haut de la console." });
               document.getElementById("billing-espace")?.focus();
             }
           }}
@@ -1617,7 +1617,7 @@ export function AdminBillingPanel({
               due_days: 15,
             });
             if (!reponse.ok) {
-              setErreurFacture({ champ: "espace", texte: "L’émission de la facture n’a pas abouti. Le motif renvoyé par le serveur est affiché en haut de la console." });
+              setErreurFacture({ champ: "espace", texte: "L’émission de la facture n’a pas abouti. Le message du serveur est affiché en haut de la console." });
               document.getElementById("invoice-espace")?.focus();
               return;
             }

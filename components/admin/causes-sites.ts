@@ -81,7 +81,7 @@ export function estCauseJetonVercelInvalide(cause: CauseStatutSite | null | unde
  * message relu tel quel, sinon son code.
  */
 export function libelleCauseStatutSite(cause: CauseStatutSite): string {
-  if (estCauseJetonVercelInvalide(cause)) return "Jeton Vercel invalide ou expiré";
+  if (estCauseJetonVercelInvalide(cause)) return "Clé d’accès Vercel invalide ou expirée";
   return cause.message ?? cause.code ?? "";
 }
 

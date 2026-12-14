@@ -10,7 +10,7 @@ const composant = readFileSync(
 test("les panneaux de sécurité ne restent pas vides lorsque la lecture échoue", () => {
   const debutContenu = composant.indexOf("{donnees ? (");
   const premierPanneau = composant.indexOf('titre="Identifiants récents"');
-  const dernierPanneau = composant.indexOf('titre="Accès API authentifiés"');
+  const dernierPanneau = composant.indexOf('titre="Appels des sites (clé vérifiée)"');
   const finContenu = composant.indexOf(") : null}", dernierPanneau);
 
   assert.ok(debutContenu >= 0);

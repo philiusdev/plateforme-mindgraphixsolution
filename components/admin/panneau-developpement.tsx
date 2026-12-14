@@ -1187,7 +1187,7 @@ export function PanneauDeveloppement({
         title={detailRow?.site.name ?? "Détails du site"}
         description={
           detailRow
-            ? `${detailRow.site.tenant?.name ?? "Espace client inconnu"} · vue technique complète`
+            ? `${detailRow.site.tenant?.name ?? "Espace client inconnu"} · détails techniques`
             : undefined
         }
         onClose={() => setDetailId(null)}>

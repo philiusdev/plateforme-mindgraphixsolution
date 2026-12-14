@@ -472,7 +472,7 @@ export function PanneauClients({
                 {badge.libelle}
               </Badge>
             ))}
-            {client.totp_active === true ? <Badge ton="vert">TOTP actif</Badge> : null}
+            {client.totp_active === true ? <Badge ton="vert">Code de vérification actif</Badge> : null}
           </span>
         </span>
         <span className={styles.activite}>
@@ -526,10 +526,11 @@ export function PanneauClients({
         <KpiConsole
           icone="activite"
           ton="vert"
-          libelle="Espaces dans cette session"
+          libelle="Espaces dans la liste affichée"
           valeur={nombre(espacesVus.length)}
           note="choisissables dans le filtre"
         />
+
       </GrilleKpi>
       <PanneauConsole
         titre="Comptes clients"
@@ -558,7 +559,7 @@ export function PanneauClients({
         </div>
 
         <div className={styles.filtres}>
-          <div role="group" aria-label="Filtrer les clients par segment" className={styles.segments}>
+          <div role="group" aria-label="Filtrer les clients par groupe" className={styles.segments}>
             {SEGMENTS_CLIENTS.map((segmentChoisi) => (
               <button
                 key={segmentChoisi.valeur}
@@ -589,8 +590,8 @@ export function PanneauClients({
             </select>
           </label>
           <p className={styles.aideFiltre}>
-            Le segment filtre toute la liste côté serveur. L’espace se choisit parmi les espaces
-            des clients chargés dans cette session.
+            Le groupe filtre toute la liste. L’espace se choisit parmi les espaces
+            des clients déjà affichés.
           </p>
         </div>
 
@@ -635,7 +636,7 @@ export function PanneauClients({
                   rechercheEnCours
                     ? "Aucun compte client ne correspond à cette recherche dans toute la liste."
                     : filtresActifs
-                      ? "Aucun compte client ne correspond au segment ou à l’espace choisi."
+                      ? "Aucun compte client ne correspond au groupe ou à l’espace choisi."
                       : "Aucun compte client n’a encore été renvoyé par le serveur."
                 }>
                 {filtresActifs ? (

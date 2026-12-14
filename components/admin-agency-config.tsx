@@ -258,7 +258,7 @@ function lireConfig(brut: unknown): { config: Configuration } | { erreur: string
   const services: LigneService[] = [];
   for (const element of servicesBruts) {
     if (!element || typeof element !== "object") {
-      return { erreur: "Une ligne du catalogue est illisible. Rien n’est affiché plutôt qu’un catalogue amputé." };
+      return { erreur: "Une ligne du catalogue est illisible. Rien n’est affiché plutôt qu’une liste incomplète." };
     }
     const service = element as Record<string, unknown>;
     const id = texte(service.id);

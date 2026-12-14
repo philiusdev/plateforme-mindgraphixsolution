@@ -80,8 +80,8 @@ const SCENARIOS = [
     xp: 30,
     etapes: [
       "Ouvrez le menu de votre avatar, puis « Profil et comptes connectés ».",
-      "Choisissez le fournisseur et vérifiez les droits demandés avant de créer un jeton.",
-      "Collez le jeton dans le formulaire : il est vérifié puis chiffré côté serveur.",
+      "Choisissez le fournisseur et vérifiez les droits demandés avant de créer une clé d’accès.",
+      "Collez la clé dans le formulaire : elle est vérifiée puis gardée chiffrée côté serveur.",
       "Le choix d’un compte unique pour toute la plateforme est un réglage séparé, réservé aux responsables dans Paramètres plateforme.",
     ],
   },
@@ -176,7 +176,7 @@ const RUBRIQUES: {
     ],
     vigilance: "Un déploiement en file d’attente n’est pas encore une mise en ligne réussie. Vérifiez son état final et ses journaux.",
   },
-  { id: "commerce", onglet: "commerce", titre: "Boutiques", resume: "Consultez l’activité commerciale agrégée par espace client.", xp: 25,
+  { id: "commerce", onglet: "commerce", titre: "Boutiques", resume: "Consultez l’activité commerciale par espace client.", xp: 25,
     gestes: [
       "Choisissez l’espace à examiner et vérifiez que les chiffres correspondent bien à cette boutique.",
       "Utilisez les filtres, la recherche et la pagination pour parcourir les données disponibles.",

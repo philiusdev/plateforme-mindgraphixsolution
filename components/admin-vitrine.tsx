@@ -1686,7 +1686,7 @@ function EditeurVitrine({
             libelleAjout="un projet"
             rendu={(projet: ProjetVitrine, _index, changer) => (
               <>
-                <Champ libelle="Slug" valeur={projet.slug} onChange={(valeur) => changer({ slug: valeur })} aide="Identifiant de l’URL, stable dans le temps." />
+                <Champ libelle="Adresse courte (dans l’URL)" valeur={projet.slug} onChange={(valeur) => changer({ slug: valeur })} aide="Identifiant de l’URL, stable dans le temps." />
                 <Champ libelle="Titre" valeur={projet.title} onChange={(valeur) => changer({ title: valeur })} />
                 <Champ libelle="Catégorie" valeur={projet.category} onChange={(valeur) => changer({ category: valeur })} />
                 <Champ libelle="Description" zone valeur={projet.description} onChange={(valeur) => changer({ description: valeur })} />

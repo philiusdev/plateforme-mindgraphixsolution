@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   "trop-de-tentatives": "Trop de tentatives. Patientez quelques instants avant de réessayer.",
   "echec-connexion": "La connexion n’a pas abouti. Demande un nouveau lien.",
   "compte-verrouille": "Ce compte est verrouillé. Un autre administrateur doit le débloquer avant toute nouvelle connexion.",
-  "second-facteur-requis": "Un second facteur doit être validé pour cette session. Demande un nouveau lien pour le confirmer.",
+  "second-facteur-requis": "Le code de vérification doit encore être saisi pour ouvrir la session. Demande un nouveau lien pour terminer la connexion.",
   "session-expiree": "Votre session a expiré. Demande un nouveau lien pour vous reconnecter.",
   "service-indisponible": "Le service de connexion est momentanément indisponible. Réessayez dans quelques instants.",
 };
@@ -155,7 +155,7 @@ export function AdminLoginForm() {
         </div>
         <p className="auth-login-message" role="status">
           Si cette adresse est autorisée, un lien vient d’être envoyé. Ouvrez-le pour continuer;
-          vous validerez ensuite votre second facteur.
+          vous saisirez ensuite le code de vérification.
         </p>
         {erreur && <p className="notice warning" role="alert">{erreur}</p>}
         <Bouton

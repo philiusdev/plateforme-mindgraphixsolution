@@ -544,7 +544,7 @@ export function AdminRegistre() {
         {
           id: Date.now(),
           ton: "vert",
-          texte: `La double authentification de ${aReinitialiserTotp.email} a été réinitialisée. Ses sessions ont été fermées ; le titulaire ré-enrôlera son application à la prochaine connexion.`,
+          texte: `La vérification en deux étapes de ${aReinitialiserTotp.email} a été réinitialisée. Ses connexions ont été fermées ; à sa prochaine connexion, il devra remettre en place le code de son application.`,
         },
         ...current,
       ]);
@@ -703,7 +703,7 @@ export function AdminRegistre() {
                   : "Compte actif"}
             </span>
             <small className={`muted${administrateur.two_factor_enabled ? ` ${styles.totpActif}` : ""}`}>
-              {administrateur.two_factor_enabled ? "2FA active" : "2FA à activer"}
+              {administrateur.two_factor_enabled ? "Vérification en deux étapes activée" : "Vérification en deux étapes à activer"}
             </small>
             {administrateur.two_factor_enabled && administrateur.email !== registre?.moi ? (
               <button
@@ -715,7 +715,7 @@ export function AdminRegistre() {
                   setAlerte(null);
                   setAReinitialiserTotp(administrateur);
                 }}>
-                Réinitialiser la 2FA
+                Réinitialiser la vérification en deux étapes
               </button>
             ) : null}
           </span>
@@ -1046,7 +1046,7 @@ export function AdminRegistre() {
               masque
             />
           </div>
-          <p className={styles.precision}>Le code est haché côté serveur; il n’est pas écrit dans le journal d’audit. Votre propre code sera demandé avant l’enregistrement.</p>
+          <p className={styles.precision}>Le code n’est pas gardé tel quel : seule une preuve vérifiable est conservée côté serveur, et il n’est pas écrit dans l’historique. Votre propre code sera demandé avant l’enregistrement.</p>
           <div className={styles.action}>
             <button type="button" className="ui-bouton-fantome" onClick={fermerReinitialisation} disabled={reinitialisationEnCours}>
               Annuler
@@ -1068,10 +1068,10 @@ export function AdminRegistre() {
         open={aReinitialiserTotp !== null}
         title={
           aReinitialiserTotp
-            ? `Réinitialiser la 2FA de ${aReinitialiserTotp.email}`
-            : "Réinitialiser la 2FA"
+            ? `Réinitialiser la vérification en deux étapes de ${aReinitialiserTotp.email}`
+            : "Réinitialiser la vérification en deux étapes"
         }
-        description="Le secret TOTP et les codes de secours seront supprimés, et toutes les sessions de ce compte seront fermées. Le titulaire devra ré-enrôler son application à la prochaine connexion. Votre propre code personnel sera demandé."
+        description="Le secret lié aux codes de vérification et les codes de secours seront supprimés, et toutes les connexions de ce compte seront fermées. À sa prochaine connexion, le titulaire devra remettre en place le code de son application. Votre propre code personnel sera demandé."
         onClose={fermerReinitialisationTotp}
         closeDisabled={reinitTotpEnCours}>
         <form className={styles.ajout} noValidate onSubmit={(evenement) => void reinitialiserTotp(evenement)}>
@@ -1091,7 +1091,7 @@ export function AdminRegistre() {
             />
           </div>
           <p className={styles.precision}>
-            La raison est conservée dans le journal d’audit ; aucun secret TOTP n’y figure.
+            La raison est gardée dans l’historique ; aucun secret n’y figure.
           </p>
           <div className={styles.action}>
             <button
@@ -1105,7 +1105,7 @@ export function AdminRegistre() {
               type="submit"
               className="ui-bouton"
               disabled={reinitTotpEnCours || raisonTotp.trim().length < 20}>
-              {reinitTotpEnCours ? "Réinitialisation…" : "Réinitialiser la 2FA"}
+              {reinitTotpEnCours ? "Réinitialisation…" : "Réinitialiser la vérification en deux étapes"}
             </button>
           </div>
         </form>

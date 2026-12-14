@@ -19,12 +19,12 @@ test("la reprise reste sur la route reservee et permet de terminer une associati
   assert.match(panneauSites, /Créer le projet/);
 });
 
-test("la reprise renvoie queued et l'ecran attend la confirmation du webhook", () => {
+test("la reprise renvoie queued et l'ecran attend la confirmation de Vercel", () => {
   // `deployment_status: "queued"` est pose par mgs-vps ; l'ecran attend
-  // toujours la confirmation du webhook Vercel.
+  // toujours la confirmation de Vercel.
   assert.match(routeDeploy, /proxyAdmin/);
   assert.doesNotMatch(routeDeploy, /deployment_status: "queued"/);
-  assert.match(panneauSites, /en attente de confirmation du webhook Vercel/i);
+  assert.match(panneauSites, /en attente de la confirmation de Vercel/i);
   assert.match(panneauSites, /Vercel confirme que le déploiement est prêt/);
 });
 

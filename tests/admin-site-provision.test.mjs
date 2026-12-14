@@ -225,7 +225,7 @@ test("l’interface distingue les ressources créées du statut de déploiement 
   assert.match(interfaceProvision, /Dépôt GitHub privé/);
   assert.match(interfaceProvision, /Projet et déploiement Vercel/);
   assert.match(interfaceProvision, /auto_deploy/);
-  assert.match(interfaceProvision, /attend la confirmation du webhook Vercel/);
+  assert.match(interfaceProvision, /attend la confirmation de Vercel/);
   assert.match(interfaceProvision, /Aucun dépôt GitHub ni déploiement Vercel n’a été demandé/);
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
 });

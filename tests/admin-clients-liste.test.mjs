@@ -83,8 +83,8 @@ test("le panneau affiche nom, e-mail, espaces et roles, sites lies, achats, TOTP
   // Achats et TOTP : etats nommes, aucun zero invente.
   assert.match(panneau, /"Aucun achat"/);
   assert.match(panneau, /Dernier achat le \{dernierTexte\}/);
-  assert.match(panneau, /client\.totp_active === true \? <Badge ton="vert">TOTP actif<\/Badge>/);
-  // « Sans TOTP » ne vient que de badgesClient, calcule sur totp_active === false.
+  assert.match(panneau, /client\.totp_active === true \? <Badge ton="vert">Code de vérification actif<\/Badge>/);
+  // « Sans code de vérification » ne vient que de badgesClient, calcule sur totp_active === false.
   assert.match(panneau, /badges\.map\(\(badge\) =>/);
   assert.match(panneau, /const NON_RENSEIGNE = "Non renseigné";/);
 });

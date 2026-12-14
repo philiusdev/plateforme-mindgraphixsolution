@@ -613,13 +613,13 @@ export function OperationsSite({ site, vercelProjectId, erreurVercel = null, per
             type="button"
             className={`ui-bouton ${styles.actionPrimaire}`}
             disabled={!permissions.sitesProvision || premierDeploiementEnCours}
-            title={permissions.sitesProvision ? undefined : "Réservé aux rôles autorisés à provisionner les sites et gérer les secrets."}
+            title={permissions.sitesProvision ? undefined : "Réservé aux rôles autorisés à créer des sites et gérer les secrets."}
             onClick={lancerPremierDeploiement}>
             {premierDeploiementEnCours ? "Déploiement…" : "Déployer sur Vercel"}
           </button>
           {!permissions.sitesProvision ? (
             <p className={styles.roleRequis}>
-              Premier déploiement réservé au propriétaire de la plateforme (provisionnement de sites + gestion des secrets).
+              Premier déploiement réservé au propriétaire de la plateforme (création de sites et gestion des secrets).
             </p>
           ) : null}
         </section>

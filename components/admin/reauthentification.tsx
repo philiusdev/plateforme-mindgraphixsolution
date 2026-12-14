@@ -289,8 +289,8 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
             ? "Renseignez d’abord votre code actuel, puis votre nouveau code de 8 caractères, et confirmez-le. Mélangez lettres, chiffres et symboles pour le rendre plus difficile à deviner."
             : mode === "creer"
               ? ownerAccount
-                ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
-                : "Ce code personnel de 8 caractères protège les actions sensibles. Mélangez lettres, chiffres et symboles. Seule son empreinte salée est conservée."
+                ? "Ce code personnel de 8 caractères protège les actions sensibles de votre compte. Mélangez lettres, chiffres et symboles. Seule une preuve vérifiable est conservée : le code lui-même n’est pas gardé et ne peut pas être retrouvé."
+                : "Ce code personnel de 8 caractères protège les actions sensibles. Mélangez lettres, chiffres et symboles. Seule une preuve vérifiable est conservée : le code lui-même n’est pas gardé et ne peut pas être retrouvé."
               : "Saisissez votre code personnel de 8 caractères pour confirmer les actions courantes."}
         </p>}
         {modifier && (
@@ -314,7 +314,7 @@ export function DialoguePhraseSecurite({ ownerAccount = false }: { ownerAccount?
           <div className={styles.ecranEntete}>
             <span className={styles.terminalTitre}>
               <span className={styles.terminalLed} aria-hidden="true" />
-              {mode === "saisir" ? "MGS · CODE CONFIDENTIEL" : "MGS · AUTHORIZATION TERMINAL"}
+              {mode === "saisir" ? "MGS · CODE CONFIDENTIEL" : "MGS · CODE PERSONNEL"}
             </span>
             <span className={styles.compteur}>{phrase.length}<span>/8</span></span>
             <button

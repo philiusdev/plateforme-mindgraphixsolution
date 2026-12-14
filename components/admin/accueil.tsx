@@ -352,7 +352,7 @@ export function AccueilConsole({
     : sitesInjoignables !== null && sitesInjoignables > 0
       ? `${compter(sitesInjoignables, "site injoignable", "sites injoignables")} à examiner.`
       : voirJetons && jetonsDepasses.length > 0
-        ? `${compter(jetonsDepasses.length, "jeton fournisseur expiré", "jetons fournisseurs expirés")} : la rotation est requise.`
+        ? `${compter(jetonsDepasses.length, "clé d’accès fournisseur expirée", "clés d’accès fournisseurs expirées")} : remplacement nécessaire.`
         : operationsEchouees !== null && operationsEchouees > 0
           ? `${compter(operationsEchouees, "opération de site échouée", "opérations de sites échouées")} : à reprendre.`
           : voirSupport && ((ticketsOuverts ?? 0) > 0 || (demandesOuvertes ?? 0) > 0)
@@ -501,7 +501,7 @@ export function AccueilConsole({
       id: "jetons-indisponibles",
       ton: "neutre",
       icone: "securite",
-      texte: "La vérification des jetons GitHub et Vercel est indisponible.",
+      texte: "La vérification des clés d’accès GitHub et Vercel est indisponible.",
       detail: "Les comptes fournisseurs n’ont pas pu être relus.",
       action: { libelle: "Réessayer", onClick: () => setJetonsEssai((valeur) => valeur + 1) },
     });
@@ -513,13 +513,13 @@ export function AccueilConsole({
       icone: "securite",
       texte: compter(
         jetonsARenouveler.length,
-        "jeton fournisseur à renouveler",
-        "jetons fournisseurs à renouveler",
+        "clé d’accès fournisseur à renouveler",
+        "clés d’accès fournisseurs à renouveler",
       ),
       detail:
         `${nomsJetons(jetonsARenouveler)}. `
         + "Échéance à 90 jours depuis la dernière vérification, avertissement dans les 7 derniers jours. "
-        + "Le remplacement se fait chez le fournisseur, puis se reconnecte ici.",
+        + "Le remplacement se fait chez le fournisseur ; reconnectez ensuite le compte ici.",
       action: {
         libelle: "Ouvrir les comptes fournisseurs",
         onClick: () => onNaviguer("development"),
@@ -533,8 +533,8 @@ export function AccueilConsole({
       icone: "securite",
       texte: compter(
         jetonsInconnus.length,
-        "jeton fournisseur sans date de vérification",
-        "jetons fournisseurs sans date de vérification",
+        "clé d’accès fournisseur sans date de vérification",
+        "clés d’accès fournisseurs sans date de vérification",
       ),
       detail: "Le Centre ne peut pas prouver leur âge : reconnectez le compte pour rétablir la date.",
       action: {

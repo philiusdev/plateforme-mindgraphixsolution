@@ -836,7 +836,7 @@ export const SEGMENTS_CLIENTS = [
   { valeur: "avec_achats", libelle: "Avec achats" },
   { valeur: "sans_achat", libelle: "Sans achat" },
   { valeur: "a_relancer", libelle: "À relancer" },
-  { valeur: "sans_totp", libelle: "Sans TOTP" },
+  { valeur: "sans_totp", libelle: "Sans code de vérification" },
 ] as const;
 
 export type SegmentClient = (typeof SEGMENTS_CLIENTS)[number]["valeur"];

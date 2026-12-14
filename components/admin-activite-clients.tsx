@@ -721,12 +721,12 @@ export function AdminActiviteClients({
         </label>
         <div className={`toolbar ${styles.barreRecherches}`}>
           <label className={styles.rechercheBoutique}>
-            Rechercher un espace par nom ou slug
+            Rechercher un espace par nom ou par son adresse courte
             <input
               type="search"
               value={saisieBoutique}
               onChange={(event) => setSaisieBoutique(event.target.value)}
-              placeholder="Nom ou slug de l’espace"
+              placeholder="Nom ou adresse courte de l’espace"
               maxLength={120}
               autoComplete="off"
             />
@@ -1009,7 +1009,7 @@ export function AdminActiviteClients({
     </PanneauConsole>
 
     <PanneauConsole
-      titre="Activité agrégée par espace"
+      titre="Activité par espace client"
       description="Achats, montant total et dernière activité par espace client sur la période. Lecture seule : aucune action n’est possible depuis cette section.">
       {resultat && !resultat.agregatAutorise ? (
         <p className="muted">
@@ -1019,7 +1019,7 @@ export function AdminActiviteClients({
 
       {resultat && resultat.agregatAutorise && resultat.agregatIndisponible ? (
         <div className="notice warning" role="alert">
-          <p>L’activité agrégée par espace est momentanément indisponible.</p>
+          <p>L’activité par espace client est momentanément indisponible.</p>
           <Bouton variante="secondary" type="button" onClick={() => setRevision((valeur) => valeur + 1)}>
             Réessayer
           </Bouton>
@@ -1055,7 +1055,7 @@ export function AdminActiviteClients({
               </ol>
               <div className={`table-wrap ${styles.tableau}`}>
                 <table>
-                  <caption className="visually-hidden">Activité agrégée par espace client, en lecture seule</caption>
+                  <caption className="visually-hidden">Activité par espace client, en lecture seule</caption>
                   <thead>
                     <tr>
                       <th scope="col">Espace</th>

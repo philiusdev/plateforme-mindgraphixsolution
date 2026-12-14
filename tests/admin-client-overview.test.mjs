@@ -31,7 +31,7 @@ test("la fiche affiche identite, espaces et sites, achats, demarches et tickets"
   assert.match(fiche, /Adresse e-mail/);
   assert.match(fiche, /E-mail vérifié/);
   assert.match(fiche, /Membre depuis/);
-  assert.match(fiche, /Authentification à deux facteurs \(TOTP\)/);
+  assert.match(fiche, /Vérification en deux étapes/);
   assert.match(fiche, /Rôle plateforme/);
   assert.match(fiche, /Espaces et sites/);
   assert.match(fiche, /Achats/);

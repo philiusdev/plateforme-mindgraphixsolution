@@ -95,7 +95,7 @@ test("jeton Vercel invalide : code stable ou message explicite de mgs seulement"
 test("libelle de cause : forme courte pour le jeton, message relu sinon, code en dernier repli", () => {
   assert.equal(
     libelleCauseStatutSite({ code: "JETON_VERCEL_INVALIDE", message: "message long mgs" }),
-    "Jeton Vercel invalide ou expiré",
+    "Clé d’accès Vercel invalide ou expirée",
   );
   assert.equal(libelleCauseStatutSite({ code: null, message: "Vercel a refuse." }), "Vercel a refuse.");
   assert.equal(libelleCauseStatutSite({ code: "FOURNISSEUR_REFUSE", message: null }), "FOURNISSEUR_REFUSE");

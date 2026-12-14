@@ -75,7 +75,7 @@ export function AdminLoginTotp({
         const corps = await reponse.json().catch(() => null);
         if (!reponse.ok) {
           if (!annule) {
-            setErreur(messageErreur(corps, "L’enrôlement du second facteur a échoué."));
+            setErreur(messageErreur(corps, "La mise en place du code de vérification a échoué."));
             setChargement(false);
           }
           return;
@@ -83,7 +83,7 @@ export function AdminLoginTotp({
         const donnees = corps as { totpURI?: unknown; backupCodes?: unknown } | null;
         if (typeof donnees?.totpURI !== "string") {
           if (!annule) {
-            setErreur("Le service n’a pas renvoyé de clé d’enrôlement.");
+            setErreur("Le service n’a pas renvoyé la clé à ajouter à votre application.");
             setChargement(false);
           }
           return;
@@ -99,7 +99,7 @@ export function AdminLoginTotp({
         }
       } catch {
         if (!annule) {
-          setErreur("L’enrôlement du second facteur est indisponible.");
+          setErreur("La mise en place du code de vérification est indisponible.");
           setChargement(false);
         }
       }
@@ -127,7 +127,7 @@ export function AdminLoginTotp({
       | null;
     if (reponse.ok && corps?.ok === true) return true;
     if (corps?.requires_totp === true) {
-      setErreur("Le second facteur n’a pas été confirmé. Saisissez un nouveau code.");
+      setErreur("Le code de vérification n’a pas été confirmé. Saisissez un nouveau code.");
       return false;
     }
     setErreur(messageErreur(corps, "La session d’administration n’a pas pu être ouverte."));
@@ -182,8 +182,8 @@ export function AdminLoginTotp({
     return (
       <ChargementConsole
         variante="compact"
-        titre="Préparation du second facteur"
-        description="Génération de la clé d’enrôlement…"
+        titre="Préparation du code de vérification"
+        description="Préparation de la clé à ajouter à votre application…"
       />
     );
   }
@@ -192,7 +192,7 @@ export function AdminLoginTotp({
     return (
       <div className="stack auth-login-step auth-login-step--security">
         <p className="notice warning" role="alert">
-          {erreur ?? "L’enrôlement du second facteur a échoué."}
+          {erreur ?? "La mise en place du code de vérification a échoué."}
         </p>
         <Bouton variante="secondary" onClick={relancerEnrolement}>
           Réessayer
@@ -237,7 +237,7 @@ export function AdminLoginTotp({
           {secret && <BoutonCopie texte={secret} libelle="Copier la clé" />}
         </div>
         <div>
-          <span className="muted">Lien d’enrôlement</span>
+          <span className="muted">Lien à ouvrir dans votre application</span>
           <p><code style={{ wordBreak: "break-all" }}>{enrolement.uri}</code></p>
           <BoutonCopie texte={enrolement.uri} libelle="Copier le lien" />
         </div>

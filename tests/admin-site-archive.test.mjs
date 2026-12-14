@@ -89,7 +89,7 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.doesNotMatch(routeSuppression, /getAdminClient|@supabase\/|supabase-admin|\.delete\(|supprimerDeploiementVercel|supprimer_espace_client_definitivement/);
   assert.match(panneauSites, /onSupprimerEspace/);
   assert.match(panneauSites, /Supprimer le client définitivement/);
-  assert.match(panneauSites, /tous ses sites archivés et leurs données de plateforme/);
+  assert.match(panneauSites, /tous ses sites archivés et leurs données dans la console/);
   assert.match(panneauSites, /l’opération est refusée/);
   assert.match(dashboard, /site_id: site\.id, confirmation, portee: "client"/);
   assert.match(panneauSites, /saisieRequise:[\s\S]{0,200}valeur: slug/);
@@ -97,7 +97,7 @@ test("la suppression definitive est raccordee, archivee et confirmee par l'ident
   assert.match(ficheSite, /Archiver ou supprimer/);
   assert.match(ficheSite, /Supprimer le client définitivement/);
   assert.match(ficheSite, /et tous ses sites/);
-  assert.match(ficheSite, /comptes d’authentification partagés et le journal d’audit sont conservés/);
+  assert.match(ficheSite, /comptes de connexion partagés et l’historique sont conservés/);
   assert.match(ficheSite, /onSupprimerEspace\(site, slug\)/);
   assert.match(ficheSite, /disabled={!detail\.archived_at/);
 });

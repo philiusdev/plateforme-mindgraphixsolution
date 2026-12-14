@@ -136,7 +136,7 @@ test("les jetons personnels ne sortent jamais du serveur et chaque ecriture est 
   assert.match(interfaceComptes, /github\.com\/settings\/personal-access-tokens\/new/);
   assert.match(interfaceComptes, /vercel\.com\/account\/tokens/);
   assert.match(interfaceComptes, /rel="noopener noreferrer"/);
-  assert.match(interfaceComptes, /vérifié puis chiffré côté serveur/);
+  assert.match(interfaceComptes, /vérifiée puis gardée chiffrée côté serveur/);
 });
 
 test("un nouveau projet suit les comptes personnels de son administrateur", () => {

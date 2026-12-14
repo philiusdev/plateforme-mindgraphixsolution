@@ -153,7 +153,7 @@ test("le relais TOTP applique la garde d'origine sur les methodes mutantes", () 
 test("le formulaire affiche les deux nouveaux motifs de la racine", () => {
   const formulaire = lire("components/admin-login-form.tsx");
   assert.match(formulaire, /"second-facteur-requis":/);
-  assert.match(formulaire, /second facteur doit être validé/);
+  assert.match(formulaire, /code de vérification doit encore être saisi/);
   assert.match(formulaire, /"session-expiree":/);
   assert.match(formulaire, /session a expiré/);
   assert.match(formulaire, /"service-indisponible":/);

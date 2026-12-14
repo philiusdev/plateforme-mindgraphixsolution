@@ -1504,7 +1504,7 @@ export function AdminDashboard({
       ajouter(
         reponse.rafraichie ? "vert" : "orange",
         reponse.rafraichie
-          ? `L’espace client « ${site.tenant?.name ?? site.name} », ses sites archivés et leurs dépôts GitHub, projets et déploiements Vercel ont été supprimés. Les bases clientes, comptes d’authentification partagés et le journal d’audit sont conservés.`
+          ? `L’espace client « ${site.tenant?.name ?? site.name} », ses sites archivés et leurs dépôts GitHub, projets et déploiements Vercel ont été supprimés. Les bases des clients, les comptes de connexion partagés et l’historique sont gardés.`
           : "La suppression est terminée, mais la liste n’a pas pu être actualisée. Utilisez « Actualiser » pour vérifier.",
       );
       return true;

@@ -126,7 +126,7 @@ export function badgesClient(client: ClientPourBadges, maintenant = Date.now()):
     badges.push({ cle: "sans_achat", libelle: "Aucun achat", ton: "neutre" });
   }
   if (client.totp_active === false) {
-    badges.push({ cle: "sans_totp", libelle: "Sans TOTP", ton: "orange" });
+    badges.push({ cle: "sans_totp", libelle: "Sans code de vérification", ton: "orange" });
   }
   return badges;
 }

@@ -120,13 +120,13 @@ test("le composant affiche les quatre etats et la periode explicite", () => {
   assert.doesNotMatch(composant, /FCFA/);
 });
 
-test("la section « Activité agrégée par espace » est en lecture seule et reservee", () => {
-  assert.match(composant, /Activité agrégée par espace/);
+test("la section « Activité par espace client » est en lecture seule et reservee", () => {
+  assert.match(composant, /Activité par espace client/);
   assert.match(composant, /Lecture seule/);
   assert.match(composant, /réservée aux rôles support et supérieurs/);
   // Lecture seule : aucun bouton d'action dans la section agreegee
   // (les seuls boutons sont « Réessayer »).
-  const debutSection = composant.indexOf('titre="Activité agrégée par espace"');
+  const debutSection = composant.indexOf('titre="Activité par espace client"');
   assert.notEqual(debutSection, -1);
   const section = composant.slice(debutSection);
   assert.doesNotMatch(section, /Supprimer|Suspendre|Réactiver|Modifier/);

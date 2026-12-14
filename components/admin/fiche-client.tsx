@@ -592,7 +592,7 @@ export function FicheClient({
                   <dd>{dateOuNonRenseignee(utilisateur.cree_le)}</dd>
                 </div>
                 <div>
-                  <dt>Authentification à deux facteurs (TOTP)</dt>
+                  <dt>Vérification en deux étapes</dt>
                   <dd>{ouiNon(utilisateur.totp_active)}</dd>
                 </div>
                 {rolePlateforme ? (

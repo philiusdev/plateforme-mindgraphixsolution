@@ -41,7 +41,7 @@ test("securite, sessions et propositions empilent leurs tableaux en cartes avec 
   for (const [marqueur, source] of [
     ['data-label="Espace / site"', securite],
     ['data-label="Variable"', securite],
-    ['data-label="Endpoint"', securite],
+    ['data-label="Adresse appelée"', securite],
     ['data-label="Utilisateur"', sessions],
     ['data-label="Adresse IP"', sessions],
     ['data-label="Catégorie"', propositions],

@@ -30,7 +30,7 @@ test("les segments sont ceux du contrat backend, dans l'ordre affiche", () => {
   );
   assert.deepEqual(
     SEGMENTS_CLIENTS.map((segment) => segment.libelle),
-    ["Tous", "Avec achats", "Sans achat", "À relancer", "Sans TOTP"],
+    ["Tous", "Avec achats", "Sans achat", "À relancer", "Sans code de vérification"],
   );
 });
 
@@ -52,17 +52,17 @@ test("segment et espace sont transmis en query au relais existant, page 1 a chaq
 
 test("le selecteur d'espace vient des clients charges, avec sa limite dite", () => {
   assert.match(panneau, /setEspacesVus\(\(actuels\) => fusionnerEspacesVus\(actuels, lue\.clients\)\)/);
-  assert.match(panneau, /L’espace se choisit parmi les espaces\s+des clients chargés dans cette session\./);
+  assert.match(panneau, /L’espace se choisit parmi les espaces\s+des clients déjà affichés\./);
 });
 
-test("badges calcules depuis les champs du contrat : a relancer, aucun achat, sans TOTP", () => {
+test("badges calcules depuis les champs du contrat : a relancer, aucun achat, sans code de verification", () => {
   // Compte ancien, jamais d'achat, TOTP non enrole : les trois badges.
   assert.deepEqual(
     badgesClient(
       { totp_active: false, cree_le: ilYAJours(40), achats_total: 0, dernier_achat: null },
       MAINTENANT,
     ).map((badge) => badge.libelle),
-    ["À relancer", "Aucun achat", "Sans TOTP"],
+    ["À relancer", "Aucun achat", "Sans code de vérification"],
   );
   // Achat recent et TOTP actif : aucun badge.
   assert.deepEqual(
