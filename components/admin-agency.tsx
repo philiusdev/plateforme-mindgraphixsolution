@@ -363,7 +363,7 @@ function ReglagesAgence({
       kind: "offer",
       title: titre,
       description,
-      whatsapp_message: `Bonjour MindGraphixSolution, je souhaite des informations sur « ${titre.trim()} ».`,
+      whatsapp_message: `Bonjour Mind Graphix Solution, je souhaite des informations sur « ${titre.trim()} ».`,
     });
     if (created) {
       setTitre("");

@@ -2103,7 +2103,7 @@ export function AdminDashboard({
             aria-hidden="true"
           />
           <div>
-            <strong>MindGraphixSolution</strong>
+            <strong>Mind Graphix Solution</strong>
           </div>
         </div>
         <button

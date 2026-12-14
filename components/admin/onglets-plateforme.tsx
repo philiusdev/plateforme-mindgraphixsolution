@@ -18,7 +18,7 @@ export function OngletsPlateforme() {
     <EnTeteConsole
       surtitre="CONSOLE · RÉGLAGES"
       titre="Comptes de l’équipe"
-      description="Les comptes qui peuvent administrer MindGraphixSolution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
+      description="Les comptes qui peuvent administrer Mind Graphix Solution. Le registre donne un accès immédiat : aucune inscription n’attend de validation."
     />
     <Tabs
       label="Sections de l’administration de la plateforme"

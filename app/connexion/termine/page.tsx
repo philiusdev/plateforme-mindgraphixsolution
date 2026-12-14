@@ -161,7 +161,7 @@ export default function Page() {
         <div className="auth-cadre">
           <p className="auth-marque">
             <Image src="/images/logo-mark.png" alt="" width={36} height={39} priority />
-            <span>MindGraphixSolution</span>
+            <span>Mind Graphix Solution</span>
           </p>
           <section className="auth-card">
             <h1>{etape === "enrolement" ? "Activez le second facteur" : "Vérification finale"}</h1>
@@ -182,7 +182,7 @@ export default function Page() {
         <p className="auth-marque">
           {/* Le meme fichier que la vitrine : le logo n'est pas redessine pour la console. */}
           <Image src="/images/logo-mark.png" alt="" width={36} height={39} priority />
-          <span>MindGraphixSolution</span>
+          <span>Mind Graphix Solution</span>
         </p>
         <section className="auth-card">
           {etape === "erreur" ? (

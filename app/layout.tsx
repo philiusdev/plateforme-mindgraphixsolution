@@ -35,7 +35,7 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "MindGraphixSolution · Centre de contrôle",
+  title: "Mind Graphix Solution · Centre de contrôle",
   description:
     "Gestion des sites, des clients, des demandes, de la facturation et des déploiements de l'agence.",
   // LE CENTRE DE CONTROLE N'EST PAS UN SITE PUBLIC.

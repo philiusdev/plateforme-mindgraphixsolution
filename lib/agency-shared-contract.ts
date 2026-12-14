@@ -1,5 +1,5 @@
 /**
- * Contrat partage de l'agence MindGraphixSolution.
+ * Contrat partage de l'agence Mind Graphix Solution.
  *
  * Une seule agence, les memes fonctionnalites sur tous les sites : Royal Shop,
  * Faso Mode, la vitrine. Ce fichier en est le point de verite. Il est copie tel
@@ -78,7 +78,7 @@ export const LIBELLES_TYPES_SITE: Record<TypeSite, string> = {
 };
 
 /** Identite affichee quand `agency_settings` est absente ou illisible. */
-export const NOM_AGENCE_PAR_DEFAUT = "MindGraphixSolution";
+export const NOM_AGENCE_PAR_DEFAUT = "Mind Graphix Solution";
 
 /** Statut d'avancement inconnu : jamais le code, toujours cette phrase. */
 export const LIBELLE_STATUT_INCONNU = "Demande en traitement";

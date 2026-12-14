@@ -22,7 +22,7 @@ export default function Page() {
           <p className="auth-marque">
             {/* Le meme fichier que la vitrine : le logo n'est pas redessine pour la console. */}
             <Image src="/images/logo-mark.png" alt="" width={72} height={78} priority />
-            <span>MindGraphixSolution</span>
+            <span>Mind Graphix Solution</span>
           </p>
           <p className="auth-panneau-baseline">Vous recevrez un lien de connexion sécurisé par e-mail.</p>
         </div>

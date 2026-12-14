@@ -10,10 +10,10 @@
  * le restaure en se demonte, et la page de connexion ne doit pas heriter d'un
  * titre « Sites » laisse par la console.
  */
-export const TITRE_CONSOLE = "MindGraphixSolution · Centre de contrôle";
+export const TITRE_CONSOLE = "Mind Graphix Solution · Centre de contrôle";
 
 /**
- * « Sites · 2 notifications · MindGraphixSolution · Centre de contrôle ».
+ * « Sites · 2 notifications · Mind Graphix Solution · Centre de contrôle ».
  *
  * Un onglet sans nom et aucune alerte rendent le titre de base, pas une suite de
  * separateurs. Le nombre reste au singulier a un, et n'apparait pas a zero :

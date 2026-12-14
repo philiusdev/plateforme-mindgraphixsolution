@@ -11,7 +11,7 @@ function pageHtml(titre: string, message: string, status: number): Response {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>${echappe(titre)} — MindGraphixSolution</title>
+    <title>${echappe(titre)} — Mind Graphix Solution</title>
   </head>
   <body style="margin:0;background:#f4f4f2;font-family:Georgia,serif;color:#1a1a1a;">
     <main style="max-width:480px;margin:64px auto;padding:32px;background:#ffffff;border-radius:12px;">

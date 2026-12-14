@@ -91,7 +91,7 @@ test("page de connexion : panneau de marque creme a gauche, carte formulaire a d
   assert.match(page, /className="auth-shell auth-shell--security"/);
   assert.match(page, /className="auth-panneau-marque"/);
   assert.match(page, /src="\/images\/logo-mark\.png"/);
-  assert.match(page, /<span>MindGraphixSolution<\/span>/);
+  assert.match(page, /<span>Mind Graphix Solution<\/span>/);
   // Baseline reprise telle quelle de la page, aucun texte marketing nouveau.
   assert.match(page, /Vous recevrez un lien de connexion sécurisé par e-mail\./);
   assert.match(page, /<AdminLoginForm\s*\/>/);
