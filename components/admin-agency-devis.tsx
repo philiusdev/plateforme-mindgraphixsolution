@@ -102,7 +102,16 @@ type LigneDevis = {
 };
 
 type Contrat = { id: string; number: string; status: string; signed_by_name: string; signed_at: string };
-type Facture = { id: string; number: string; status: string; total_cents: number; total_lisible?: string };
+type Facture = {
+  id: string;
+  number: string;
+  status: string;
+  contract_id: string;
+  currency: string;
+  total_cents: number;
+  due_at: string | null;
+  total_lisible?: string;
+};
 
 type Detail = {
   devis: (Devis & { notes: string | null; declined_reason: string | null; lignes?: LigneDevis[] });
@@ -414,6 +423,7 @@ export function AdminAgencyDevis({
       )}
       {ouvert ? (
         <DevisDetail
+          key={ouvert}
           devisId={ouvert}
           peutGerer={peutGerer}
           peutFacturer={peutFacturer}
@@ -465,7 +475,7 @@ function DevisDetail({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [occupe, setOccupe] = useState<string | null>(null);
   const { messages, ajouter, retirer } = useFileMessages();
-  const [confirmer, setConfirmer] = useState<"envoyer" | "encaisser" | "relance-devis" | "relance-facture" | null>(null);
+  const [confirmer, setConfirmer] = useState<"envoyer" | "decision" | "encaisser" | "emettre-facture" | "relance-devis" | "relance-facture" | null>(null);
 
   const [accepte, setAccepte] = useState(true);
   const [signataire, setSignataire] = useState("");
@@ -511,8 +521,10 @@ function DevisDetail({
       setConfirmer(null);
       return false;
     }
-    // Échap : le code n'a pas été saisi. Le devis reste tel quel, aucun message.
+    // Échap : le code n'a pas été saisi. Le devis reste tel quel ; sur
+    // l'envoi, un message orange explicite dit que rien n'a été envoyé.
     if (estAnnulationStepUp(reponse)) {
+      if (clef === "envoyer") ajouter("orange", "Annulé : rien n’a été envoyé.");
       setOccupe(null);
       setConfirmer(null);
       return false;
@@ -568,8 +580,10 @@ function DevisDetail({
       setConfirmer(null);
       return;
     }
-    // Échap : le code n'a pas été saisi. Rien n'est envoyé, aucun message.
+    // Échap : le code n'a pas été saisi. Rien n'est envoyé, et un message
+    // orange explicite le dit au lieu de laisser le silence complet.
     if (estAnnulationStepUp(reponse)) {
+      ajouter("orange", "Annulé : rien n’a été envoyé.");
       setOccupe(null);
       setConfirmer(null);
       return;
@@ -623,12 +637,12 @@ function DevisDetail({
 
   const titre = detail ? `Devis ${detail.devis.number}` : "Devis";
   const description = detail
-    ? `Émis le ${jour(detail.devis.issued_at ?? detail.devis.created_at)}${detail.devis.valid_until ? ` · valide jusqu’au ${jour(detail.devis.valid_until)}` : ""}`
+    ? `${detail.devis.status === "brouillon" ? `Créé le ${jour(detail.devis.created_at)}` : `Émis le ${jour(detail.devis.issued_at ?? detail.devis.created_at)}`}${detail.devis.valid_until ? ` · valide jusqu’au ${jour(detail.devis.valid_until)}` : ""}`
     : "Chargement du devis…";
 
   if (!detail) {
     return (
-      <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null}>
+      <Drawer open size="wide" title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null}>
         <div className={styles.detail}>
           {messages.length > 0 ? (
             <>
@@ -649,7 +663,11 @@ function DevisDetail({
 
   const { devis, contrat, factures } = detail;
   const lignes = devis.lignes ?? detail.lignes ?? [];
-  const factureEmise = factures[0];
+  // Facture de ce devis : celle de son contrat, jamais la premiere de la
+  // liste (un devis precede peut avoir la sienne, rattachee a son contrat).
+  const factureEmise = contrat ? factures.find((facture) => facture.contract_id === contrat.id) : undefined;
+  const facturesDuContrat = contrat ? factures.filter((facture) => facture.contract_id === contrat.id) : [];
+  const autresFacturesDuContrat = Math.max(0, facturesDuContrat.length - 1);
 
   async function enregistrerDecision() {
     const verifie = schemaDecision.safeParse({ accepte, signataire, motif });
@@ -661,6 +679,11 @@ function DevisDetail({
     if (accepte && !signataire.trim()) {
       setFauteDecision("Indiquez qui signe le devis.");
       document.getElementById(`devis-signataire-${devisId}`)?.focus();
+      return;
+    }
+    if (!accepte && !motif.trim()) {
+      setFauteDecision("Indiquez le motif du refus.");
+      document.getElementById(`devis-motif-${devisId}`)?.focus();
       return;
     }
     setFauteDecision(null);
@@ -846,17 +869,17 @@ function DevisDetail({
   });
 
   return (
-    <Drawer open title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null || confirmer !== null}>
+    <Drawer open size="wide" title={titre} description={description} onClose={onFermer} closeDisabled={occupe !== null || confirmer !== null}>
       <section className={styles.detail}>
         <header className={styles.detailEntete}>
           <Badge ton={TON[devis.status]}>{LIBELLE[devis.status]}</Badge>
           <p className={styles.detailTotal}>
-            {devis.total_cents === null ? LIBELLE_PRIX_DEVIS : montant(devis.total_cents, devis.currency)}
+            Total TTC : {devis.total_cents === null ? LIBELLE_PRIX_DEVIS : montant(devis.total_cents, devis.currency)}
           </p>
         </header>
 
         {lignes.length === 0 ? (
-          <p className="muted">Ce devis n’a aucune ligne. Il ne peut pas être envoyé : il n’y a rien à faire facturer.</p>
+          <p className="muted">Ce devis n’a aucune ligne : Dupliquer et Envoyer au client sont indisponibles, il n’y a rien à faire facturer ni à copier.</p>
         ) : (
           <TableauDonnees
             lignes={lignes}
@@ -883,11 +906,6 @@ function DevisDetail({
             ) : null}
             {typeof devis.total_tva_cents === "number" ? (
               <p>Total TVA : {montant(devis.total_tva_cents, devis.currency)}</p>
-            ) : null}
-            {typeof devis.total_ttc_cents === "number" ? (
-              <p>
-                Total TTC : <strong>{montant(devis.total_ttc_cents, devis.currency)}</strong>
-              </p>
             ) : null}
           </div>
         ) : null}
@@ -924,10 +942,22 @@ function DevisDetail({
           <SuiviDossiers type="agency_invoice" ids={[factureEmise.id]}>
             <p>
               Facture de prestation <strong>{factureEmise.number}</strong> — {libelleFacturePrestation(factureEmise.status)}{" "}
-              ({montant(factureEmise.total_cents, devis.currency)}).
+              ({montant(factureEmise.total_cents, factureEmise.currency)})
+              {factureEmise.due_at ? (
+                <>
+                  {" "}· échéance le {jour(factureEmise.due_at)}
+                  {new Date(factureEmise.due_at).getTime() < Date.now() ? " (échue)" : ""}
+                </>
+              ) : null}
+              {autresFacturesDuContrat > 0 ? <> · + {autresFacturesDuContrat} autres factures</> : null}.
             </p>
             <SelecteurSuivi id={factureEmise.id} libelle={`la facture ${factureEmise.number}`} lectureSeule={!peutGererSuivi} />
           </SuiviDossiers>
+        ) : contrat ? (
+          <p className="muted">
+            Aucune facture pour ce contrat pour le moment : si une facture d’un devis précédent est connue ailleurs, elle ne
+            concerne pas ce contrat. Émettez celle-ci avec « Émettre la facture » ci-dessous.
+          </p>
         ) : null}
 
         <FileMessages messages={messages} onEffacer={retirer} />
@@ -1013,8 +1043,8 @@ function DevisDetail({
 
           {devis.status === "envoye" ? (
             <>
-              <Bouton type="button" disabled={occupe !== null || lecturePerimee || !peutGerer} title={titreLectureSeuleAgence} onClick={() => setConfirmer("encaisser")} variante="text">
-                {confirmer === "encaisser" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
+              <Bouton type="button" disabled={occupe !== null || lecturePerimee || !peutGerer} title={titreLectureSeuleAgence} onClick={() => setConfirmer("decision")} variante="text">
+                {confirmer === "decision" ? "Confirmer la décision…" : "Enregistrer la décision du client"}
               </Bouton>
             </>
           ) : null}
@@ -1038,9 +1068,7 @@ function DevisDetail({
               chargement={occupe === "facture"}
               disabled={occupe !== null || lecturePerimee || !peutFacturer}
               title={titreLectureSeuleFacturation}
-              onClick={async () => {
-                await appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture");
-              }}
+              onClick={() => setConfirmer("emettre-facture")}
             >
               {occupe === "facture" ? "Émission…" : "Émettre la facture"}
             </Bouton>
@@ -1085,7 +1113,7 @@ function DevisDetail({
           />
         ) : null}
 
-        {confirmer === "encaisser" && devis.status === "envoye" ? (
+        {confirmer === "decision" && devis.status === "envoye" ? (
           <form className={styles.decision} noValidate onSubmit={(evenement) => { evenement.preventDefault(); void enregistrerDecision(); }}>
             <label>
               <input
@@ -1096,6 +1124,15 @@ function DevisDetail({
               />{" "}
               Le client accepte
             </label>
+            <label>
+              <input
+                type="radio"
+                name={`decision-${devisId}`}
+                checked={!accepte}
+                onChange={() => setAccepte(false)}
+              />{" "}
+              Le client refuse
+            </label>
             {accepte ? (
               <label htmlFor={`devis-signataire-${devisId}`}>
                 Signataire
@@ -1103,16 +1140,17 @@ function DevisDetail({
                   id={`devis-signataire-${devisId}`}
                   type="text"
                   value={signataire}
+                  maxLength={120}
                   aria-invalid={fauteDecision !== null}
                   aria-describedby={fauteDecision ? `devis-faute-${devisId}` : undefined}
-                  onChange={(e) => setSignataire(e.target.value)}
+                  onChange={(e) => { setSignataire(e.target.value); setFauteDecision(null); }}
                   placeholder="Nom et prénom"
                 />
               </label>
             ) : (
               <label htmlFor={`devis-motif-${devisId}`}>
                 Motif du refus
-                <input id={`devis-motif-${devisId}`} type="text" value={motif} aria-invalid={fauteDecision !== null} aria-describedby={fauteDecision ? `devis-faute-${devisId}` : undefined} onChange={(e) => setMotif(e.target.value)} />
+                <input id={`devis-motif-${devisId}`} type="text" value={motif} maxLength={1000} aria-invalid={fauteDecision !== null} aria-describedby={fauteDecision ? `devis-faute-${devisId}` : undefined} onChange={(e) => { setMotif(e.target.value); setFauteDecision(null); }} />
               </label>
             )}
             {fauteDecision ? <p className="notice warning" role="alert" id={`devis-faute-${devisId}`}>{fauteDecision}</p> : null}
@@ -1125,6 +1163,18 @@ function DevisDetail({
               </Bouton>
             </div>
           </form>
+        ) : null}
+
+        {confirmer === "emettre-facture" && contrat ? (
+          <Confirmation
+            ouvert
+            titre={`Émettre la facture du contrat ${contrat.number} ?`}
+            description="La facture sera émise pour ce contrat avec une échéance à 15 jours : le client aura jusqu’au 15e jour pour régler."
+            libelleConfirmer="Émettre la facture"
+            enCours={occupe === "facture"}
+            onConfirmer={() => void appeler(`/api/admin/agency/contrats/${contrat.id}/facture`, "POST", { jours_echeance: 15 }, "facture")}
+            onAnnuler={() => setConfirmer(null)}
+          />
         ) : null}
 
         {confirmer === "encaisser" && factureEmise ? (
