@@ -33,8 +33,6 @@ import {
   EtatVide,
   ListeDeroulante,
   Squelette,
-  TableauDonnees,
-  type ColonneTableau,
 } from "@/components/ui";
 import { decrireStatutAgent, estStatutConnu, formaterMontant } from "@/lib/agency-shared-contract";
 import { libelleRoleEspace as libelleRoleEspacePartage } from "@/lib/espaces-libelles";
@@ -510,35 +508,6 @@ export function FicheClient({
     }
   }
 
-  const colonnesAchats: ColonneTableau<AchatClient>[] = [
-    {
-      cle: "boutique",
-      titre: "Boutique",
-      rendu: (achat) => texteOuNonRenseigne(achat.boutique),
-    },
-    {
-      cle: "reference",
-      titre: "Référence",
-      rendu: (achat) => texteOuNonRenseigne(achat.reference),
-    },
-    {
-      cle: "montant",
-      titre: "Montant",
-      aligne: "droite",
-      rendu: (achat) => formaterMontantAchat(achat),
-    },
-    {
-      cle: "statut",
-      titre: "Statut",
-      rendu: (achat) => <Badge>{libelleStatutPresent(achat.statut, LIBELLES_STATUT_ACHAT)}</Badge>,
-    },
-    {
-      cle: "date",
-      titre: "Date",
-      rendu: (achat) => dateOuNonRenseignee(achat.date),
-    },
-  ];
-
   const titre = utilisateur ? nomAffiche(utilisateur) : (client?.libelle ?? "Fiche client");
 
   return (
@@ -704,17 +673,28 @@ export function FicheClient({
 
             <section className={styles.panneau} aria-labelledby="fiche-client-achats">
               <h3 id="fiche-client-achats">Achats</h3>
-              <TableauDonnees
-                colonnes={colonnesAchats}
-                lignes={achats}
-                cleLigne={(achat) => `${achat.reference ?? ""}|${achat.boutique ?? ""}|${achat.date ?? ""}|${String(achat.montant ?? achat.montant_cents ?? "")}`}
-                resume="achats du client"
-                carteMobile={{
-                  titre: (achat) => texteOuNonRenseigne(achat.boutique),
-                  colonnes: ["reference", "montant", "statut", "date"],
-                }}>
+              {achats.length ? (
+                <ul className={styles.liste}>
+                  {achats.map((achat, index) => (
+                    <li
+                      key={`${achat.reference ?? ""}|${achat.boutique ?? ""}|${achat.date ?? ""}|${String(achat.montant ?? achat.montant_cents ?? "")}-${index}`}
+                      className={styles.achat}>
+                      <span className={styles.achatPrincipal}>
+                        <strong>{texteOuNonRenseigne(achat.boutique)}</strong>
+                        <small>
+                          {texteOuNonRenseigne(achat.reference)} · {dateOuNonRenseignee(achat.date)}
+                        </small>
+                      </span>
+                      <span className={styles.achatMontant}>
+                        <strong>{formaterMontantAchat(achat)}</strong>
+                        <Badge>{libelleStatutPresent(achat.statut, LIBELLES_STATUT_ACHAT)}</Badge>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
                 <EtatVide titre="Aucun achat enregistré pour ce client." />
-              </TableauDonnees>
+              )}
             </section>
 
             <section className={styles.panneau} aria-labelledby="fiche-client-demarches">

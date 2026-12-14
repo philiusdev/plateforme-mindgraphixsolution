@@ -596,18 +596,17 @@ export function PanneauClients({
         </div>
 
         {chargement ? (
-          <Squelette lignes={6} colonnes={5} titre="Chargement des clients" />
+          <Squelette lignes={6} colonnes={2} titre="Chargement des clients" />
         ) : messageErreur ? (
-          <EtatVide
-            titre="La liste des clients est indisponible."
-            description={messageErreur}>
+          <div>
+            <p className="notice error" role="alert">{messageErreur}</p>
             <Bouton
               variante="secondary"
               taille="small"
               onClick={() => setActualisation((valeur) => valeur + 1)}>
               Réessayer
             </Bouton>
-          </EtatVide>
+          </div>
         ) : (
           <>
             {clientsActifs.length ? (

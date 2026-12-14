@@ -411,3 +411,99 @@
     min-height: var(--cible-tactile);
   }
 }
+
+/* Refonte Clients : tiroir large aere, sections separees par un filet fin
+   plutot que des boites bordees empilees, listes sobres partout (achats en
+   rangees filetees, plus de tableau). L'en-tete d'identite garde sa surface
+   pleine : c'est l'en-tete, pas une section. Meme sections, memes donnees,
+   meme lien de connexion. */
+.contenu {
+  gap: var(--espace-6);
+}
+
+.panneau {
+  padding: var(--espace-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--console-bord);
+  border-radius: 0;
+  background: transparent;
+}
+
+.heroClient {
+  padding: var(--espace-4);
+  border: 1px solid var(--console-bord);
+  border-radius: 16px;
+  background: var(--console-surface-2);
+}
+
+.panneau dl > div {
+  padding-block: var(--espace-3);
+}
+
+.espace,
+.site {
+  padding: var(--espace-3) 0;
+  border: 0;
+  border-top: 1px solid var(--console-bord);
+  border-radius: 0;
+  background: transparent;
+}
+
+.liste > .espace:first-child,
+.sites > .site:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.achat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-1) var(--espace-3);
+  padding-block: var(--espace-3);
+  border-top: 1px solid var(--console-bord);
+}
+
+.liste > .achat:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.achatPrincipal {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.achatPrincipal strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.achat small {
+  color: var(--console-doux);
+  font-size: var(--ui-text-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.achatMontant {
+  display: grid;
+  justify-items: end;
+  gap: var(--espace-1);
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.navigationClient a,
+.emailLien,
+.site a {
+  min-height: var(--cible-tactile);
+}
+
+@media (max-width: 480px) {
+  .heroClient {
+    padding: var(--espace-3);
+  }
+}

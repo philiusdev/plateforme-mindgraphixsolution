@@ -44,6 +44,9 @@ test("la fiche affiche identite, espaces et sites, achats, demarches et tickets"
   assert.match(fiche, /formaterMontant\(achat\.montant_cents/);
   assert.match(fiche, /Squelette/);
   assert.match(fiche, /Réponse invalide lors du chargement de la fiche du client/);
+  // Refonte Clients : achats en liste sobre filetee, plus de tableau borde.
+  assert.match(fiche, /className=\{styles\.achat\}/);
+  assert.doesNotMatch(fiche, /TableauDonnees|colonnesAchats/);
 });
 
 test("la fiche client est en lecture seule, sauf le renvoi de lien par la nomination existante", () => {

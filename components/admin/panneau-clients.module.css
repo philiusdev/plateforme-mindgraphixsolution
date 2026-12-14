@@ -46,7 +46,7 @@
 }
 
 .segment {
-  min-height: 32px;
+  min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid transparent;
   border-radius: 999px;
@@ -91,7 +91,7 @@
 }
 
 .filtreEspace select {
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   max-width: 18rem;
   padding: 0 var(--espace-2);
   border: 1px solid var(--console-bord);
@@ -116,15 +116,20 @@
   font-size: var(--ui-text-small);
 }
 
-/* Annuaire : une ligne cliquable par client, avatar d'initiales (meme regle
-   que la fiche), nom et e-mail en principal, faits secondaires en retrait,
-   activite relative a droite. La ligne entiere est le bouton : aucun bouton
-   imbrique, le focus se lit aussi sur la ligne. */
+/* Annuaire : liste de conversations sobre, une seule surface filetee plutot
+   que des cartes par client. Avatar d'initiales (meme regle que la fiche),
+   nom et e-mail en principal, faits secondaires en meta discrete, activite
+   relative a droite. La ligne entiere est le bouton : aucun bouton imbrique,
+   le focus se lit en retrait sur la ligne. */
 .listeClients {
   display: grid;
-  gap: var(--espace-2);
   margin: 0;
   padding: 0;
+  border: 1px solid var(--console-bord);
+  border-radius: 16px;
+  background: var(--console-surface);
+  box-shadow: var(--console-ombre);
+  overflow: hidden;
   list-style: none;
 }
 
@@ -135,15 +140,22 @@
   gap: var(--espace-3);
   width: 100%;
   min-width: 0;
-  padding: var(--espace-3);
-  border: 1px solid var(--console-bord);
-  border-radius: 16px;
-  background: var(--console-surface);
+  min-height: var(--cible-tactile);
+  padding: var(--espace-3) var(--espace-4);
+  border: 0;
+  border-bottom: 1px solid var(--console-bord);
+  border-radius: 0;
+  background: transparent;
   color: var(--console-encre);
   font: inherit;
   font-family: var(--police-modele);
   text-align: left;
   cursor: pointer;
+  transition: background var(--ui-motion-fast, 150ms) ease;
+}
+
+.listeClients li:last-child .ligneClient {
+  border-bottom: 0;
 }
 
 button.ligneClient:hover {
@@ -152,7 +164,7 @@ button.ligneClient:hover {
 
 button.ligneClient:focus-visible {
   outline: 2px solid var(--console-accent, var(--focus));
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .ligneInerte {
@@ -221,7 +233,7 @@ button.ligneClient:focus-visible {
   gap: var(--espace-1) var(--espace-3);
   min-width: 0;
   color: var(--console-doux, var(--ink-doux));
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -247,7 +259,6 @@ button.ligneClient:focus-visible {
 }
 
 .achats small {
-  display: block;
   color: var(--console-doux, var(--ink-doux));
   font-size: var(--ui-text-small);
 }
@@ -265,8 +276,8 @@ button.ligneClient:focus-visible {
   justify-items: end;
   gap: 2px;
   min-width: 0;
-  color: var(--console-encre);
-  font-size: 12.5px;
+  color: var(--console-doux);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

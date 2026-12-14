@@ -106,9 +106,9 @@ test("clic sur un client : la fiche 360 existante est reutilisee avec son user_i
 });
 
 test("etats du panneau : squelette, erreur avec reessai, vides explicites", () => {
-  assert.match(panneau, /<Squelette lignes=\{6\} colonnes=\{5\} titre="Chargement des clients" \/>/);
+  assert.match(panneau, /<Squelette lignes=\{6\} colonnes=\{2\} titre="Chargement des clients" \/>/);
   assert.match(panneau, /La liste des clients est momentanément indisponible\./);
-  assert.match(panneau, /La liste des clients est indisponible\./);
+  assert.match(panneau, /className="notice error" role="alert">\{messageErreur\}<\/p>/);
   assert.match(panneau, /Réessayer/);
   assert.match(panneau, /setActualisation\(\(valeur\) => valeur \+ 1\)/);
   assert.match(panneau, /"Aucun client"/);
