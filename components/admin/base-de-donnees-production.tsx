@@ -141,7 +141,24 @@ export function BaseDeDonneesProduction({
     return () => window.clearTimeout(id);
   }, [lire]);
 
-  const derniere = sauvegardes?.sauvegardes[0] ?? null;
+  // Tri par date descendante : la derniere sauvegarde est la plus recente,
+  // jamais la premiere de la liste serveur. Dates illisibles en fin de liste.
+  const sauvegardesTriees = [...(sauvegardes?.sauvegardes ?? [])].sort((gauche, droite) => {
+    const instant = (valeur: string | null) => {
+      const date = valeur ? Date.parse(valeur) : Number.NaN;
+      return Number.isFinite(date) ? date : null;
+    };
+    const gaucheInstant = instant(gauche.date);
+    const droiteInstant = instant(droite.date);
+    if (gaucheInstant === null && droiteInstant === null) return 0;
+    if (gaucheInstant === null) return 1;
+    if (droiteInstant === null) return -1;
+    return droiteInstant - gaucheInstant;
+  });
+  const derniere = sauvegardesTriees[0] ?? null;
+  const derniereAgeMs = derniere?.date ? Date.now() - Date.parse(derniere.date) : null;
+  const derniereAncienne =
+    derniereAgeMs !== null && Number.isFinite(derniereAgeMs) && derniereAgeMs > 48 * 60 * 60 * 1000;
   const migrations = systeme && "migrations" in systeme ? systeme.migrations ?? null : null;
   const avertissementsSysteme = Array.isArray(systeme?.avertissements) ? systeme.avertissements : [];
 
@@ -172,11 +189,17 @@ export function BaseDeDonneesProduction({
           ) : chargement && !sauvegardes && !erreurSauvegardes ? (
             <p className={styles.run}>Lecture des sauvegardes…</p>
           ) : erreurSauvegardes ? (
-            <p className="notice error" role="alert">{erreurSauvegardes}</p>
+            <>
+              <p className="notice error" role="alert">{erreurSauvegardes}</p>
+              <button type="button" className={styles.actionFantome} onClick={() => void lire()} disabled={chargement}>
+                Réessayer
+              </button>
+            </>
           ) : derniere ? (
             <>
               <p className={styles.run}>
                 Dernière sauvegarde : <code>{derniere.nom}</code>
+                {sauvegardesTriees.length > 1 ? <> · {sauvegardesTriees.length} sauvegardes au total</> : null}
               </p>
               <p className={styles.run}>
                 <Horodatage valeur={derniere.date} />
@@ -184,8 +207,14 @@ export function BaseDeDonneesProduction({
                 {" · "}{formaterTaille(derniere.taille_bytes)}
                 {" · "}SHA-256 : {derniere.sha256_present ? "présent" : "absent"}
               </p>
+              {!derniere.sha256_present ? (
+                <p className="notice warning" role="status">Empreinte SHA-256 absente pour la dernière sauvegarde.</p>
+              ) : null}
+              {derniereAncienne ? (
+                <p className="notice warning" role="status">Dernière sauvegarde datant de plus de 48 h.</p>
+              ) : null}
               <ul className={styles.liste}>
-                {sauvegardes!.sauvegardes.slice(0, 5).map((sauvegarde) => (
+                {sauvegardesTriees.slice(0, 5).map((sauvegarde) => (
                   <li key={sauvegarde.nom}>
                     <code>{sauvegarde.nom}</code>{" "}
                     <Horodatage valeur={sauvegarde.date} />
@@ -215,7 +244,12 @@ export function BaseDeDonneesProduction({
           ) : chargement && !systeme && !erreurSysteme ? (
             <p className={styles.run}>Lecture des migrations…</p>
           ) : erreurSysteme ? (
-            <p className="notice error" role="alert">{erreurSysteme}</p>
+            <>
+              <p className="notice error" role="alert">{erreurSysteme}</p>
+              <button type="button" className={styles.actionFantome} onClick={() => void lire()} disabled={chargement}>
+                Réessayer
+              </button>
+            </>
           ) : !migrations ? (
             <p className={styles.run}>Migrations : Non renseigné</p>
           ) : migrations.nombre === null ? (

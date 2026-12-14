@@ -82,6 +82,12 @@ type DefiDomaine = { type: string | null; domain: string | null; value: string |
 type Props = {
   site: { id: string; name: string };
   vercelProjectId: string | null;
+  /**
+   * Erreur du fournisseur Vercel deja lue par la fiche (`integrations.vercel.error`) :
+   * quand elle existe, les ecritures sont desactivees avant tout step-up, avec
+   * renvoi aux Connexions fournisseurs, plutot que refusees apres le code personnel.
+   */
+  erreurVercel?: string | null;
   permissions: PermissionsOperations;
   confirmer: (demande: DemandeConfirmation) => void;
   onOperationsChange?: () => void;
@@ -237,7 +243,9 @@ export function demanderRedeploiement(args: {
   });
 }
 
-export function OperationsSite({ site, vercelProjectId, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
+export function OperationsSite({ site, vercelProjectId, erreurVercel = null, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
+  const vercelIndisponible = Boolean(erreurVercel);
+  const motifVercelIndisponible = "Vercel indisponible : vérifiez les Connexions fournisseurs.";
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -624,6 +632,12 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
       {info ? <p className="notice success" role="status">{info}</p> : null}
       {blocPremierDeploiement}
+      {vercelIndisponible ? (
+        <p className="notice warning" role="status">
+          Fournisseur Vercel indisponible{erreurVercel ? ` : ${erreurVercel}` : ""} Les écritures ci-dessous sont
+          désactivées tant que la connexion n’est pas rétablie — vérifiez les Connexions fournisseurs.
+        </p>
+      ) : null}
 
       {/* ------------ Redeploiement ------------ */}
       <section className={styles.bloc} aria-labelledby="ops-redeploiement">
@@ -641,8 +655,14 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
         <button
           type="button"
           className={styles.actionRouge}
-          disabled={!permissions.vercelDeploy || redeploiementEnCours}
-          title={permissions.vercelDeploy ? undefined : "Réservé aux rôles autorisés à déployer sur Vercel."}
+          disabled={!permissions.vercelDeploy || redeploiementEnCours || vercelIndisponible}
+          title={
+            vercelIndisponible
+              ? motifVercelIndisponible
+              : permissions.vercelDeploy
+                ? undefined
+                : "Réservé aux rôles autorisés à déployer sur Vercel."
+          }
           onClick={lancerRedeploiement}>
           {redeploiementEnCours ? "Redéploiement…" : "Redéployer en production"}
         </button>
@@ -697,10 +717,10 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                         <div className={styles.actionsLigne}>
                           {permissions.secretsManage && (
                             <>
-                              <button type="button" className={styles.actionSecondaire} onClick={() => setRemplacement({ id: variable.id, key: variable.key, valeur: "" })}>
+                              <button type="button" className={styles.actionSecondaire} disabled={vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined} onClick={() => setRemplacement({ id: variable.id, key: variable.key, valeur: "" })}>
                                 Remplacer
                               </button>
-                              <button type="button" className={styles.actionDanger} onClick={() => supprimerVariable(variable)}>
+                              <button type="button" className={styles.actionDanger} disabled={vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined} onClick={() => supprimerVariable(variable)}>
                                 Supprimer
                               </button>
                             </>
@@ -730,7 +750,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                     placeholder="Valeur secrète"
                     autoFocus
                   />
-                  <button type="submit" className={styles.actionSecondaire} disabled={remplacementEnCours || !remplacement.valeur}>
+                  <button type="submit" className={styles.actionSecondaire} disabled={remplacementEnCours || !remplacement.valeur || vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined}>
                     {remplacementEnCours ? "Remplacement…" : "Remplacer"}
                   </button>
                   <button type="button" className={styles.actionFantome} onClick={() => setRemplacement(null)}>
@@ -768,7 +788,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                     placeholder="Valeur secrète"
                     autoComplete="off"
                   />
-                  <button type="submit" className={styles.actionSecondaire} disabled={ajoutEnCours}>
+                  <button type="submit" className={styles.actionSecondaire} disabled={ajoutEnCours || vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined}>
                     {ajoutEnCours ? "Création…" : "Ajouter"}
                   </button>
                 </div>
@@ -833,12 +853,12 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                       <td>
                         <div className={styles.actionsLigne}>
                           {!domaine.verified && (
-                            <button type="button" className={styles.actionSecondaire} disabled={verificationEnCours === domaine.name} onClick={() => void verifierDomaine(domaine)}>
+                            <button type="button" className={styles.actionSecondaire} disabled={verificationEnCours === domaine.name || vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined} onClick={() => void verifierDomaine(domaine)}>
                               {verificationEnCours === domaine.name ? "Vérification…" : "Vérifier"}
                             </button>
                           )}
                           {permissions.sitesManage && (
-                            <button type="button" className={styles.actionDanger} onClick={() => retirerDomaine(domaine)}>
+                            <button type="button" className={styles.actionDanger} disabled={vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined} onClick={() => retirerDomaine(domaine)}>
                               Retirer
                             </button>
                           )}
@@ -882,7 +902,7 @@ export function OperationsSite({ site, vercelProjectId, permissions, confirmer, 
                     spellCheck={false}
                     inputMode="url"
                   />
-                  <button type="submit" className={styles.actionSecondaire} disabled={ajoutDomaineEnCours}>
+                  <button type="submit" className={styles.actionSecondaire} disabled={ajoutDomaineEnCours || vercelIndisponible} title={vercelIndisponible ? motifVercelIndisponible : undefined}>
                     {ajoutDomaineEnCours ? "Ajout…" : "Ajouter"}
                   </button>
                 </div>

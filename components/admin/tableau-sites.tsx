@@ -1898,7 +1898,7 @@ export function PanneauSites({
                           <button
                             className={styles.boutonProposition}
                             type="button"
-                            disabled={actionEnCours === site.id}
+                            disabled={actionEnCours !== null}
                             title={`Action proposée pour ${site.name} : ${primaire.libelle}`}
                             aria-label={`Action proposée pour ${site.name} : ${primaire.libelle}`}
                             onClick={() => void lancerExecutable(site, primaire)}>
@@ -1911,7 +1911,7 @@ export function PanneauSites({
                             <button
                               className={styles.boutonFiche}
                               type="button"
-                              disabled={actionEnCours === site.id}
+                              disabled={actionEnCours !== null}
                               onClick={() => confirmerArchivage(site)}
                             >
                               <Icone nom="restaurer" taille={14} />
@@ -1922,7 +1922,7 @@ export function PanneauSites({
                             <button
                               className={styles.boutonFiche}
                               type="button"
-                              disabled={actionEnCours === site.id}
+                              disabled={actionEnCours !== null}
                               title={`Resynchroniser l’état Vercel de ${site.name}`}
                               onClick={() => void resynchroniserStatutSite(site)}>
                               <Icone nom="restaurer" taille={14} />
@@ -1934,7 +1934,7 @@ export function PanneauSites({
                             <button
                               className={styles.boutonFiche}
                               type="button"
-                              disabled={actionEnCours === site.id}
+                              disabled={actionEnCours !== null}
                               title={`Retester la disponibilité de ${site.name} : sonde immédiate, sans modifier l’adresse`}
                               onClick={() => void retesterSite(site)}>
                               <Icone nom="activite" taille={14} />
@@ -1955,6 +1955,8 @@ export function PanneauSites({
                           <button
                             className={styles.boutonFiche}
                             type="button"
+                            disabled={actionEnCours !== null && actionEnCours !== site.id}
+                            title={actionEnCours !== null && actionEnCours !== site.id ? "Action en cours sur un autre site" : undefined}
                             onClick={() => ouvrirFiche(site)}>
                             <Icone nom="fichier" taille={14} />
                             Fiche
@@ -1963,9 +1965,10 @@ export function PanneauSites({
                             className={`${styles.boutonIcone} ${styles.boutonMenuActions}`}
                             ref={menuEstOuvert ? boutonMenuActif : undefined}
                             type="button"
+                            disabled={actionEnCours !== null && actionEnCours !== site.id}
                             data-menu-site={site.id}
                             aria-label={`Actions pour ${site.name}`}
-                            title={`Afficher les actions de ${site.name}`}
+                            title={actionEnCours !== null && actionEnCours !== site.id ? "Action en cours sur un autre site" : `Afficher les actions de ${site.name}`}
                             aria-haspopup="menu"
                             aria-expanded={menuEstOuvert}
                             aria-controls={menuEstOuvert ? `menu-actions-${site.id}` : undefined}
@@ -2032,7 +2035,7 @@ export function PanneauSites({
                                 className={styles.menuItem}
                                 type="button"
                                 role="menuitem"
-                                disabled={actionEnCours === site.id}
+                                disabled={actionEnCours !== null}
                                 onClick={() => void lancerExecutable(site, proposition)}>
                                 <Icone nom={iconeProposition(proposition.kind)} taille={14} />
                                 {proposition.libelle}
@@ -2088,7 +2091,7 @@ export function PanneauSites({
                                     className={styles.menuItem}
                                     type="button"
                                     role="menuitem"
-                                    disabled={actionEnCours === site.id}
+                                    disabled={actionEnCours !== null}
                                     onClick={() => {
                                       setMenuOuvertId(null);
                                       confirmer({
@@ -2109,7 +2112,7 @@ export function PanneauSites({
                                     type="button"
                                     role="menuitem"
                                     disabled={
-                                      actionEnCours === site.id ||
+                                      actionEnCours !== null ||
                                       !adresseCompatibleAvecProjet(site.url, site.name) ||
                                       !nomProjetSite(site.name)
                                     }
@@ -2153,7 +2156,7 @@ export function PanneauSites({
                                 className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                 type="button"
                                 role="menuitem"
-                                disabled={actionEnCours === site.id}
+                                disabled={actionEnCours !== null}
                                 onClick={() => {
                                   setMenuOuvertId(null);
                                   confirmerArchivage(site);
@@ -2167,7 +2170,7 @@ export function PanneauSites({
                                 className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                 type="button"
                                 role="menuitem"
-                                disabled={actionEnCours === site.id}
+                                disabled={actionEnCours !== null}
                                 onClick={() => {
                                   setMenuOuvertId(null);
                                   confirmerSuppressionSite(site);
@@ -2181,7 +2184,7 @@ export function PanneauSites({
                                 className={`${styles.menuItem} ${styles.menuItemDanger}`}
                                 type="button"
                                 role="menuitem"
-                                disabled={actionEnCours === site.id || !site.archived_at}
+                                disabled={actionEnCours !== null || !site.archived_at}
                                 title={!site.archived_at ? "Archivez d’abord ce site et tous les autres sites de cet espace." : undefined}
                                 onClick={() => {
                                   setMenuOuvertId(null);

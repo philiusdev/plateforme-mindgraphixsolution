@@ -253,7 +253,7 @@ function renduAchats(client: ClientListe): ReactNode {
     if (brut !== null && typeof brut === "object" && nombreDepuisValeur((brut as { total?: unknown }).total) === 0) {
       return "Aucun achat";
     }
-    return brut === undefined && client.dernier_achat === undefined ? NON_RENSEIGNE : "Aucun achat";
+    return aucunAchatConnu(client) ? "Aucun achat" : NON_RENSEIGNE;
   }
 
   return (
@@ -520,7 +520,7 @@ export function PanneauClients({
           icone="horloge"
           ton="neutre"
           libelle="Sur cette page"
-          valeur={nombre(clientsActifs.length)}
+          valeur={pagination ? nombre(clientsActifs.length) : "—"}
           note={pagination ? `page ${nombre(pagination.page)} sur ${nombre(pagination.pages)}` : "page en cours de lecture"}
         />
         <KpiConsole
@@ -529,13 +529,6 @@ export function PanneauClients({
           libelle="Espaces dans cette session"
           valeur={nombre(espacesVus.length)}
           note="choisissables dans le filtre"
-        />
-        <KpiConsole
-          icone="alerte"
-          ton="orange"
-          libelle="Filtres actifs"
-          valeur={filtresActifs ? "Oui" : "Non"}
-          note="segment, espace ou recherche"
         />
       </GrilleKpi>
       <PanneauConsole

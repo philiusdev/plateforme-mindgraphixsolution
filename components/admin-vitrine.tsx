@@ -2229,7 +2229,10 @@ function CarteMaintenanceVitrine({
             <div className="actions">
               <Bouton
                 type="button"
-                disabled={enregistrement}
+                disabled={
+                  enregistrement ||
+                  (actif === serveur.actif && message.trim() === serveur.message.trim())
+                }
                 chargement={enregistrement}
                 onClick={onEnregistrer}
               >
@@ -2539,16 +2542,28 @@ export function AdminVitrine({
         );
         return;
       }
-      ajouter(
-        "vert",
-        maintenanceActif
-          ? "Mode maintenance activé : les visiteurs voient la page de maintenance, le centre et l’API restent actifs."
-          : "Mode maintenance désactivé : le site vitrine est de nouveau ouvert aux visiteurs.",
-      );
+      // Relecture avant le toast : le succes annonce la valeur relue, jamais
+      // celle demande-e. Une valeur relue divergente (ou illisible) est un
+      // avertissement orange, pas un succes vert.
       const lue = await relireMaintenance();
       if (lue) {
         setMaintenanceActif(lue.actif);
         setMaintenanceMessage(lue.message);
+      }
+      if (!lue || lue.actif !== maintenanceActif) {
+        ajouter(
+          "orange",
+          lue
+            ? `La valeur relue diffère de la demande : le site est ${lue.actif ? "en maintenance" : "ouvert aux visiteurs"}. Vérifiez le réglage ci-dessus.`
+            : "Réglage envoyé, mais la relecture a échoué : vérifiez l’état réel du site avant de conclure.",
+        );
+      } else {
+        ajouter(
+          "vert",
+          lue.actif
+            ? "Mode maintenance activé : les visiteurs voient la page de maintenance, le centre et l’API restent actifs."
+            : "Mode maintenance désactivé : le site vitrine est de nouveau ouvert aux visiteurs.",
+        );
       }
     } catch {
       const lue = await relireMaintenance();
@@ -2803,6 +2818,17 @@ export function AdminVitrine({
         </section>
       ) : null}
 
+      <CarteMaintenanceVitrine
+        chargee={maintenanceLue}
+        serveur={maintenanceServeur}
+        actif={maintenanceActif}
+        message={maintenanceMessage}
+        enregistrement={enregistrementMaintenance}
+        onActifChange={setMaintenanceActif}
+        onMessageChange={setMaintenanceMessage}
+        onEnregistrer={() => void enregistrerMaintenance()}
+      />
+
       {contenu ? (
         <fieldset
           className={styles.editeurVerrouille}
@@ -2829,16 +2855,6 @@ export function AdminVitrine({
           />
         </fieldset>
       ) : null}
-      <CarteMaintenanceVitrine
-        chargee={maintenanceLue}
-        serveur={maintenanceServeur}
-        actif={maintenanceActif}
-        message={maintenanceMessage}
-        enregistrement={enregistrementMaintenance}
-        onActifChange={setMaintenanceActif}
-        onMessageChange={setMaintenanceMessage}
-        onEnregistrer={() => void enregistrerMaintenance()}
-      />
       </PanneauConsole>
       </fieldset>
     </div>

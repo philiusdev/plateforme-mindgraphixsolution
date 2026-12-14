@@ -709,7 +709,7 @@ export function AdminRegistre() {
               <button
                 type="button"
                 className={`ui-bouton-fantome ${styles.bouton}`}
-                disabled={reinitTotpEnCours}
+                disabled={reinitTotpEnCours || chargement}
                 onClick={() => {
                   setRaisonTotp("");
                   setAlerte(null);
@@ -739,7 +739,7 @@ export function AdminRegistre() {
               <button
                 type="button"
                 className={`ui-bouton-fantome ${styles.bouton}`}
-                disabled={reinitialisationEnCours}
+                disabled={reinitialisationEnCours || chargement}
                 onClick={() => {
                   setCodeRemplacement("");
                   setConfirmationCodeRemplacement("");
@@ -761,7 +761,7 @@ export function AdminRegistre() {
             <button
               type="button"
               className={`ui-bouton-danger ${styles.bouton}`}
-              disabled={bloque || retraitEnCours}
+              disabled={bloque || retraitEnCours || chargement}
               aria-describedby={bloque ? `${idFormulaire}-blocage-${administrateur.email}` : undefined}
               onClick={() => setARetirer(administrateur)}>
               Retirer
@@ -791,7 +791,7 @@ export function AdminRegistre() {
               <button
                 type="button"
                 className={`ui-bouton-fantome ${styles.bouton}`}
-                disabled={roleBloque || changementRoleEnCours}
+                disabled={roleBloque || changementRoleEnCours || chargement}
                 aria-describedby={roleBloque ? `${idFormulaire}-role-blocage-${administrateur.email}` : undefined}
                 onClick={() => {
                   const roleChoisi = NIVEAUX.find((niveau) => niveau.valeur === rolesChoisis[administrateur.email]);
@@ -838,10 +838,18 @@ export function AdminRegistre() {
         <KpiConsole icone="registre" ton="bleu" libelle="Comptes au registre" valeur={nombreFr(administrateurs.length)} note="tous niveaux" />
         <KpiConsole
           icone="securite"
-          ton={proprietaires <= 1 ? "rouge" : "vert"}
+          ton={!registre ? "neutre" : proprietaires <= 1 ? "rouge" : "vert"}
           libelle="Propriétaires"
-          valeur={nombreFr(proprietaires)}
-          note={proprietaires <= 1 ? "dernier compte : retrait et rétrogradation bloqués" : "protégés par ancienneté"}
+          valeur={registre ? nombreFr(proprietaires) : "—"}
+          note={
+            !registre
+              ? chargement
+                ? "lecture en cours"
+                : "registre indisponible"
+              : proprietaires <= 1
+                ? "dernier compte : retrait et rétrogradation bloqués"
+                : "protégés par ancienneté"
+          }
         />
         <KpiConsole
           icone="users"
@@ -891,7 +899,7 @@ export function AdminRegistre() {
               ))}
             </select>
           </div>
-          <button type="submit" className="ui-bouton" disabled={ajoutEnCours || !registre} aria-busy={ajoutEnCours || undefined}>
+          <button type="submit" className="ui-bouton" disabled={ajoutEnCours || !registre || chargement} aria-busy={ajoutEnCours || undefined}>
             {ajoutEnCours ? "Inscription…" : "Inscrire"}
           </button>
         </div>

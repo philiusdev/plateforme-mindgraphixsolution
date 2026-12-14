@@ -741,6 +741,8 @@ export function FicheSite({
             <button
               key={item.id}
               type="button"
+              disabled={!permissions}
+              title={!permissions ? "Chargement des droits d’accès…" : undefined}
               aria-current={section === item.id ? "page" : undefined}
               onClick={() => setSection(item.id)}>
               {item.label}
@@ -1593,6 +1595,7 @@ export function FicheSite({
                   key={site.id}
                   site={{ id: site.id, name: site.name }}
                   vercelProjectId={vercelProjectIdPourOperations}
+                  erreurVercel={erreurVercelFiche}
                   permissions={{
                     vercelDeploy: permissions?.vercel_deploy === true,
                     sitesManage: permissions?.sites_manage === true,

@@ -174,7 +174,7 @@ test("timeline : une liste absente ou null est ignoree, jamais remplacee", () =>
     ["ticket"],
   );
   // La fiche passe les listes brutes de l'overview, null compris.
-  assert.match(fiche, /activiteUnifiee\(\{\s*achats: donnees\?\.achats,\s*demandes: donnees\?\.demandes,\s*tickets: donnees\?\.tickets,/);
+  assert.match(fiche, /activiteUnifiee\(\s*\{\s*achats: donnees\?\.achats,\s*demandes: donnees\?\.demandes,\s*tickets: donnees\?\.tickets,/);
   assert.match(fiche, /<h3 id="fiche-client-activite">Activité récente<\/h3>/);
 });
 
@@ -216,8 +216,11 @@ test("l'action lien reutilise le chemin de nomination du dashboard : meme route,
   assert.match(fiche, /kind: "site_admin",\s*tenant_id: espaceChoisi\.tenantId,\s*email,\s*role: espaceChoisi\.roleNomination,/);
   assert.match(fiche, /estAnnulationStepUp\(reponse\)/);
   assert.match(fiche, /Envoyer un lien de connexion/);
-  // La section ne rend que si un espace eligible existe (garde de rendu).
+  // La section eligible ne rend que si un espace eligible existe ; sinon la
+  // section desactivee avec motif (roleNominationPourLien) prend la releve.
   assert.match(fiche, /\{espaceLienChoisi \? \(\s*<section className=\{styles\.panneau\} aria-labelledby="fiche-client-lien">/);
+  assert.match(fiche, /motifLienIndisponible/);
+  assert.match(fiche, /roleNominationPourLien\(espace\.role\)/);
   // Choix de l'espace si plusieurs membres eligibles.
   assert.match(fiche, /espacesLien\.length > 1 \? \(\s*<ListeDeroulante/);
   // Un seul envoi parallèle : un seul POST dans la fiche.

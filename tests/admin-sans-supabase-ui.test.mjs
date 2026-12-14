@@ -76,7 +76,7 @@ test("carte sauvegardes : derniere sauvegarde, liste recente, SHA-256 et avertis
   assert.match(base, /formaterTaille\(derniere\.taille_bytes\)/);
   assert.match(base, /sha256_present \? "présent" : "absent"/);
   assert.match(base, /sha256_present \? "présent" : "absent"/);
-  assert.match(base, /sauvegardes\.slice\(0, 5\)/);
+  assert.match(base, /sauvegardesTriees\.slice\(0, 5\)/);
   assert.match(base, /sauvegardes\.avertissements\.length > 0/);
   assert.match(base, /Avertissements du serveur/);
   assert.match(base, /formaterTaille\(sauvegarde\.taille_bytes\)/);

@@ -230,7 +230,8 @@ test("9 : densite voisins — KPI clients, actions activite en barre d'outils, b
   assert.match(clients, /<GrilleKpi auto>/);
   assert.match(clients, /libelle="Comptes clients"/);
   assert.match(clients, /libelle="Sur cette page"/);
-  assert.match(clients, /valeur=\{nombre\(clientsActifs\.length\)\}/);
+  assert.match(clients, /valeur=\{pagination \? nombre\(clientsActifs\.length\) : "—"\}/);
+  assert.doesNotMatch(clients, /libelle="Filtres actifs"/);
 
   const activite = lire("../components/admin-activite-clients.tsx");
   const actions = activite.slice(activite.indexOf('<PanneauConsole\n      titre="Flux d’activité"'));

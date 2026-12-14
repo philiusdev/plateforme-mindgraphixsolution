@@ -1029,26 +1029,28 @@ export function AdminAgencyConfig({
     return charger().catch((erreur) => setPanne(raisonDe(erreur)));
   }
 
+  // Meme comparaison que la relecture (« saisie modifiee ? ») : elle decide
+  // aussi si les boutons Enregistrer sont actifs.
+  const identiteModifiee = Boolean(
+    config &&
+      identite &&
+      (identite.name !== config.agence.name ||
+        identite.whatsapp !== (config.agence.whatsapp ?? "") ||
+        identite.email !== (config.agence.email ?? "") ||
+        identite.website !== (config.agence.website ?? "")),
+  );
+  const boutonModifie = Boolean(
+    config &&
+      bouton &&
+      (bouton.actif !== (config.agence.bouton_flottant_actif === true) ||
+        bouton.libelle !== (config.agence.bouton_flottant_libelle ?? "") ||
+        bouton.message !== (config.agence.bouton_flottant_message ?? "") ||
+        bouton.position !== config.bouton.position ||
+        bouton.urgence !== config.bouton.urgence),
+  );
+
   function relire() {
-    const saisieModifiee =
-      brouillon !== null ||
-      Boolean(
-        config &&
-          identite &&
-          (identite.name !== config.agence.name ||
-            identite.whatsapp !== (config.agence.whatsapp ?? "") ||
-            identite.email !== (config.agence.email ?? "") ||
-            identite.website !== (config.agence.website ?? "")),
-      ) ||
-      Boolean(
-        config &&
-          bouton &&
-          (bouton.actif !== (config.agence.bouton_flottant_actif === true) ||
-            bouton.libelle !== (config.agence.bouton_flottant_libelle ?? "") ||
-            bouton.message !== (config.agence.bouton_flottant_message ?? "") ||
-            bouton.position !== config.bouton.position ||
-            bouton.urgence !== config.bouton.urgence),
-      );
+    const saisieModifiee = brouillon !== null || identiteModifiee || boutonModifie;
 
     if (!saisieModifiee) {
       void relireConfiguration();
@@ -1328,7 +1330,7 @@ export function AdminAgencyConfig({
                 <Bouton
                   type="submit"
                   chargement={enCours === "identite"}
-                  disabled={enTraitement || identite.name.trim().length < 2}
+                  disabled={enTraitement || identite.name.trim().length < 2 || !identiteModifiee}
                 >
                   {enCours === "identite" ? "Enregistrement…" : "Enregistrer l’identité"}
                 </Bouton>
@@ -1439,7 +1441,7 @@ export function AdminAgencyConfig({
                 <Bouton
                   type="submit"
                   chargement={enCours === "bouton"}
-                  disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "")}
+                  disabled={enTraitement || (bouton.actif && bouton.libelle.trim() === "") || !boutonModifie}
                 >
                   {enCours === "bouton" ? "Enregistrement…" : "Enregistrer le bouton"}
                 </Bouton>

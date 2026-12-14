@@ -42,7 +42,12 @@ import { urlHttpExterne } from "@/lib/http-url";
 
 import { displayDate, LIBELLES_ROLES } from "./affichage";
 import { ETIQUETTE_STATUT_TICKET } from "./contrat";
-import { activiteUnifiee, espacesEligiblesPourLien, type TypeActivite } from "./clients-logique";
+import {
+  activiteUnifiee,
+  espacesEligiblesPourLien,
+  roleNominationPourLien,
+  type TypeActivite,
+} from "./clients-logique";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./fiche-client.module.css";
 import { libelleTypeSite } from "./type-site";
@@ -411,17 +416,31 @@ export function FicheClient({
   const rolePlateforme = donnees ? libelleRolePlateforme(donnees.role_plateforme) : null;
   // La timeline ne lit que les listes deja presentes dans l'overview : une
   // liste absente ou null y est ignoree, jamais remplacee par une ligne.
-  const activite = activiteUnifiee({
-    achats: donnees?.achats,
-    demandes: donnees?.demandes,
-    tickets: donnees?.tickets,
-  });
+  const activiteComplete = activiteUnifiee(
+    {
+      achats: donnees?.achats,
+      demandes: donnees?.demandes,
+      tickets: donnees?.tickets,
+    },
+    Number.MAX_SAFE_INTEGER,
+  );
+  const activite = activiteComplete.slice(0, 10);
   // Le bouton de renvoi n'existe que pour un espace ou le role du client se
   // traduit sans ecrasement dans les droits de la nomination : role absent
   // ou non traduisible, pas de bouton.
   const espacesLien = espacesEligiblesPourLien(donnees?.espaces, utilisateur?.email);
   const espaceLienChoisi =
     espacesLien.find((espace) => espace.tenantId === espaceLienId) ?? espacesLien[0] ?? null;
+  // Sans espace eligible, la section reste affichee desactivee avec son motif
+  // (« Lien de connexion » absent sans raison serait un bouton fantome) :
+  // e-mail absent, ou aucun role traduisible par la nomination.
+  const emailClientConnu =
+    typeof utilisateur?.email === "string" && utilisateur.email.trim() ? utilisateur.email.trim() : null;
+  const motifLienIndisponible = !emailClientConnu
+    ? "Aucune adresse e-mail connue pour ce client : le lien ne peut pas être envoyé."
+    : espaces.length && !espaces.some((espace) => roleNominationPourLien(espace.role))
+      ? "Aucun rôle d’espace traduisible en droit de nomination (administrateur ou membre) : envoyer le lien écraserait le rôle actuel."
+      : "Aucun espace éligible pour l’envoi d’un lien de connexion.";
 
   /**
    * Renvoi d'un lien de connexion par le chemin de nomination existant :
@@ -588,7 +607,7 @@ export function FicheClient({
             <nav className={styles.navigationClient} aria-label="Sections du client">
               <a href="#fiche-client-identite">Identité</a>
               <a href="#fiche-client-espaces">Espaces et sites</a>
-              {espaceLienChoisi ? <a href="#fiche-client-lien">Lien de connexion</a> : null}
+              <a href="#fiche-client-lien">Lien de connexion</a>
               <a href="#fiche-client-achats">Achats</a>
               <a href="#fiche-client-demarches">Démarches et tickets</a>
               <a href="#fiche-client-activite">Activité récente</a>
@@ -671,7 +690,17 @@ export function FicheClient({
                   </p>
                 ) : null}
               </section>
-            ) : null}
+            ) : (
+              <section className={styles.panneau} aria-labelledby="fiche-client-lien">
+                <h3 id="fiche-client-lien">Lien de connexion</h3>
+                <p className="muted">{motifLienIndisponible}</p>
+                <div>
+                  <Bouton variante="secondary" type="button" desactive title={motifLienIndisponible}>
+                    Envoyer un lien de connexion
+                  </Bouton>
+                </div>
+              </section>
+            )}
 
             <section className={styles.panneau} aria-labelledby="fiche-client-achats">
               <h3 id="fiche-client-achats">Achats</h3>
@@ -723,6 +752,9 @@ export function FicheClient({
               ) : (
                 <p className="muted">Aucune activité récente à afficher.</p>
               )}
+              {activiteComplete.length > activite.length ? (
+                <p className="muted">+{activiteComplete.length - activite.length} autres activités</p>
+              ) : null}
             </section>
           </>
         )}

@@ -114,13 +114,17 @@ export function AdminSecurite({
   const [tentative, setTentative] = useState(0);
   const [donnees, setDonnees] = useState<Reponse | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [statutErreur, setStatutErreur] = useState<number | null>(null);
   const [charge, setCharge] = useState(true);
 
   const charger = useCallback(async (signal: AbortSignal) => {
     setCharge(true);
     onChargementChange?.(true);
     setErreur(null);
-    setDonnees(null);
+    setStatutErreur(null);
+    // Patron « cle » de Clients : pas d'effacement a chaque relecture. Les
+    // donnees (et les sessions, composant voisin) restent affichees pendant
+    // le rechargement ; seule une reponse recue les remplace.
     try {
       const response = await fetch(`/api/admin/securite?jours=${jours}&page=${page}&taille=25`, {
         credentials: "same-origin",
@@ -129,6 +133,7 @@ export function AdminSecurite({
       });
       const payload = await response.json().catch(() => null) as ({ code?: string } & Partial<Reponse>) | null;
       if (!response.ok) {
+        setStatutErreur(response.status);
         setErreur(messageErreur(payload?.code, response.status));
         return;
       }
@@ -221,15 +226,35 @@ export function AdminSecurite({
         />
       </GrilleKpi>
 
+      <VueSessions confirmer={confirmer} relecture={relecture} />
+
       {charge ? <Squelette lignes={4} colonnes={3} /> : null}
-      {erreur && (
+      {erreur && statutErreur === 401 ? (
+        <div className="notice error" role="alert">
+          <p>{erreur}</p>
+          <a className="button-secondary" href="/connexion">
+            Se reconnecter
+          </a>
+          <button type="button" onClick={() => setTentative((value) => value + 1)}>
+            Réessayer
+          </button>
+        </div>
+      ) : erreur ? (
         <div className="notice warning" role="alert">
           <p>{erreur}</p>
           <button type="button" onClick={() => setTentative((value) => value + 1)}>
             Réessayer
           </button>
         </div>
-      )}
+      ) : null}
+
+      <PanneauConsole
+        titre="Sauvegardes"
+        description="Les sauvegardes quotidiennes de la base de production et les migrations appliquées se consultent dans l’onglet « Code et mise en ligne » (carte « Base de données de production »), en lecture seule.">
+        <a className="button-secondary" href="#development">
+          Voir les sauvegardes dans « Code et mise en ligne »
+        </a>
+      </PanneauConsole>
 
       <PanneauConsole
         titre="Double authentification (2FA)"
@@ -239,8 +264,6 @@ export function AdminSecurite({
           d’authentification de la console ne sont plus utilisées.
         </p>
       </PanneauConsole>
-
-      <VueSessions confirmer={confirmer} relecture={relecture} />
 
       {donnees ? (
         <>
