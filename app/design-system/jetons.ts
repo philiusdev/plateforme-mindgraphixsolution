@@ -45,40 +45,41 @@ export const ORDRE_GROUPES_COULEURS = [
 export const COULEURS: readonly JetonCouleur[] = [
   // Jetons de marque --console-* : la source. Les noms historiques plus bas
   // sont leurs alias, recopies tels que globals.css les resout.
-  { nom: "console-fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#fbf6ef", note: "fond de la marque vitrine" },
-  { nom: "console-surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9" },
-  { nom: "console-surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#f5efe5" },
-  { nom: "console-encre", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#15161b" },
-  { nom: "console-doux", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "rgb(21 22 27/.62)", note: "texte secondaire" },
+  { nom: "console-fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#f5efe5", note: "fond de la marque vitrine" },
+  { nom: "console-surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#ece4d6" },
+  { nom: "console-surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#e2d8c6" },
+  { nom: "console-marque-fond", groupe: GROUPE_FONDS, sombre: "#f5efe5", clair: "#f5efe5", note: "panneau de marque de la connexion, toujours creme ; logo encre lisible dans les deux themes" },
+  { nom: "console-encre", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#14161c" },
+  { nom: "console-doux", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "#55534c", note: "texte secondaire" },
   { nom: "console-accent", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "orange de la marque, inchange entre themes" },
   { nom: "console-accent-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "accent lisible en texte et au focus" },
-  { nom: "console-bord", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
+  { nom: "console-bord", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(20 22 28/.14)" },
   { nom: "console-succes", groupe: GROUPE_ETATS, sombre: "#177245", clair: "#177245", note: "valeur brute ; --success sombre est eclairci" },
   { nom: "console-danger", groupe: GROUPE_ETATS, sombre: "#b3261e", clair: "#b3261e", note: "valeur brute ; --danger sombre est eclairci" },
 
   // Fonds et surfaces : alias historiques des jetons --console-* ci-dessus.
-  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#fbf6ef" },
-  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9" },
-  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#f5efe5" },
+  { nom: "fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#f5efe5" },
+  { nom: "surface", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#ece4d6" },
+  { nom: "surface-2", groupe: GROUPE_FONDS, sombre: "#232733", clair: "#e2d8c6" },
   { nom: "surface-3", groupe: GROUPE_FONDS, sombre: "color-mix(in srgb, var(--console-surface-2), var(--console-encre) 10%)", clair: "color-mix(in srgb, var(--console-surface-2), var(--console-encre) 8%)", note: "un cran sous surface-2, derive de la marque" },
-  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#fffdf9", note: "alias de surface ; ombre --console-ombre" },
+  { nom: "carte", groupe: GROUPE_FONDS, sombre: "#1b1e26", clair: "#ece4d6", note: "alias de surface ; ombre --console-ombre" },
 
   // Texte : alias historiques.
-  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#15161b" },
+  { nom: "ink", groupe: GROUPE_TEXTE, sombre: "#ece4d6", clair: "#14161c" },
   { nom: "ink-doux", groupe: GROUPE_TEXTE, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "entre encre et doux" },
-  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "rgb(21 22 27/.62)" },
+  { nom: "muted", groupe: GROUPE_TEXTE, sombre: "#a9a498", clair: "#55534c" },
 
   // Filets : alias historiques.
-  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
+  { nom: "line", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(20 22 28/.14)" },
   { nom: "line-fort", groupe: GROUPE_FILETS, sombre: "color-mix(in srgb, var(--console-encre) 26%, transparent)", clair: "color-mix(in srgb, var(--console-encre) 22%, transparent)" },
-  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(21 22 27/.12)" },
+  { nom: "carte-border", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(20 22 28/.14)" },
 
   // Accent : primaire = encre (btn-ink de la vitrine), survol = orange.
-  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#ece4d6", clair: "#15161b", note: "alias de --console-encre" },
+  { nom: "primary", groupe: GROUPE_ACCENT, sombre: "#ece4d6", clair: "#14161c", note: "alias de --console-encre" },
   { nom: "primary-vif", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "survol des boutons principaux" },
   { nom: "primary-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
   { nom: "primary-profond", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00" },
-  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur fond encre" },
+  { nom: "sur-accent", groupe: GROUPE_ACCENT, sombre: "#14161c", clair: "#f5efe5", note: "texte sur fond encre" },
   { nom: "corail", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte" },
 
   // Etats : alias historiques, eclaircis en sombre pour le petit texte.
@@ -88,9 +89,9 @@ export const COULEURS: readonly JetonCouleur[] = [
   { nom: "danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 48%, var(--console-encre))", clair: "#b3261e", note: "alias --console-danger eclairci en sombre" },
   { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 34%, var(--console-encre))", clair: "color-mix(in srgb, var(--console-danger), var(--console-encre) 16%)", note: "survol danger" },
   { nom: "neutral", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "alias de --ink-doux" },
-  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat succes" },
-  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat danger" },
-  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#fbf6ef", note: "texte sur aplat warning" },
+  { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat succes" },
+  { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat danger" },
+  { nom: "sur-warning", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat warning" },
   { nom: "focus", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#b33a00", note: "alias de --console-accent-texte", anneau: true },
 
   // Voiles et halos : superposition ; les halos decoratifs sont transparents.
@@ -118,6 +119,8 @@ export const ESPACEMENTS: readonly JetonEspacement[] = [
   { nom: "espace-7", valeur: "48px", usage: "espacement exterieur de page", doublonUi: true },
   { nom: "cible-tactile", valeur: "44px", usage: "hauteur minimale des cibles tactiles" },
   { nom: "navigation-largeur", valeur: "252px", usage: "largeur de la navigation laterale de la console" },
+  { nom: "console-hauteur-entete", valeur: "60px", usage: "hauteur de l'entete de la console (topbar)" },
+  { nom: "console-degagement-barre-basse", valeur: "80px", usage: "degagement bas reserve a la barre de navigation mobile" },
   { nom: "largeur", valeur: "1200px", usage: "largeur maximale du contenu centre" },
 ];
 

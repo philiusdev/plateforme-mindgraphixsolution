@@ -20,14 +20,14 @@ test("jetons --console-* : valeurs exactes de la vitrine, clair par defaut, somb
 
   // Defaut livre clair : :root vient avant le bloc sombre et porte le fond creme.
   assert.ok(global.indexOf(":root {") < global.indexOf('[data-theme="sombre"]'));
-  assert.match(clair, /--console-fond:\s*#fbf6ef;/i);
-  assert.match(clair, /--console-surface:\s*#fffdf9;/i);
-  assert.match(clair, /--console-surface-2:\s*#f5efe5;/i);
-  assert.match(clair, /--console-encre:\s*#15161b;/i);
-  assert.match(clair, /--console-doux:\s*rgb\(21 22 27\/\.62\);/i);
+  assert.match(clair, /--console-fond:\s*#f5efe5;/i);
+  assert.match(clair, /--console-surface:\s*#ece4d6;/i);
+  assert.match(clair, /--console-surface-2:\s*#e2d8c6;/i);
+  assert.match(clair, /--console-encre:\s*#14161c;/i);
+  assert.match(clair, /--console-doux:\s*#55534c;/i);
   assert.match(clair, /--console-accent:\s*#ff6b00;/i);
   assert.match(clair, /--console-accent-texte:\s*#b33a00;/i);
-  assert.match(clair, /--console-bord:\s*rgb\(21 22 27\/\.12\);/i);
+  assert.match(clair, /--console-bord:\s*rgb\(20 22 28\/\.14\);/i);
   assert.match(clair, /--console-succes:\s*#177245;/i);
   assert.match(clair, /--console-danger:\s*#b3261e;/i);
   assert.match(clair, /--console-rayon:\s*16px;/i);

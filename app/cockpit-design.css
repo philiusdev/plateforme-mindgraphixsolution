@@ -71,7 +71,7 @@ main.auth-shell:has(.auth-login-step) .auth-card {
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  box-shadow: none;
   backdrop-filter: none;
 }
 
@@ -97,6 +97,12 @@ main.auth-shell:has(.auth-login-step) .auth-card::after {
   position: relative;
   display: grid;
   width: 100%;
+  /* Hauteur reservee a l'etape la plus haute (lien envoye, mesuree) : la
+     carte ne saute plus quand le formulaire devient la confirmation. La
+     marge haute reprend celle du formulaire (.stack), que les etapes en
+     div n'ont pas, pour que la carte garde aussi sa hauteur en mobile. */
+  min-height: 176px;
+  margin-top: 18px;
   gap: 18px;
   margin-inline: auto;
 }
@@ -110,7 +116,7 @@ main.auth-shell .auth-login-step--email label {
 }
 
 main.auth-shell .auth-login-step--email input[type="email"] {
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid var(--line);
   border-radius: var(--rayon);
   background: var(--surface-2);
@@ -252,7 +258,7 @@ main.auth-shell .auth-login-restart {
 }
 
 main.auth-shell .auth-login-step button:not(.text-button) {
-  min-height: 44px;
+  min-height: 48px;
 }
 
 /* Cibles tactiles du perimetre auth : le lien d'action des etapes et le

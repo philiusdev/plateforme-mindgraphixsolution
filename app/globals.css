@@ -21,20 +21,32 @@
      heritent de la marque sans reecriture de leurs feuilles. */
   color-scheme: light;
 
-  --console-fond: #fbf6ef;
-  --console-surface: #fffdf9;
-  --console-surface-2: #f5efe5;
-  --console-encre: #15161b;
-  --console-doux: rgb(21 22 27/.62);
+  /* Palette claire alignee sur la vitrine (app/vitrine.css du site public,
+     theme clair) : fond creme #f5efe5, cartes fond-2 #ece4d6 filetees,
+     encre #14161c. Contrastes mesures : encre/fond 15,81:1, doux/fond
+     6,73:1, accent-texte/fond-2 4,72:1. Le sombre ci-dessous rejoint deja
+     la palette sombre de la vitrine (fond #14161c, surface #1b1e26). */
+  --console-fond: #f5efe5;
+  --console-surface: #ece4d6;
+  --console-surface-2: #e2d8c6;
+  --console-encre: #14161c;
+  --console-doux: #55534c;
   --console-accent: #ff6b00;
   --console-accent-texte: #b33a00;
-  --console-bord: rgb(21 22 27/.12);
+  --console-bord: rgb(20 22 28/.14);
   --console-succes: #177245;
   --console-danger: #b3261e;
   --console-rayon: 16px;
   --console-ombre: 0 6px 16px -10px rgb(21 22 27/.18);
-  /* Encre toujours sombre sur l'accent orange, dans les deux themes. */
-  --console-sur-accent: #15161b;
+  /* Encre toujours sombre sur l'accent orange, dans les deux themes
+     (vitrine : --encre-accent #14161c, 6,33:1 sur #ff6b00). */
+  --console-sur-accent: #14161c;
+  /* Fond du panneau de marque de la connexion : toujours creme, dans les
+     deux themes, pour garder le logo encre lisible sans variante claire. */
+  --console-marque-fond: #f5efe5;
+  --console-hauteur-entete: 60px;
+  /* Degagement bas reserve a la barre de navigation mobile (≤ 900 px). */
+  --console-degagement-barre-basse: 80px;
 
   --fond: var(--console-fond);
   --surface: var(--console-surface);
@@ -126,7 +138,11 @@ html[data-theme="dark"] {
   --console-danger: color-mix(in srgb, #b3261e 48%, #ece4d6);
   --console-rayon: 16px;
   --console-ombre: 0 8px 20px -10px rgb(0 0 0/.55);
-  --console-sur-accent: #15161b;
+  --console-sur-accent: #14161c;
+  /* Meme fond creme qu'en clair : le panneau de marque ne suit pas le theme. */
+  --console-marque-fond: #f5efe5;
+  --console-hauteur-entete: 60px;
+  --console-degagement-barre-basse: 80px;
 
   --fond: var(--console-fond);
   --surface: var(--console-surface);
@@ -370,27 +386,53 @@ main.auth-shell {
   align-items: flex-start;
   gap: 16px;
   padding: clamp(24px, 5vw, 36px);
-  border: 1px solid rgb(21 22 27/.12);
+  border: 1px solid var(--console-bord);
   border-radius: var(--console-rayon);
-  /* Panneau de marque toujours creme : le logo encre existant reste lisible
-     en theme clair comme en sombre, sans variante claire de l'asset. */
-  background: #f5efe5;
-  color: #15161b;
+  /* Panneau de marque toujours creme (jeton dedie) : le logo encre existant
+     reste lisible en theme clair comme en sombre, sans variante claire. */
+  background: var(--console-marque-fond);
+  color: #14161c;
 }
-.auth-panneau-marque .auth-marque { color: #15161b; }
-.auth-panneau-marque .auth-marque img { width: 44px; }
+.auth-panneau-marque .auth-marque { color: #14161c; font-size: 13px; font-weight: 650; }
+.auth-panneau-marque .auth-marque img { width: 60px; }
+/* Baseline en titre display de la vitrine : Montserrat serree, comme les
+   titres du site public (graisse 700, interlettrage -0.03em, ligne 1.05). */
 .auth-panneau-baseline {
   margin: auto 0 0;
   max-width: 26ch;
-  font: 600 clamp(20px, 3vw, 27px) / 1.25 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 700 clamp(26px, 3.5vw, 34px) / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
   text-wrap: balance;
+}
+/* Lisere accent au-dessus de la baseline : le seul rappel orange du panneau. */
+.auth-panneau-baseline::before {
+  display: block;
+  width: 32px;
+  height: 3px;
+  margin-bottom: 18px;
+  border-radius: 2px;
+  background: var(--console-accent);
+  content: "";
 }
 
 @media (max-width: 760px) {
   .auth-cadre:has(> .auth-panneau-marque) { grid-template-columns: minmax(0, 1fr); }
-  .auth-panneau-marque { padding: 20px; }
+  .auth-panneau-marque { padding: 16px 20px; gap: 12px; }
   .auth-panneau-baseline { margin-top: 8px; font-size: 18px; }
+}
+
+/* Telephone etroit : le panneau se reduit a la marque ; la baseline reste
+   lue par les lecteurs d'ecran, sans prendre de place visuelle. */
+@media (max-width: 480px) {
+  .auth-panneau-baseline {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .auth-panneau-baseline::before { display: none; }
 }
 
 .auth-marque {
@@ -419,13 +461,14 @@ main.auth-shell {
   border: 1px solid var(--carte-border);
   border-radius: var(--carte-rayon);
   background: var(--carte);
-  box-shadow: var(--carte-ombre);
+  /* Carte plate : le filet suffit, aucune ombre au repos. */
+  box-shadow: none;
 }
 .auth-card h1 {
   margin: 0 0 6px;
   color: var(--ink);
-  font: 600 20px / 1.25 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 700 24px / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
 }
 /* La carte prend en charge ses paragraphes, sauf ceux qui portent déjà leur
    propre couleur : sur-titre, notice d'état, mention de bas de carte. */

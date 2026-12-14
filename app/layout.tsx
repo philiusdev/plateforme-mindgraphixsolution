@@ -30,7 +30,7 @@ const montserrat = Montserrat({
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fbf6ef",
+  themeColor: "#f5efe5",
   colorScheme: "light dark",
 };
 

@@ -75,14 +75,14 @@ test("la console adopte les jetons de la vitrine, clair par defaut et sombre sou
   // Jetons de la vitrine : clair par defaut dans :root, sombre sous
   // html[data-theme="sombre"] (et l'ancienne valeur "dark" du bouton de
   // theme existant). Les noms historiques sont des alias de ces jetons.
-  assert.match(global, /:root \{[\s\S]*?--console-fond:\s*#fbf6ef/i);
-  assert.match(global, /--console-surface:\s*#fffdf9/i);
-  assert.match(global, /--console-surface-2:\s*#f5efe5/i);
-  assert.match(global, /--console-encre:\s*#15161b/i);
-  assert.match(global, /--console-doux:\s*rgb\(21 22 27\/\.62\)/i);
+  assert.match(global, /:root \{[\s\S]*?--console-fond:\s*#f5efe5/i);
+  assert.match(global, /--console-surface:\s*#ece4d6/i);
+  assert.match(global, /--console-surface-2:\s*#e2d8c6/i);
+  assert.match(global, /--console-encre:\s*#14161c/i);
+  assert.match(global, /--console-doux:\s*#55534c/i);
   assert.match(global, /--console-accent:\s*#ff6b00/i);
   assert.match(global, /--console-accent-texte:\s*#b33a00/i);
-  assert.match(global, /--console-bord:\s*rgb\(21 22 27\/\.12\)/i);
+  assert.match(global, /--console-bord:\s*rgb\(20 22 28\/\.14\)/i);
   assert.match(global, /--console-succes:\s*#177245/i);
   assert.match(global, /--console-danger:\s*#b3261e/i);
   assert.match(global, /html\[data-theme="sombre"\],\s*html\[data-theme="dark"\] \{[\s\S]*?--console-fond:\s*#14161c/i);
@@ -181,8 +181,9 @@ test("les étapes de connexion distinguent le lien magique du second facteur", a
   assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card::before,[\s\S]*?display: none;/);
   // La carte transparente laissait le formulaire flotter hors de toute boite
   // (constat du 12/12) : elle reprend les jetons de carte du theme, comme les
-  // autres ecrans de connexion. Le ::before reste masque ci-dessus.
-  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,\s*main\.auth-shell:has\(\.auth-login-step\) \.auth-card\s*\{[\s\S]*?border:\s*1px solid var\(--carte-border\);[\s\S]*?border-radius:\s*var\(--carte-rayon\);[\s\S]*?background:\s*var\(--carte\);[\s\S]*?box-shadow:\s*var\(--carte-ombre\);/);
+  // autres ecrans de connexion, mais plate (aucune ombre au repos depuis le
+  // redesign shell/connexion). Le ::before reste masque ci-dessus.
+  assert.match(cockpit, /main\.auth-shell\.auth-shell--security \.auth-card,\s*main\.auth-shell:has\(\.auth-login-step\) \.auth-card\s*\{[\s\S]*?border:\s*1px solid var\(--carte-border\);[\s\S]*?border-radius:\s*var\(--carte-rayon\);[\s\S]*?background:\s*var\(--carte\);[\s\S]*?box-shadow:\s*none;/);
   assert.match(cockpit, /\.auth-login-step--email-link\s*\{/);
   assert.doesNotMatch(cockpit, /auth-login-code-field|auth-login-code-count|auth-login-step--email-code/);
 });

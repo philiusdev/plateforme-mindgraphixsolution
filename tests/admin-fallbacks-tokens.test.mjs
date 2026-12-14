@@ -48,7 +48,7 @@ const rabattus = [
 
 /** Paires divergentes gardees telles quelles : motif exact et compte. */
 const conserves = [
-  ["--console-accent, var(--primary)", 26],
+  ["--console-accent, var(--primary)", 22],
   ["--console-accent, var(--focus)", 3],
   ["--console-accent-texte, var(--sur-accent)", 2],
   ["--console-accent-texte, #b33a00", 6],
@@ -56,7 +56,7 @@ const conserves = [
   ["--console-bord, var(--line-fort)", 11],
   ["--console-danger, var(--danger)", 10],
   ["--console-doux, var(--ink-doux)", 32],
-  ["--console-fond, #fbf6ef", 1],
+  ["--console-fond, #f5efe5", 1],
   ["--console-succes, var(--success)", 7],
   ["--console-surface, var(--surface-2)", 1],
 ];
