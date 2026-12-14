@@ -29,6 +29,7 @@ import { bornerRecherche } from "./admin/contrat";
 import {
   construireLienWhatsAppDevis,
   messageErreurPdf,
+  messageNotificationEnvoiDevis,
   nomFichierPdfDevis,
 } from "./admin/devis-transmission";
 import { useFileMessages } from "./admin/etats";
@@ -523,6 +524,13 @@ function DevisDetail({
       setConfirmer(null);
       return false;
     }
+    // Envoi du devis seulement : la reponse porte l'etat de la notification
+    // e-mail au client, annonce avant la relecture comme pour les relances.
+    // Les autres operations gardent leur silence actuel sur le corps de
+    // reponse, qu'elles ne lisent toujours pas.
+    const notification =
+      clef === "envoyer" ? messageNotificationEnvoiDevis(await reponse.json().catch(() => null)) : null;
+    if (notification) ajouter(notification.ton, notification.texte);
     try {
       await relire();
       await onRappele();

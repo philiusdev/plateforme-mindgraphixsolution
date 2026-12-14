@@ -5,7 +5,7 @@ import test from "node:test";
 process.env.MGS_API_URL = "https://api.test";
 
 const { proxyAdmin } = await import("../lib/mgs-api/admin-proxy.ts");
-const { construireLienWhatsAppDevis, messageErreurPdf, nomFichierPdfDevis } = await import(
+const { construireLienWhatsAppDevis, messageErreurPdf, messageNotificationEnvoiDevis, nomFichierPdfDevis } = await import(
   "../components/admin/devis-transmission.ts"
 );
 
@@ -172,6 +172,40 @@ test("bouton WhatsApp du tiroir : lien seulement avec un numero connu, desactive
   // Aucun lien wa.me construit a la main dans le tiroir : le helper partage tranche.
   assert.doesNotMatch(devis, /wa\.me/);
   assert.equal((devis.match(/Envoyer par WhatsApp/g) ?? []).length, 2);
+});
+
+test("envoi du devis : la notification rendue suit notification_email_envoye et le destinataire renvoyes", () => {
+  assert.deepEqual(
+    messageNotificationEnvoiDevis({ notification_email_envoye: true, notification_destinataire: "client@exemple.fr" }),
+    { ton: "vert", texte: "Devis envoyé : le client a été notifié à client@exemple.fr." },
+  );
+  const sansAdresse = messageNotificationEnvoiDevis({ notification_email_envoye: false, notification_destinataire: null });
+  assert.equal(sansAdresse.ton, "orange");
+  assert.match(sansAdresse.texte, /le client n’a pas été notifié par e-mail \(aucune adresse\)/);
+  assert.doesNotMatch(sansAdresse.texte, /a été notifié à/);
+  // Adresse resolue mais envoi non abouti : jamais « aucune adresse », jamais un succes.
+  const avecAdresse = messageNotificationEnvoiDevis({ notification_email_envoye: false, notification_destinataire: "client@exemple.fr" });
+  assert.equal(avecAdresse.ton, "orange");
+  assert.match(avecAdresse.texte, /n’a pas été notifié par e-mail à client@exemple\.fr/);
+  // Backend ancien sans les champs additifs : aucun message invente.
+  assert.equal(messageNotificationEnvoiDevis({ devis: { id: "d1" } }), null);
+  assert.equal(messageNotificationEnvoiDevis({ notification_email_envoye: "oui" }), null);
+  assert.equal(messageNotificationEnvoiDevis(null), null);
+});
+
+test("envoi du devis : appeler lit la reponse seulement pour clef envoyer, annonce avant relecture", () => {
+  const debut = devis.indexOf("async function appeler(");
+  assert.ok(debut >= 0, "handler appeler introuvable");
+  const handler = devis.slice(debut, devis.indexOf("async function relancer(", debut));
+  assert.match(handler, /clef === "envoyer" \? messageNotificationEnvoiDevis\(await reponse\.json\(\)\.catch\(\(\) => null\)\)/);
+  assert.match(handler, /if \(notification\) ajouter\(notification\.ton, notification\.texte\);/);
+  const indiceNotification = handler.indexOf("if (notification) ajouter(notification.ton, notification.texte);");
+  const indiceRelire = handler.indexOf("await relire();");
+  const indiceRefus = handler.indexOf("if (!reponse.ok)");
+  assert.ok(indiceRefus >= 0 && indiceNotification > indiceRefus && indiceRelire > indiceNotification, "refus d'abord, notification annoncee, puis relecture");
+  assert.match(devis, /messageNotificationEnvoiDevis,\s+nomFichierPdfDevis,\s*\} from "\.\/admin\/devis-transmission"/);
+  // Aucun autre appelant ne lit ces champs : un seul site de lecture dans le tiroir.
+  assert.equal((devis.match(/notification_email_envoye|notification_destinataire/g) ?? []).length, 0);
 });
 
 test("les handlers des lots precedents du tiroir restent en place", () => {

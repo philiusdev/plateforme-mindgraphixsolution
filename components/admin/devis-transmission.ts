@@ -1,5 +1,6 @@
 /**
- * Transmission manuelle d'un devis : nom de fichier du PDF et lien WhatsApp.
+ * Transmission d'un devis : nom de fichier du PDF, lien WhatsApp et message
+ * de notification de l'envoi.
  *
  * Le PDF est genere par `mgs-vps` (`GET /v1/admin/agency/devis/:id/pdf`) et
  * relaie tel quel par la console : ici on ne reconstruit ni le document ni
@@ -39,6 +40,40 @@ export function messageErreurPdf(corps: unknown, statut: number): string {
     }
   }
   return `Le PDF du devis n’a pas pu être téléchargé (code ${statut}).`;
+}
+
+/**
+ * Message de notification apres l'envoi du devis, construit depuis les deux
+ * champs additifs de la reponse du backend (`notification_email_envoye` et
+ * `notification_destinataire`) : le succes ne s'annonce qu'avec l'adresse
+ * lue, et un envoi sans notification le dit au lieu de promettre un courriel
+ * jamais parti. Sans ces champs (backend ancien), `null` : le tiroir garde
+ * son comportement actuel plutot que d'inventer un etat de notification.
+ */
+export function messageNotificationEnvoiDevis(
+  corps: unknown,
+): { ton: "vert" | "orange"; texte: string } | null {
+  if (!corps || typeof corps !== "object") return null;
+  const reponse = corps as { notification_email_envoye?: unknown; notification_destinataire?: unknown };
+  if (typeof reponse.notification_email_envoye !== "boolean") return null;
+  const destinataire =
+    typeof reponse.notification_destinataire === "string" && reponse.notification_destinataire.trim()
+      ? reponse.notification_destinataire.trim()
+      : null;
+  if (reponse.notification_email_envoye) {
+    return {
+      ton: "vert",
+      texte: destinataire
+        ? `Devis envoyé : le client a été notifié à ${destinataire}.`
+        : "Devis envoyé : le client a été notifié par e-mail.",
+    };
+  }
+  return {
+    ton: "orange",
+    texte: destinataire
+      ? `Devis envoyé, mais le client n’a pas été notifié par e-mail à ${destinataire}.`
+      : "Devis envoyé, mais le client n’a pas été notifié par e-mail (aucune adresse).",
+  };
 }
 
 /**
