@@ -250,9 +250,9 @@ export function AdminSecurite({
 
       <PanneauConsole
         titre="Sauvegardes"
-        description="Les sauvegardes quotidiennes de la base de production et les migrations appliquées se consultent dans l’onglet « Code et mise en ligne » (carte « Base de données de production »), en lecture seule.">
+        description="Les sauvegardes quotidiennes de la base de production et les migrations appliquées se consultent dans l’onglet « Déploiements » (carte « Base de données de production »), en lecture seule.">
         <a className="button-secondary" href="#development">
-          Voir les sauvegardes dans « Code et mise en ligne »
+          Voir les sauvegardes dans « Déploiements »
         </a>
       </PanneauConsole>
 
