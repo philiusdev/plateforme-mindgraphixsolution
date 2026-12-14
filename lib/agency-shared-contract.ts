@@ -466,6 +466,14 @@ export type LigneDemande = {
   paid_at: string | null;
   site_creation_purchase: boolean;
   formation_initiale_incluse: boolean;
+  /**
+   * Statut du devis formel lie a la demande (`brouillon`, `envoye`,
+   * `accepte`, `refuse`), ou `null` quand elle n'en a aucun. Champ
+   * optionnel et hors colonnes de la table : il est rempli par le lecteur
+   * metier en un batch (`lireStatutsDevisParDemande` cote API), jamais par
+   * `COLONNES_DEMANDE` ; absent, `presenterDemande` rend `null`.
+   */
+  devis_statut?: string | null;
   created_at: string;
   updated_at: string;
   service?: LigneService | LigneService[] | null;
@@ -758,6 +766,12 @@ export type DemandeAffiche = {
   statut_libelle: string;
   /** Faux si la base contient un statut que ce fichier ne connait pas. */
   statut_connu: boolean;
+  /**
+   * Statut du devis formel lie a la demande, ou `null` quand elle n'en a
+   * aucun : permet a l'ecran de distinguer « pas encore chiffre » d'un
+   * brouillon non envoye et d'un devis deja presente au client.
+   */
+  devis_statut: string | null;
   terminal: boolean;
   site_id: string | null;
   service_id: string | null;
@@ -1920,6 +1934,7 @@ export function presenterDemande(
     statut: ligne?.status,
     statut_libelle: decrireStatut(ligne?.status),
     statut_connu: estStatutConnu(ligne?.status),
+    devis_statut: texte(ligne?.devis_statut, 64) || null,
     terminal: estStatutTerminal(ligne?.status),
     site_id: ligne?.site_id ?? null,
     service_id: ligne?.service_id ?? null,

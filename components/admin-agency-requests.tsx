@@ -574,6 +574,13 @@ type Demande = {
   cloturable: boolean | null;
   /** Champ additif du backend : present seulement quand il l'envoie. Absent = aucun badge invente. */
   client_attend_reponse?: boolean;
+  /**
+   * Statut du devis formel lie (`brouillon`/`envoye`/`accepte`/`refuse`) ou
+   * null sans devis formel : les boutons de decision ne se rendent que sans
+   * devis (repli historique) ou sur un devis `envoye` — le backend refuse
+   * toute decision sur un brouillon jamais envoye.
+   */
+  devis_statut: string | null;
 };
 
 function centimes(valeur: unknown): number | null {
@@ -668,6 +675,7 @@ function normaliser(ligne: Record<string, unknown>): Demande | null {
           : null,
     client_attend_reponse:
       typeof ligne.client_attend_reponse === "boolean" ? ligne.client_attend_reponse : undefined,
+    devis_statut: texte(ligne.devis_statut, "") || null,
   };
 }
 
@@ -2509,7 +2517,7 @@ export function AdminAgencyRequests({
                     ) : raisonDevis ? (
                       <span className="muted">{raisonDevis}</span>
                     ) : null}
-                    {demande.status === "en_attente_client" && demande.quoted_price_cents !== null ? (
+                    {demande.status === "en_attente_client" && demande.quoted_price_cents !== null && (demande.devis_statut === null || demande.devis_statut === "envoye") ? (
                       <Bouton variante="text" type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "accepter")}>
                         {LIBELLE_ACTION.accepter}
                       </Bouton>
@@ -2537,9 +2545,11 @@ export function AdminAgencyRequests({
                           onClick={() => ouvrirFormulaire(demande, "livrer")}>
                           {LIBELLE_ACTION.livrer}
                         </Bouton>
+                        {demande.devis_statut === null || demande.devis_statut === "envoye" ? (
                         <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "refuser")}>
                           {LIBELLE_ACTION.refuser}
                         </Bouton>
+                        ) : null}
                         <Bouton variante="text" danger type="button" disabled={autreActionEnCours || !peutGerer} title={titreLectureSeule} onClick={() => ouvrirFormulaire(demande, "annuler")}>
                           {LIBELLE_ACTION.annuler}
                         </Bouton>
