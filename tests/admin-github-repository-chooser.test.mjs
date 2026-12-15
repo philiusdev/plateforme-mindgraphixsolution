@@ -7,6 +7,7 @@ const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const route = lire("../app/api/admin/sites/[siteId]/github-repository/route.ts");
 const editeur = lire("../components/admin/editeur-code.tsx");
 const inventaire = lire("../app/api/admin/development/providers/route.ts");
+const comptesRoute = lire("../app/api/admin/development/comptes/route.ts");
 
 test("le rattachement exige les permissions, le code personnel et un compte GitHub visible", () => {
   assert.match(route, /requirePlatformPermission\(request, "development\.edit"\)/);
@@ -38,6 +39,55 @@ test("liaison depot : une session non fraiche (403 SESSION_NON_FRAICHE) affiche 
   assert.match(editeur, /erreurChoixDepotGitHub === MESSAGE_SESSION_EXPIREE/);
   assert.match(editeur, /href="\/connexion"/);
   assert.match(editeur, /Se reconnecter/);
+});
+
+test("chargements GET du dialogue depot : aucun 403 SESSION_NON_FRAICHE a reconnaitre, aucune branche morte", () => {
+  // Preuve cote mgs-vps (master, routes relais de ces GET) : les handlers GET
+  // de /v1/admin/development/comptes, /v1/admin/development/providers et
+  // /v1/admin/sites/:siteId/github-repository n'appellent ni
+  // exigerSessionFraiche ni exigerSessionFraicheEtCode (seuls les POST,
+  // PATCH et DELETE des comptes le font) ; leurs seuls refus sont
+  // NON_AUTHENTIFIE, INTERDIT, DOUBLE_AUTHENTIFICATION_REQUISE et la limite
+  // fournisseur. Cote console, ces GET ne passent pas non plus par exigerCodePersonnel.
+  // Si un garde fraicheur est ajoute un jour a l'un de ces GET, ce test
+  // doit rougir : il faudra alors brancher estSessionNonFraiche sur le
+  // chargement correspondant (ouvrirAjoutDepot ou inventaire ci-dessous).
+  const blocGet = (source) => {
+    const debut = source.indexOf("export async function GET");
+    const fin = source.indexOf("export async function POST", debut);
+    return source.slice(debut, fin === -1 ? undefined : fin);
+  };
+  for (const [nom, source] of [
+    ["comptes", comptesRoute],
+    ["liaison depot (GET)", route],
+  ]) {
+    const bloc = blocGet(source);
+    assert.ok(bloc.length > 0, nom);
+    assert.match(bloc, /requirePlatformPermission\(request, "development\.view"\)/, nom);
+    assert.doesNotMatch(bloc, /exigerReauthentification|exigerCodePersonnel|SESSION_NON_FRAICHE/, nom);
+    assert.match(bloc, /proxyAdmin/, nom);
+  }
+  const blocInventaire = blocGet(inventaire);
+  assert.match(blocInventaire, /requirePlatformPermission\(request, "development\.view"\)/);
+  assert.doesNotMatch(blocInventaire, /exigerReauthentification|exigerCodePersonnel|SESSION_NON_FRAICHE/);
+  assert.match(blocInventaire, /proxyAdmin/);
+
+  // Les deux chargements GET du dialogue ne reconnaissent donc pas la
+  // session non fraiche : seul le POST de rattachement
+  // (executerLiaisonDepot, teste ci-dessus) la recoit. L'affichage sait deja
+  // relier « Se reconnecter » si MESSAGE_SESSION_EXPIREE est jamais pose.
+  const debutOuverture = editeur.indexOf("async function ouvrirAjoutDepot()");
+  assert.ok(debutOuverture > 0);
+  const blocOuverture = editeur.slice(debutOuverture, editeur.indexOf("function lierDepotSelectionne()", debutOuverture));
+  assert.doesNotMatch(blocOuverture, /estSessionNonFraiche/);
+  const debutInventaireEffet = editeur.indexOf("useEffect(() => {", editeur.indexOf("async function executerLiaisonDepot("));
+  assert.ok(debutInventaireEffet > 0);
+  const blocInventaireEffet = editeur.slice(
+    debutInventaireEffet,
+    editeur.indexOf("}, [compteGitHubSelectionne, dialogueDepotOuvert, pageDepotsGitHub]);", debutInventaireEffet),
+  );
+  assert.doesNotMatch(blocInventaireEffet, /estSessionNonFraiche/);
+  assert.equal((editeur.match(/estSessionNonFraiche\(/g) ?? []).length, 1);
 });
 
 test("le choix masque les comptes desactives et n'affiche aucun depot avant inventaire", () => {
