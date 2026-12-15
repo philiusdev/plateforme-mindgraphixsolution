@@ -650,6 +650,10 @@ export function ProvisionnerSite({
     () => plans.filter((plan) => plan.compatible_site_types.includes(siteType)),
     [plans, siteType],
   );
+  // Sans choix explicite (ou choix devenu incompatible avec le type), le
+  // premier forfait compatible est la valeur affichee : ce qui s'affiche est
+  // ce qui part, jamais un plan_id absent que le serveur refuse.
+  const planSelectionne = plansCompatibles.find((plan) => plan.id === planId) ?? plansCompatibles[0];
 
   const nomProjet = nomProjetSite(siteName || name);
   const surMesComptes = Boolean(mesComptes?.github && (mesComptes.unique || publierSurMesComptes));
@@ -845,6 +849,15 @@ export function ProvisionnerSite({
       document.getElementById("provisionner-email")?.focus();
       return;
     }
+    if (!planSelectionne) {
+      setError(plansChargees
+        ? plansCompatibles.length === 0
+          ? "Aucun forfait compatible pour ce type de site — création impossible."
+          : "Veuillez choisir un forfait pour ce site."
+        : "Les forfaits sont encore en chargement.");
+      document.getElementById("provisionner-plan")?.focus();
+      return;
+    }
     if (modeDepotExistant && !compteGitHubSelectionne) {
       setError("Connectez ou sélectionnez un compte GitHub accessible avant d’ajouter ce dépôt.");
       document.getElementById("provisionner-compte-github")?.focus();
@@ -912,7 +925,7 @@ export function ProvisionnerSite({
                 ...(langageApplication === "other" ? { programming_language_other: autreLangage.trim() } : {}),
               }
             : {}),
-          ...(planId ? { plan_id: planId } : {}),
+          plan_id: planSelectionne.id,
         }),
       });
 
@@ -1858,17 +1871,31 @@ export function ProvisionnerSite({
                 </section>
               )}
 
-              {plansCompatibles.length > 0 && (
+              {plansChargees && plansCompatibles.length === 0 ? (
                 <section className={styles.section}>
                   <div className={styles.sectionTete}>
                     <h3>Abonnement</h3>
-                    <p>Facultatif : le forfait peut être configuré plus tard.</p>
+                  </div>
+                  <div className="notice warning" role="status">
+                    Aucun forfait compatible pour ce type de site — création impossible
+                  </div>
+                </section>
+              ) : plansCompatibles.length > 0 && (
+                <section className={styles.section}>
+                  <div className={styles.sectionTete}>
+                    <h3>Abonnement</h3>
+                    <p>Requis : le forfait détermine l’abonnement du site.</p>
                   </div>
                   <label className={styles.champ}>
                     Forfait
                     <span className={styles.selecteurNatif}>
-                      <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                        <option value="">Aucun forfait pour le moment</option>
+                      <select
+                        id="provisionner-plan"
+                        required
+                        aria-invalid={error !== null && !planSelectionne}
+                        aria-describedby={error !== null && !planSelectionne ? "provisionner-erreur" : undefined}
+                        value={planSelectionne?.id ?? ""}
+                        onChange={(e) => setPlanId(e.target.value)}>
                         {plansCompatibles.map((plan) => (
                           <option key={plan.id} value={plan.id}>
                             {plan.name} · {new Intl.NumberFormat("fr-FR", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price_cents / 100)} / {plan.billing_interval === "month" ? "mois" : "an"}
@@ -1902,6 +1929,7 @@ export function ProvisionnerSite({
                   busy ||
                   !name.trim() ||
                   !adminEmail.trim() ||
+                  !planSelectionne ||
                   (modeDepotExistant && (
                     !compteGitHubSelectionne ||
                     !depotGithubExistant.trim() ||
