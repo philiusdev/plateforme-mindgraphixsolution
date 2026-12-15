@@ -34,6 +34,7 @@ import {
 } from "@/lib/vitrine-diagnostic";
 import type { VersionVitrine } from "@/lib/vitrine-historique";
 import { sectionsModifiees } from "@/lib/vitrine-historique";
+import type { DimensionsImage } from "@/lib/image-dimensions";
 import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
@@ -442,11 +443,32 @@ function ChampNombre({
   );
 }
 
+/** Resultat d'un envoi : l'URL stockee, et les dimensions reelles relevees par le serveur de la console quand il a pu les lire. */
+type TeleversementImage = {
+  url: string;
+  dimensionsImage: DimensionsImage | null;
+};
+
+/** Dimensions renvoyees par l'envoi : entiers positifs seulement, sinon absentes. */
+function dimensionsImageValides(valeur: unknown): DimensionsImage | null {
+  if (!estObjet(valeur)) return null;
+  const { largeur, hauteur } = valeur;
+  return typeof largeur === "number" &&
+    typeof hauteur === "number" &&
+    Number.isInteger(largeur) &&
+    Number.isInteger(hauteur) &&
+    largeur > 0 &&
+    hauteur > 0
+    ? { largeur, hauteur }
+    : null;
+}
+
 function ChampImage({
   libelle,
   valeur,
   onChange,
   onTeleverser,
+  onDimensionsImage,
   onOuvrirBibliotheque,
   onMessage,
   envoi,
@@ -456,7 +478,9 @@ function ChampImage({
   libelle: string;
   valeur: string;
   onChange: (valeur: string) => void;
-  onTeleverser: (fichier: File) => Promise<string | null>;
+  onTeleverser: (fichier: File) => Promise<TeleversementImage | null>;
+  /** Appele apres `onChange` quand un fichier vient d'etre envoye (dimensions reelles ou null). */
+  onDimensionsImage?: (dimensions: DimensionsImage | null) => void;
   onOuvrirBibliotheque: (appliquer: (url: string) => void) => void;
   onMessage: (ton: Ton, texte: string) => void;
   envoi: boolean;
@@ -471,9 +495,10 @@ function ChampImage({
     const fichier = event.target.files?.[0];
     event.target.value = "";
     if (!fichier) return;
-    const url = await onTeleverser(fichier);
-    if (!url) return;
-    onChange(url);
+    const televersement = await onTeleverser(fichier);
+    if (!televersement) return;
+    onChange(televersement.url);
+    onDimensionsImage?.(televersement.dimensionsImage);
     onMessage("vert", "Image envoyée et associée au champ.");
   }
 
@@ -1412,7 +1437,7 @@ function EditeurVitrine({
     maj(["textes", cle], valeur);
   }
 
-  async function televerserImage(fichier: File): Promise<string | null> {
+  async function televerserImage(fichier: File): Promise<TeleversementImage | null> {
     setEnvoi(true);
     const donnees = new FormData();
     donnees.set("fichier", fichier);
@@ -1429,7 +1454,7 @@ function EditeurVitrine({
         return null;
       }
       setUrlImage(resultat.url);
-      return resultat.url;
+      return { url: resultat.url, dimensionsImage: dimensionsImageValides(resultat.dimensionsImage) };
     } catch {
       onMessage("rouge", "L’envoi de l’image a échoué. Vérifiez la connexion puis réessayez.");
       return null;
@@ -1442,8 +1467,8 @@ function EditeurVitrine({
     const fichier = event.target.files?.[0];
     event.target.value = "";
     if (!fichier) return;
-    const url = await televerserImage(fichier);
-    if (url) onMessage("vert", "Image envoyée. Copiez son URL dans le champ image ou couverture voulu.");
+    const televersement = await televerserImage(fichier);
+    if (televersement) onMessage("vert", "Image envoyée. Copiez son URL dans le champ image ou couverture voulu.");
   }
 
   function ouvrirBibliotheque(appliquer: (url: string) => void) {
@@ -2011,7 +2036,18 @@ function EditeurVitrine({
             <ChampImage
               libelle="Image de partage"
               valeur={contenu.seo.ogImage}
-              onChange={(valeur) => maj(["seo", "ogImage"], valeur)}
+              // Toute URL fixee hors envoi (saisie, bibliotheque, retrait)
+              // efface les dimensions : elles decrivaient l'image precedente.
+              // L'envoi les reecrit ensuite via onDimensionsImage.
+              onChange={(valeur) => {
+                maj(["seo", "ogImage"], valeur);
+                maj(["seo", "ogImageWidth"], undefined);
+                maj(["seo", "ogImageHeight"], undefined);
+              }}
+              onDimensionsImage={(dimensions) => {
+                maj(["seo", "ogImageWidth"], dimensions?.largeur);
+                maj(["seo", "ogImageHeight"], dimensions?.hauteur);
+              }}
               onTeleverser={televerserImage}
               onOuvrirBibliotheque={ouvrirBibliotheque}
               onMessage={onMessage}

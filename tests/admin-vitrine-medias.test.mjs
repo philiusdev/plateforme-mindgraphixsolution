@@ -95,8 +95,12 @@ test("l'envoi d'une image exige le code personnel avant de relayer le multipart 
   assert.ok(permission > -1 && permission < garde && garde < relais, "garde apres permission, avant relais");
   assert.match(route, /binaire: true/);
   assert.match(route, /\/v1\/admin\/agency\/vitrine\/media/);
-  // Le corps multipart ne doit jamais passer par `request.text()` ni par un
-  // parseur local : cela détruirait la frontière et les octets de l'image.
-  assert.doesNotMatch(route, /formData\(|request\.text\(|arrayBuffer\(/);
+  // Le corps multipart relayé reste celui de la requete d'origine, lu octet
+  // par octet par le proxy : jamais `request.text()`. Les dimensions sont
+  // relevees sur un clone (`request.clone().formData()`), qui laisse la
+  // frontiere et les octets de la requete relayee intacts.
+  assert.match(route, /binaire:\s*true/);
+  assert.match(route, /request\.clone\(\)\.formData\(\)/);
+  assert.doesNotMatch(route, /request\.text\(\)|await request\.arrayBuffer\(\)|new FormData\(request\)/);
   assert.doesNotMatch(route, /getAdminClient|supabase-admin|agency-showcase/);
 });

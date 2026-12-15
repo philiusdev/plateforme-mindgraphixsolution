@@ -253,6 +253,11 @@ export const schemaContenuVitrine = z.object({
     ogTitle: chaine,
     ogDescription: chaine,
     ogImage: chaine,
+    // Dimensions reelles de l'image sur mesure, relevées à l'envoi depuis la
+    // console. Optionnelles : un document publié avant leur ajout, ou une
+    // image dont l'en-tête n'a pas pu être lu, reste valide.
+    ogImageWidth: z.number().int().positive().max(100000).optional(),
+    ogImageHeight: z.number().int().positive().max(100000).optional(),
     keywords: z.array(chaine).max(20),
     noindex: z.boolean(),
   }).passthrough().optional(),

@@ -158,6 +158,12 @@ export type SeoVitrine = {
   ogTitle: string;
   ogDescription: string;
   ogImage: string;
+  // Dimensions reelles de l'image de partage sur mesure, lues a son envoi
+  // depuis la console. Absentes pour l'image par defaut du site (deja
+  // declarees par le site) et pour tout envoi non lu : le site retombe alors
+  // sur une image sans dimensions plutot qu'avec des valeurs inventees.
+  ogImageWidth?: number;
+  ogImageHeight?: number;
   keywords: string[];
   noindex: boolean;
   [cle: string]: unknown;
@@ -193,6 +199,13 @@ function chaine(valeur: unknown, defaut = ""): string {
 
 function chaineOptionnelle(valeur: unknown): string | undefined {
   return typeof valeur === "string" ? valeur : undefined;
+}
+
+/** Dimension d'image publiee : entier positif borne, sinon absente. */
+function dimensionImage(valeur: unknown): number | undefined {
+  return typeof valeur === "number" && Number.isInteger(valeur) && valeur > 0 && valeur <= 100000
+    ? valeur
+    : undefined;
 }
 
 function nombre(valeur: unknown, defaut = 0): number {
@@ -410,6 +423,8 @@ export function normaliserContenuVitrine(brut: unknown): ContenuVitrine {
       ogTitle: chaine(seo.ogTitle),
       ogDescription: chaine(seo.ogDescription),
       ogImage: chaine(seo.ogImage),
+      ogImageWidth: dimensionImage(seo.ogImageWidth),
+      ogImageHeight: dimensionImage(seo.ogImageHeight),
       keywords: listeChaines(seo.keywords),
       noindex: seo.noindex === true,
     },
