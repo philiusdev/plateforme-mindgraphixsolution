@@ -119,15 +119,16 @@ export function nombre(valeur: number | null | undefined) {
 }
 
 /**
- * Un compte accorde : « 1 site injoignable », « 3 sites injoignables ».
+ * Un compte accorde : « 0 sites suivis », « 1 site injoignable », « 3 sites
+ * injoignables ».
  *
- * Le francais met au singulier 0 et 1. Les « site(s) injoignable(s) » qu'on
- * trouvait sur l'accueil obligeaient a relire chaque phrase deux fois pour une
- * information d'un seul chiffre. Une mesure illisible garde son « — » et la
- * forme plurielle, la plus neutre.
+ * Seul 1 va au singulier ; zero et les nombres au-dessus vont au pluriel.
+ * « 0 site suivi » sur l'accueil disait un site seul alors qu'il n'y en avait
+ * aucun : le pluriel a zero leve l'ambiguite. Une mesure illisible garde
+ * son « — » et la forme plurielle, la plus neutre.
  */
 export function compter(valeur: number | null | undefined, singulier: string, pluriel: string) {
-  const forme = valeur === null || valeur === undefined || Math.abs(valeur) >= 2 ? pluriel : singulier;
+  const forme = valeur === null || valeur === undefined || valeur === 0 || Math.abs(valeur) >= 2 ? pluriel : singulier;
   return `${nombre(valeur)} ${forme}`;
 }
 
