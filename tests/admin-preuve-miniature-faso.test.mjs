@@ -26,6 +26,17 @@ test("preuve Faso sans miniature : format non affichable dit au lieu du lien mue
   assert.match(panneau, /télécharger pour voir/);
 });
 
+test("preuve Faso : miniature en erreur (lien signe expire) bascule vers l'avertissement, sans rechargement", () => {
+  // Etat local par preuve, pose par onError de la vignette : l'<img> cassee est masquee au rendu suivant.
+  assert.match(panneau, /const \[miniaturesEnErreur, setMiniaturesEnErreur\] = useState<Record<string, boolean>>\(\{\}\)/);
+  assert.match(panneau, /onError=\{\(\) => setMiniaturesEnErreur\(/);
+  assert.match(panneau, /miniature && !miniatureEnErreur \?/);
+  // Le repli retombe sur l'avertissement sobre existant, sans changer les gardes d'URL.
+  assert.match(panneau, /paymentProofAffichableNavigateur === false \|\| miniatureEnErreur/);
+  // Un rechargement retente la miniature une fois aux nouvelles URLs signees (l'erreur la remasque, pas de boucle).
+  assert.match(panneau, /setMiniaturesEnErreur\(\{\}\)/);
+});
+
 test("preuve Faso affichable : comportement actuel conserve (lien Voir la capture)", () => {
   // Le lien historique reste pour les formats affichables (et Royal Shop).
   assert.match(panneau, /Voir la capture de paiement/);

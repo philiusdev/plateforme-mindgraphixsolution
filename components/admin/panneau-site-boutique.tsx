@@ -263,6 +263,7 @@ export function PanneauSiteBoutique({
   const [editions, setEditions] = useState<Record<string, EditionProduit>>({});
   const [statutsChoisis, setStatutsChoisis] = useState<Record<string, string>>({});
   const [motifs, setMotifs] = useState<Record<string, string>>({});
+  const [miniaturesEnErreur, setMiniaturesEnErreur] = useState<Record<string, boolean>>({});
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -316,6 +317,7 @@ export function PanneauSiteBoutique({
         }
         setProduitsFaso(corpsProduits.products);
         setCommandesFaso(corpsCommandes.orders);
+        setMiniaturesEnErreur({});
         setEditions((courantes) => {
           const suivantes: Record<string, EditionProduit> = { ...courantes };
           for (const produit of corpsProduits.products ?? []) {
@@ -1058,6 +1060,7 @@ export function PanneauSiteBoutique({
             {preuvesFaso.map((commande) => {
               const lien = urlHttpExterne(commande.paymentProofUrl);
               const miniature = urlHttpExterne(commande.paymentProofThumbnailUrl);
+              const miniatureEnErreur = miniaturesEnErreur[commande.id] === true;
               const motif = motifs[commande.id] ?? "";
               return (
                 <li key={commande.id} className={styles.carte}>
@@ -1068,7 +1071,7 @@ export function PanneauSiteBoutique({
                   <p className="muted">
                     {commande.paymentMethod} · {formaterMontantBoutique(commande.total)} · {displayDate(commande.createdAt)}
                   </p>
-                  {miniature ? (
+                  {miniature && !miniatureEnErreur ? (
                     <p>
                       <a href={lien ?? miniature} target="_blank" rel="noreferrer noopener">
                         {/* eslint-disable-next-line @next/next/no-img-element -- miniature JPEG distante signee, domaine configure a l'execution */}
@@ -1077,10 +1080,11 @@ export function PanneauSiteBoutique({
                           src={miniature}
                           alt="Miniature de la capture de paiement"
                           loading="lazy"
+                          onError={() => setMiniaturesEnErreur((courantes) => ({ ...courantes, [commande.id]: true }))}
                         />
                       </a>
                     </p>
-                  ) : lien && commande.paymentProofAffichableNavigateur === false ? (
+                  ) : lien && (commande.paymentProofAffichableNavigateur === false || miniatureEnErreur) ? (
                     <p className="muted">
                       Format non affichable ici —{" "}
                       <a href={lien} target="_blank" rel="noreferrer noopener">
