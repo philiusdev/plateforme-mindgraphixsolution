@@ -88,13 +88,20 @@ export function AdminLoginTotp({
           }
           return;
         }
+        const codes = Array.isArray(donnees?.backupCodes)
+          ? donnees.backupCodes.filter((valeur): valeur is string => typeof valeur === "string")
+          : [];
+        // Sans code de secours rien ne se saute : le panneau erreur + Reessayer
+        // ci-dessous (`!enrolement`) reprend la main, comme pour la cle absente.
+        if (codes.length === 0) {
+          if (!annule) {
+            setErreur("Le service n’a pas renvoyé de codes de secours à conserver.");
+            setChargement(false);
+          }
+          return;
+        }
         if (!annule) {
-          setEnrolement({
-            uri: donnees.totpURI,
-            codes: Array.isArray(donnees.backupCodes)
-              ? donnees.backupCodes.filter((valeur): valeur is string => typeof valeur === "string")
-              : [],
-          });
+          setEnrolement({ uri: donnees.totpURI, codes });
           setChargement(false);
         }
       } catch {

@@ -145,6 +145,12 @@ export function AdminLoginForm() {
           Le service est momentanément indisponible : le lien de connexion ne peut pas être
           envoyé pour le moment. Réessayez dans quelques instants.
         </p>
+        <Bouton
+          variante="text"
+          className="auth-login-restart"
+          onClick={() => { setIndisponible(false); setErreur(null); }}>
+          Réessayer ou utiliser une autre adresse
+        </Bouton>
       </div>
     );
   }
