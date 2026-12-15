@@ -404,18 +404,10 @@ export function PanneauAnnonces({
   const listeAffichee: AnnonceListe[] = releve?.annonces ?? annonces;
   const chargementEffectif = chargement || (chargementListe && releve === null);
   const erreurAffichee = erreurListe ?? erreurLecture;
-  const stats: StatsAnnonces = releve?.stats ?? (maintenant === null ? {
-    total: null,
-    en_cours: null,
-    ciblees: null,
-    urgentes: null,
-  } : {
-    total: annonces.length,
-    en_cours: annonces.filter((annonce) => statutAnnonce(annonce, maintenant).enCours).length,
-    ciblees: annonces.filter((annonce) => annonce.target_site_ids !== null).length,
-    urgentes: annonces.filter((annonce) => annonce.severity === "critical" && statutAnnonce(annonce, maintenant).enCours).length,
-  });
-  const annoncesCiblees = stats.ciblees;
+  // Avant la 1re reponse serveur, aucun total n'est connu : stats reste null
+  // et les KPI affichent « — » plutot qu'un zero recompte sur la prop.
+  const stats: StatsAnnonces | null = releve?.stats ?? null;
+  const annoncesCiblees = stats?.ciblees ?? null;
   const pagination = releve?.pagination ?? null;
   const libellePublication = edition
     ? "Enregistrer les modifications"
@@ -524,7 +516,7 @@ export function PanneauAnnonces({
       <EnTeteConsole
         surtitre="CONSOLE · RÉGLAGES"
         titre="Annonces"
-        compteur={pagination?.total ?? listeAffichee.length}
+        compteur={pagination?.total ?? "—"}
         description="Diffusez une information à tous les sites ou limitez-la à un groupe ciblé. Les annonces ciblées ne sont visibles que par les sites sélectionnés."
       />
       {erreurAffichee ? (
@@ -550,17 +542,17 @@ export function PanneauAnnonces({
           icone="annonce"
           ton="bleu"
           libelle="Annonces publiées"
-          valeur={stats.total ?? "—"}
+          valeur={stats?.total ?? "—"}
           note={releve ? "total enregistré" : "total en attente de lecture"}
         />
-        <KpiConsole icone="check" ton="vert" libelle="En cours" valeur={stats.en_cours ?? "—"} note={stats.en_cours === null ? "total en attente de lecture" : "période de publication respectée"} />
-        <KpiConsole icone="espaces" ton="orange" libelle="Ciblées" valeur={annoncesCiblees ?? "—"} note="limitées à des sites précis" />
+        <KpiConsole icone="check" ton="vert" libelle="En cours" valeur={stats?.en_cours ?? "—"} note={!stats || stats.en_cours === null ? "total en attente de lecture" : "période de publication respectée"} />
+        <KpiConsole icone="espaces" ton="orange" libelle="Ciblées" valeur={annoncesCiblees ?? "—"} note={annoncesCiblees === null ? "total en attente de lecture" : "limitées à des sites précis"} />
         <KpiConsole
           icone="alerte"
-          ton={stats.urgentes === null ? "neutre" : stats.urgentes ? "rouge" : "neutre"}
+          ton={stats?.urgentes ? "rouge" : "neutre"}
           libelle="Urgentes"
-          valeur={stats.urgentes ?? "—"}
-          note={stats.urgentes === null ? "total en attente de lecture" : "importance critique, en cours"}
+          valeur={stats?.urgentes ?? "—"}
+          note={!stats || stats.urgentes === null ? "total en attente de lecture" : "importance critique, en cours"}
         />
       </GrilleKpi>
       <div className={styles.empilement}>

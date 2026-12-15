@@ -527,7 +527,7 @@ export function PanneauClients({
           icone="activite"
           ton="vert"
           libelle="Espaces dans la liste affichée"
-          valeur={nombre(espacesVus.length)}
+          valeur={pagination ? nombre(espacesVus.length) : "—"}
           note="choisissables dans le filtre"
         />
 
