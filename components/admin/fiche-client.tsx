@@ -288,9 +288,10 @@ function SiteLigne({ site }: { site: SiteClient }) {
           )
           : texteOuNonRenseigne(site.url)}
       </small>
-      <small>
-        Statut : {libelleStatutPresent(site.statut, LIBELLES_STATUT_SITE_FICHE)} · Type : {typeof site.type === "string" && site.type ? libelleTypeSite(site.type) : NON_RENSEIGNE}
-      </small>
+      <span className={styles.siteMeta}>
+        <Badge>{libelleStatutPresent(site.statut, LIBELLES_STATUT_SITE_FICHE)}</Badge>
+        <Badge ton="bleu">{typeof site.type === "string" && site.type ? libelleTypeSite(site.type) : "Type non renseigné"}</Badge>
+      </span>
     </li>
   );
 }

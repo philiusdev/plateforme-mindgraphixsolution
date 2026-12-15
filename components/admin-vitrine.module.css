@@ -651,6 +651,10 @@
   display: grid;
   gap: var(--espace-4);
   min-width: 0;
+  /* Un fieldset garde un min-inline-size « min-content » propre : sans ce
+     0 logique, la liste d'onglets (1160 px) elargissait tout l'editeur
+     sur mobile malgre overflow-x auto. */
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -719,6 +723,51 @@
   background: var(--surface-2);
   font-family: var(--font-mono);
   font-size: 12px;
+}
+
+/* Carte maintenance active : l'etat saute aux yeux des l'ouverture des
+   Reglages, sans lire le badge — bordure et fond tires sur le ton d'alerte.
+   Double classe pour primer sur la peau de PanneauConsole (autre module). */
+.racine .carteMaintenanceActive {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--console-bord));
+  background: color-mix(in srgb, var(--warning) 8%, var(--console-surface));
+}
+
+/* Boutons de l'en-tete de l'editeur (« Ouvrir le site », « Recharger ») :
+   cible tactile pleine, le bouton par defaut fait 36 px. */
+.boutonEnteteVitrine {
+  min-height: var(--cible-tactile);
+}
+
+/* Onglets des sections de contenu : jamais plus larges que la page (le
+   min-content de la liste faisait deborder l'editeur sur mobile), retour
+   a la ligne sur ecran large pour voir toutes les sections sans defiler
+   horizontalement, defilement conserve en etroit. */
+.racine :global(.ui-tabs),
+.racine :global(.ui-tabs-list) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 700px) {
+  .racine :global(.ui-tabs-list) {
+    flex-wrap: wrap;
+  }
+}
+
+/* Onglets et boutons pleins de l'editeur a la cible tactile : les defauts
+   (36 px, « Abandonner » en texte 28 px) laissaient des gestes frequents
+   sous le pouce. */
+.racine :global(.ui-tabs-list button),
+.racine :global(.ui-bouton),
+.racine :global(.button-secondary) {
+  min-height: var(--cible-tactile);
+}
+
+.racine .pied :global(.text-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
 }
 
 /* Carte maintenance : interrupteur pleine cible (composant UI) et badge d'etat. */

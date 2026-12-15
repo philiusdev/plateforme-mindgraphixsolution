@@ -798,6 +798,32 @@ export function FicheSite({
                 </a>
               )}
             </div>
+            <section className={styles.panneauActions} aria-labelledby="fiche-resume-sante">
+              <h4 id="fiche-resume-sante">Santé du site</h4>
+              <p>{detail.archived_at ? statutSite : etatSante(detail.health.reachable)}</p>
+              <dl>
+                <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Non actualisé pendant l’archivage" : displayDate(detail.health.probed_at)}</dd></div>
+                <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
+                <div><dt>Dernier déploiement</dt><dd>{detail.development?.deployment_status ? `${libelleStatutDeploiement(detail.development.deployment_status)} · ${displayDate(detail.development.deployment_updated_at)}` : "Aucun état reçu"}</dd></div>
+              </dl>
+              <div className={styles.actionsSite}>
+                <button className={styles.action} type="button" onClick={() => setSection("health")}>
+                  Voir la santé détaillée
+                </button>
+              </div>
+            </section>
+            {permissions?.development && detail.development?.github_repository && (
+              <section className={styles.panneauActions} aria-labelledby="fiche-acces-developpement">
+                <h4 id="fiche-acces-developpement">Code et développement</h4>
+                <p>Consultez les fichiers du dépôt et travaillez sur une branche de développement, sans modifier directement la production.</p>
+                <button
+                  className={styles.action}
+                  type="button"
+                  onClick={() => setEditeurOuvert(true)}>
+                  Ouvrir l’éditeur de code
+                </button>
+              </section>
+            )}
             <h4 className={styles.sousTitreSite}>Informations du projet</h4>
             <dl>
               <div><dt>Espace client</dt><dd>{detail.tenant?.name ?? "Espace client inconnu"}</dd></div>
@@ -818,18 +844,6 @@ export function FicheSite({
               </dd></div>
               <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
-            {permissions?.development && detail.development?.github_repository && (
-              <section className={styles.panneauActions} aria-labelledby="fiche-acces-developpement">
-                <h4 id="fiche-acces-developpement">Code et développement</h4>
-                <p>Consultez les fichiers du dépôt et travaillez sur une branche de développement, sans modifier directement la production.</p>
-                <button
-                  className={styles.action}
-                  type="button"
-                  onClick={() => setEditeurOuvert(true)}>
-                  Ouvrir l’éditeur de code
-                </button>
-              </section>
-            )}
             <section className={`${styles.panneauActions} ${styles.panneauDangereux}`} aria-labelledby="fiche-actions-site">
               <h4 id="fiche-actions-site">Archiver ou supprimer</h4>
               <p>

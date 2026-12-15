@@ -2187,6 +2187,7 @@ function CarteMaintenanceVitrine({
     <PanneauConsole
       titre="Mode maintenance du site vitrine"
       description="Quand il est activé, les visiteurs voient la page de maintenance du site vitrine ; le centre de contrôle et l’API restent actifs."
+      className={serveur?.actif ? styles.carteMaintenanceActive : undefined}
     >
       {!chargee ? <p className="muted">Lecture des réglages…</p> : null}
       {indisponible ? (
@@ -2730,17 +2731,18 @@ export function AdminVitrine({
         actions={
           <>
             {urlPublique ? (
-              <Bouton variante="secondary" href={urlPublique} target="_blank" rel="noopener noreferrer">
+              <Bouton variante="secondary" className={styles.boutonEnteteVitrine} href={urlPublique} target="_blank" rel="noopener noreferrer">
                 Ouvrir le site
               </Bouton>
             ) : (
               <>
-                <Bouton variante="secondary" type="button" disabled chargement={chargementLien}>
+                <Bouton variante="secondary" className={styles.boutonEnteteVitrine} type="button" disabled chargement={chargementLien}>
                   {chargementLien ? "Lecture du lien…" : "Lien vitrine indisponible"}
                 </Bouton>
                 {!chargementLien && erreurLien ? (
                   <Bouton
                     variante="ghost"
+                    className={styles.boutonEnteteVitrine}
                     type="button"
                     onClick={reessayerLien}>
                     Réessayer le lien
@@ -2751,6 +2753,7 @@ export function AdminVitrine({
             {contenu ? (
               <Bouton
                 variante="ghost"
+                className={styles.boutonEnteteVitrine}
                 type="button"
                 onClick={recharger}
                 chargement={chargement}

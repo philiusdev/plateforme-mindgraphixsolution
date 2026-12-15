@@ -138,31 +138,33 @@
   gap: var(--ui-space-1);
 }
 
-.identiteSite > strong,
 .identiteSite > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* Le nom du site en toutes lettres : jamais coupe au milieu d'un mot. */
 .identiteSite > strong {
   color: var(--fiche-encre);
   font-size: 19px;
   font-weight: 650;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 /* Domaine affiche dans l'en-tete projet : meme adresse que le lien
    « Visiter le site », en texte, sans le style uppercase du fil d'Ariane. */
 .identiteSite > span.domaineSite {
-  overflow: hidden;
   color: var(--fiche-doux);
   font-size: 12px;
   font-weight: 550;
   letter-spacing: 0;
   text-transform: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Fil d'Ariane visuel leger : l'espace client en libelle discret, sous le nom. */
@@ -547,11 +549,9 @@
 .deploiementRef {
   display: block;
   min-width: 0;
-  overflow: hidden;
   color: var(--fiche-encre);
   font-size: var(--ui-text-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .integrationListe a {

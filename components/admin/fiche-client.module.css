@@ -507,3 +507,18 @@
     padding: var(--espace-3);
   }
 }
+
+/* Une ligne par site : statut et type en pastilles scannables plutot qu'en
+   phrase dense ; le titre d'une demarche cliquable prend la hauteur tactile. */
+.siteMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+}
+
+.ligneSuivi :global(.text-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  text-align: left;
+}
