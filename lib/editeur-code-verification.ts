@@ -1,4 +1,7 @@
-import { CODE_PHRASE_SECURITE_INCORRECTE } from "./admin-step-up-partage.ts";
+import {
+  CODE_PHRASE_SECURITE_INCORRECTE,
+  estSessionNonFraiche,
+} from "./admin-step-up-partage.ts";
 
 /**
  * Decision de re-demande du code personnel dans l'editeur de code.
@@ -53,13 +56,16 @@ export function messageInitialApresRefus(messageServeur: string | null | undefin
  *
  * La chaine existante repond 403 avec le code de refus partage ; sans code
  * dans la reponse, un 403 reste traite comme ce refus plutot que de retomber
- * dans la banniere generique. Tout autre statut ou code garde le parcours
- * d'erreur habituel.
+ * dans la banniere generique. Le 403 explicite SESSION_NON_FRAICHE (session
+ * ouverte depuis plus de dix minutes, refusee par les ecritures sensibles)
+ * suit le meme chemin de banniere dediee : l'appelant y affiche alors la
+ * reconnexion guidee au lieu du texte serveur. Tout autre statut ou code
+ * garde le parcours d'erreur habituel.
  */
 export function estRefusVerificationCodeEcriture(
   statut: number,
   code?: string | null,
 ): boolean {
   if (statut !== 403) return false;
-  return !code || code === CODE_PHRASE_SECURITE_INCORRECTE;
+  return !code || code === CODE_PHRASE_SECURITE_INCORRECTE || estSessionNonFraiche(statut, code);
 }

@@ -21,6 +21,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Badge, Bouton, ChargementConsole, Confirmation, EtatVide } from "@/components/ui";
+import { estSessionNonFraiche } from "@/lib/admin-step-up-partage";
 
 import { displayDate, libelleEtatTache } from "./affichage";
 import {
@@ -52,7 +53,11 @@ import {
 import { CarteConsole, GrilleCartes, PanneauConsole } from "./console-ui";
 import { CauseFournisseur } from "./cause-fournisseur";
 import type { DemandeConfirmation } from "./etats";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
+import {
+  estAnnulationStepUp,
+  fetchAvecReauthentification,
+  MESSAGE_SESSION_EXPIREE,
+} from "./reauthentification";
 import styles from "./vue-taches-systeme.module.css";
 
 function messageErreurServeur(corps: unknown, repli: string): string {
@@ -461,6 +466,16 @@ function CarteOpenRouter({
       if (estAnnulationStepUp(reponseServeur)) return;
       const corps: unknown = await reponseServeur.json().catch(() => null);
       if (!reponseServeur.ok) {
+        const codeServeur =
+          corps && typeof corps === "object" && "code" in corps && typeof (corps as { code?: unknown }).code === "string"
+            ? (corps as { code: string }).code
+            : null;
+        // Session non fraiche (403 SESSION_NON_FRAICHE) : la cle tapee n'est
+        // pas en cause, la sortie est la reconnexion, pas le champ cle.
+        if (estSessionNonFraiche(reponseServeur.status, codeServeur)) {
+          setErreur(MESSAGE_SESSION_EXPIREE);
+          return;
+        }
         setErreur(
           messageErreurServeur(
             corps,
@@ -588,6 +603,14 @@ function CarteOpenRouter({
       {erreur ? (
         <p className="notice error" role="alert" id="openrouter-erreur">
           {erreur}
+          {erreur === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
       {succes ? (

@@ -19,7 +19,11 @@ import {
   MESSAGE_REFUS_VERIFICATION_DEFAUT,
   messageInitialApresRefus,
 } from "../lib/editeur-code-verification.ts";
-import { CODE_PHRASE_SECURITE_INCORRECTE } from "../lib/admin-step-up-partage.ts";
+import {
+  CODE_PHRASE_SECURITE_INCORRECTE,
+  CODE_SESSION_NON_FRAICHE,
+  estSessionNonFraiche,
+} from "../lib/admin-step-up-partage.ts";
 
 const lire = (chemin) => readFileSync(new URL(`../${chemin}`, import.meta.url), "utf8");
 
@@ -116,13 +120,29 @@ test("editeur : le message initial conserve le texte du serveur, avec repli expl
   assert.equal(MESSAGE_CODE_CONFIRME_EDITEUR, "Code personnel confirmé — vous pouvez enregistrer.");
 });
 
-test("editeur : seul le 403 du code incorrect bascule dans la banniere dediee", () => {
+test("editeur : le 403 du code incorrect et celui de la session non fraiche basculent dans la banniere dediee", () => {
   assert.equal(estRefusVerificationCodeEcriture(403, CODE_PHRASE_SECURITE_INCORRECTE), true);
   assert.equal(estRefusVerificationCodeEcriture(403, null), true);
   assert.equal(estRefusVerificationCodeEcriture(403, undefined), true);
   assert.equal(estRefusVerificationCodeEcriture(403, "AUTRE_CODE"), false);
   assert.equal(estRefusVerificationCodeEcriture(500, CODE_PHRASE_SECURITE_INCORRECTE), false);
   assert.equal(estRefusVerificationCodeEcriture(200, null), false);
+  // Session ouverte depuis plus de dix minutes : refus explicite des
+  // ecritures sensibles (403 SESSION_NON_FRAICHE), meme banniere dediee.
+  assert.equal(CODE_SESSION_NON_FRAICHE, "SESSION_NON_FRAICHE");
+  assert.equal(estRefusVerificationCodeEcriture(403, CODE_SESSION_NON_FRAICHE), true);
+  assert.equal(estRefusVerificationCodeEcriture(401, CODE_SESSION_NON_FRAICHE), false);
+  assert.equal(estRefusVerificationCodeEcriture(500, CODE_SESSION_NON_FRAICHE), false);
+});
+
+test("session non fraiche : seul le 403 SESSION_NON_FRAICHE est reconnu, jamais un 403 nu", () => {
+  assert.equal(estSessionNonFraiche(403, CODE_SESSION_NON_FRAICHE), true);
+  assert.equal(estSessionNonFraiche(403, CODE_PHRASE_SECURITE_INCORRECTE), false);
+  assert.equal(estSessionNonFraiche(403, null), false);
+  assert.equal(estSessionNonFraiche(403, undefined), false);
+  assert.equal(estSessionNonFraiche(403, "AUTRE_CODE"), false);
+  assert.equal(estSessionNonFraiche(500, CODE_SESSION_NON_FRAICHE), false);
+  assert.equal(estSessionNonFraiche(200, CODE_SESSION_NON_FRAICHE), false);
 });
 
 test("editeur : la preparation verifie avant l'acces pret, rouvre avec erreur, puis abandonne en banniere", () => {
@@ -173,13 +193,18 @@ test("editeur : le relais de verification passe par la garde partagee, aucun nou
 test("editeur : un refus du code a l'ecriture s'affiche en banniere dediee du chrome", () => {
   const editeur = lire("components/admin/editeur-code.tsx");
   assert.match(editeur, /estRefusVerificationCodeEcriture\(response\.status, codeErreur\)/);
-  assert.match(editeur, /setErreurVerificationEcriture\(texteErreur\)/);
+  assert.match(editeur, /setErreurVerificationEcriture\(\s*codeErreur === CODE_SESSION_NON_FRAICHE \? MESSAGE_SESSION_EXPIREE : texteErreur/);
   assert.match(
     editeur,
     /erreurVerificationEcriture && \([\s\S]*?className=\{styles\.erreurPhrase\} role="alert"[\s\S]*?\{erreurVerificationEcriture\}/,
   );
   // La tentative suivante repart d'une banniere propre.
   assert.match(editeur, /setErreurVerificationEcriture\(null\)/);
+  // Session non fraiche a l'ecriture : la banniere affiche la phrase guidee
+  // de reconnexion existante plutot que le texte serveur brut, avec le lien.
+  assert.match(editeur, /erreurVerificationEcriture === MESSAGE_SESSION_EXPIREE/);
+  assert.match(editeur, /href="\/connexion"/);
+  assert.match(editeur, /Se reconnecter/);
 });
 
 test("editeur : les puces remplies en mode saisir gardent un contraste fort dans les deux themes", () => {

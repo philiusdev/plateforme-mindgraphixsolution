@@ -587,6 +587,19 @@ test("openrouter : mutations par le step-up existant, refus du serveur affiche t
   assert.match(bloc, /etatOpenRouter\(nouvelle\)\.libelle/);
 });
 
+test("openrouter : une session non fraiche (403 SESSION_NON_FRAICHE) affiche la reconnexion guidee", () => {
+  const vue = lire("../components/admin/vue-taches-systeme.tsx");
+  const debut = vue.indexOf("function CarteOpenRouter(");
+  const bloc = vue.slice(debut, vue.indexOf("export function VueSysteme("));
+  // Reconnaissance stricte du code 403 recu du relais, avant le refus generique.
+  assert.match(bloc, /estSessionNonFraiche\(reponseServeur\.status, codeServeur\)/);
+  assert.match(bloc, /setErreur\(MESSAGE_SESSION_EXPIREE\)/);
+  // Notice d'erreur reliee a « Se reconnecter », patron session expiree existant.
+  assert.match(bloc, /erreur === MESSAGE_SESSION_EXPIREE/);
+  assert.match(bloc, /href="\/connexion"/);
+  assert.match(bloc, /Se reconnecter/);
+});
+
 test("openrouter : effacement visible seulement si source centre, confirme par la boite du dashboard", () => {
   const vue = lire("../components/admin/vue-taches-systeme.tsx");
   const debut = vue.indexOf("function CarteOpenRouter(");

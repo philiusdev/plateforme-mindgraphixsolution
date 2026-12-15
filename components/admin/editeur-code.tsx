@@ -32,6 +32,7 @@ import {
   INSTRUCTION_IA_MAX,
   libelleConfirmationLot,
 } from "@/lib/editeur-code-lot";
+import { CODE_SESSION_NON_FRAICHE } from "@/lib/admin-step-up-partage";
 import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
 import { libelleStatutDeploiement } from "./integrations";
@@ -42,6 +43,7 @@ import {
   encoderPhraseSecurite,
   estAnnulationStepUp,
   fetchAvecReauthentification,
+  MESSAGE_SESSION_EXPIREE,
 } from "./reauthentification";
 
 /**
@@ -1490,7 +1492,9 @@ export function EditeurCode({
         // dediee bien visible dans le chrome de l'editeur plutot que la
         // seule notice generique, facile a manquer apres la confirmation.
         if (estRefusVerificationCodeEcriture(response.status, codeErreur)) {
-          setErreurVerificationEcriture(texteErreur);
+          setErreurVerificationEcriture(
+            codeErreur === CODE_SESSION_NON_FRAICHE ? MESSAGE_SESSION_EXPIREE : texteErreur,
+          );
           return;
         }
         // Conflit de version ou fichier contenant des secrets masques cote
@@ -1601,7 +1605,9 @@ export function EditeurCode({
         // Refus du code a l'ecriture : meme texte serveur, mais banniere
         // dediee bien visible dans le chrome de l'editeur.
         if (estRefusVerificationCodeEcriture(response.status, codeErreur)) {
-          setErreurVerificationEcriture(texteErreur);
+          setErreurVerificationEcriture(
+            codeErreur === CODE_SESSION_NON_FRAICHE ? MESSAGE_SESSION_EXPIREE : texteErreur,
+          );
           return;
         }
         // Conflit de version ou fichier sensible cote service : le
@@ -2300,7 +2306,17 @@ export function EditeurCode({
 
         {erreurVerificationEcriture && (
           <div className={styles.messages}>
-            <p className={styles.erreurPhrase} role="alert">{erreurVerificationEcriture}</p>
+            <p className={styles.erreurPhrase} role="alert">
+              {erreurVerificationEcriture}
+              {erreurVerificationEcriture === MESSAGE_SESSION_EXPIREE ? (
+                <>
+                  {" "}
+                  <a className="button-secondary" href="/connexion">
+                    Se reconnecter
+                  </a>
+                </>
+              ) : null}
+            </p>
           </div>
         )}
 
