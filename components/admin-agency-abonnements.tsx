@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Bouton, EtatVide, FileMessages, Squelette, type Ton } from "@/components/ui";
 import { compter } from "./admin/affichage";
 import { useFileMessages } from "./admin/etats";
+import { lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 
 import styles from "./admin-agency-abonnements.module.css";
 import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -117,7 +118,7 @@ function raisonDe(erreur: unknown): string {
 
 /** Phrase francaise, jamais le message brut de la base. */
 function erreurDeReponse(reponse: Response, corps: unknown): ErreurApi {
-  if (reponse.status === 401) return new ErreurApi("Session expirée. Reconnectez-vous, puis réessayez.");
+  if (reponse.status === 401) return new ErreurApi(MESSAGE_SESSION_EXPIREE);
   if (reponse.status === 403) return new ErreurApi("Ce compte n’a pas les droits d’administration de la plateforme.");
   if (reponse.status === 404) return new ErreurApi(`La route ${URL_ABONNEMENTS} n’existe pas sur ce déploiement.`);
   const enveloppe = corps && typeof corps === "object" ? (corps as Record<string, unknown>) : null;
@@ -305,9 +306,10 @@ export function AdminAgencyAbonnements() {
    * confirmerait une accusation qui n'est plus verifiee.
    */
   const signaler = useCallback((erreur: unknown) => {
+    const texte = raisonDe(erreur);
     setCouverture(null);
-    setPanne(raisonDe(erreur));
-    ajouter("rouge", raisonDe(erreur));
+    setPanne(texte);
+    ajouter("rouge", texte, lienSiSessionExpiree(texte));
   }, [ajouter]);
 
   useEffect(() => {
@@ -355,7 +357,7 @@ export function AdminAgencyAbonnements() {
         <EtatVide
           titre="La couverture des formules n’est pas lisible"
           description="Cet écran ne montre que ce que la base a renvoyé, donc il reste vide plutôt que d’afficher une liste incomplète. La file de traitement des demandes et la configuration ci-dessus sont indépendantes et continuent de fonctionner.">
-          {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+          {panne === MESSAGE_SESSION_EXPIREE ? (
             <a className="button-secondary" href="/connexion">
               Se reconnecter
             </a>

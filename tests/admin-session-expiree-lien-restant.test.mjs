@@ -4,21 +4,21 @@ import test from "node:test";
 
 const lire = (chemin) => readFileSync(new URL(`../${chemin}`, import.meta.url), "utf8");
 
-// Lot restant apres 45649f7 : Abonnements, Config agence et Facturation
-// avaient deja la phrase 401 dans leur notice, sans le lien « Se reconnecter ».
-// Meme patron que admin-agency-requests : comparaison a la phrase locale exacte
-// de l'ecran, lien button-secondary vers /connexion dans la zone d'action.
+// Lot restant apres 45649f7 : Abonnements et Config agence avaient deja la
+// phrase 401 dans leur notice, sans le lien « Se reconnecter ». Depuis le
+// lot phrase centrale, la comparaison se fait sur la constante du centre
+// (meme patron que les ecrans convertis) et le bandeau rouge porte le lien.
 const ecransAvecLienRestant = [
-  ["components/admin-agency-abonnements.tsx", "Session expirée. Reconnectez-vous, puis réessayez."],
-  ["components/admin-agency-config.tsx", "Session expirée. Reconnectez-vous, puis réessayez."],
+  "components/admin-agency-abonnements.tsx",
+  "components/admin-agency-config.tsx",
 ];
 
-for (const [chemin, phrase] of ecransAvecLienRestant) {
-  test(`${chemin} : notice de panne reliee a Se reconnecter`, () => {
+for (const chemin of ecransAvecLienRestant) {
+  test(`${chemin} : notice de panne reliee a Se reconnecter sur la phrase centrale`, () => {
     const source = lire(chemin);
     assert.match(source, /401/);
-    assert.ok(source.includes(phrase), "la phrase 401 locale reste en place");
-    assert.match(source, /panne === "/);
+    assert.match(source, /MESSAGE_SESSION_EXPIREE/);
+    assert.match(source, /panne === MESSAGE_SESSION_EXPIREE/);
     assert.match(source, /href="\/connexion"/);
     assert.match(source, /Se reconnecter/);
   });
@@ -34,11 +34,13 @@ test("components/admin-billing.tsx : les deux pannes 401 sont reliees a Se recon
 });
 
 // Recherche globale : aucun panneau de notice, l'erreur part en bandeau
-// (FileMessages, texte seul). La phrase 401 reste affichee, sans lien force.
-test("components/admin-recherche.tsx : phrase 401 en bandeau, sans lien (toast)", () => {
+// (FileMessages). Depuis le lot phrase centrale, la phrase est celle du
+// centre et le bandeau porte le lien de reconnexion.
+test("components/admin-recherche.tsx : phrase centrale 401 en bandeau, avec lien", () => {
   const source = lire("components/admin-recherche.tsx");
   assert.match(source, /401/);
-  assert.match(source, /Session expirée\. Reconnectez-vous, puis réessayez\./);
+  assert.match(source, /MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /lien: lienSiSessionExpiree\(/);
   assert.match(source, /FileMessages/);
 });
 

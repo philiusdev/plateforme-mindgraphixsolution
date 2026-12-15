@@ -7,6 +7,7 @@ import { Badge, ChampRecherche, EtatVide, FileMessages, Squelette, type MessageB
 import { placeholderRechercheGlobale } from "@/lib/admin-search-access";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
+import { lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-recherche.module.css";
 
 /**
@@ -214,7 +215,7 @@ function lireReponse(corps: unknown): { ok: true; reponse: Reponse } | { ok: fal
 
 /** Une reponse non-2xx, traduite en phrase que l'operateur peut traiter. */
 function erreurDeReponse(reponse: Response, corps: unknown) {
-  if (reponse.status === 401) return "Session expirée. Reconnectez-vous, puis réessayez.";
+  if (reponse.status === 401) return MESSAGE_SESSION_EXPIREE;
   if (reponse.status === 403) {
     const message = corps && typeof corps === "object" ? (corps as Record<string, unknown>).error : null;
     return typeof message === "string" && message.trim() ? message : "Cette recherche n’est pas accessible à votre compte.";
@@ -315,7 +316,8 @@ export function AdminRecherche({
       // La reponse d'avant disparait : garder la liste d'un terme qui n'est
       // plus celui affiche se lirait comme « ce resultat ne correspond pas ».
       setReponse(null);
-      setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: raisonDe(erreur) }, ...courants]);
+      const texte = raisonDe(erreur);
+      setMessages((courants) => [{ id: Date.now(), ton: "orange", texte, lien: lienSiSessionExpiree(texte) }, ...courants]);
     } finally {
       if (mien === sequence.current) setChargement(false);
     }

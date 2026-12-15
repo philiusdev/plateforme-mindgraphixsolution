@@ -23,7 +23,7 @@ import {
 
 import type { DemandeConfirmation } from "./admin/etats";
 import { useFileMessages } from "./admin/etats";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-agency-config.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 
@@ -196,7 +196,7 @@ function raisonDe(erreur: unknown) {
 
 /** Phrase francaise, jamais le message brut de la base. */
 function erreurDeReponse(reponse: Response, corps: unknown) {
-  if (reponse.status === 401) return new ErreurApi(null, "Session expirée. Reconnectez-vous, puis réessayez.");
+  if (reponse.status === 401) return new ErreurApi(null, MESSAGE_SESSION_EXPIREE);
   if (reponse.status === 403) return new ErreurApi(null, "Ce compte n’a pas les droits d’administration de la plateforme.");
   if (reponse.status === 404) {
     return new ErreurApi(null, `La route ${URL_CONFIG} n’existe pas sur ce déploiement. L’onglet ne peut rien enregistrer.`);
@@ -1103,7 +1103,9 @@ export function AdminAgencyConfig({
       ajouter("vert", succes?.((resultat ?? {}) as Record<string, unknown>) ?? "Modification enregistrée.");
     } catch (erreur) {
       if (erreur instanceof ErreurApi && !erreur.champ) setErreurs({});
-      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
+      const raison = raisonDe(erreur);
+      const texte = raison === MESSAGE_SESSION_EXPIREE ? raison : `Échec — ${raison}`;
+      ajouter("rouge", texte, lienSiSessionExpiree(texte));
     } finally {
       setEnCours(null);
     }
@@ -1210,7 +1212,7 @@ export function AdminAgencyConfig({
             n’est affiché — ce n’est pas la même chose qu’une agence sans nom ni bouton.
           </p>
           <div className="actions">
-            {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+            {panne === MESSAGE_SESSION_EXPIREE ? (
               <a className="button-secondary" href="/connexion">
                 Se reconnecter
               </a>

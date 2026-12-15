@@ -33,7 +33,7 @@ import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
 import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { useConfirmation, useFileMessages } from "./admin/etats";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import { montant } from "./admin-billing";
 import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
@@ -545,7 +545,7 @@ function raisonDe(erreur: unknown) {
 
 /** Une reponse non-2xx, traduite en phrase que l'agent peut traiter. */
 function erreurDeReponse(reponse: Response, corps: unknown) {
-  if (reponse.status === 401) return new ErreurApi("session", "Session expirée. Reconnectez-vous, puis réessayez.");
+  if (reponse.status === 401) return new ErreurApi("session", MESSAGE_SESSION_EXPIREE);
   if (reponse.status === 404) return new ErreurApi("route", `La route ${URL_DEMANDES} n’existe pas sur ce déploiement.`);
   const message = corps && typeof corps === "object" ? (corps as Record<string, unknown>).error : null;
   const phrase = typeof message === "string" && message.trim() ? message : `Le serveur a refusé l’opération (code ${reponse.status}).`;
@@ -2055,7 +2055,9 @@ export function AdminAgencyRequests({
         ? `Demande « ${demande.subject} » archivée. Elle reste consultable dans les demandes archivées.`
         : `Demande « ${demande.subject} » restaurée dans la file active.`);
     } catch (erreur) {
-      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
+      const raison = raisonDe(erreur);
+      const texte = raison === MESSAGE_SESSION_EXPIREE ? raison : `Échec — ${raison}`;
+      ajouter("rouge", texte, lienSiSessionExpiree(texte));
     } finally {
       setEnCours(null);
     }
@@ -2126,7 +2128,9 @@ export function AdminAgencyRequests({
       // l'evenement qui vient d'etre ecrit.
       if (ouverts[demande.id] && demande.evenements === null) await lireSuivi(demande.id);
     } catch (erreur) {
-      ajouter("rouge", `Échec — ${raisonDe(erreur)}`);
+      const raison = raisonDe(erreur);
+      const texte = raison === MESSAGE_SESSION_EXPIREE ? raison : `Échec — ${raison}`;
+      ajouter("rouge", texte, lienSiSessionExpiree(texte));
     } finally {
       setEnCours(null);
     }
@@ -2218,12 +2222,11 @@ export function AdminAgencyRequests({
       );
       onDevisCree?.(devisCree.id);
     } catch (erreur) {
-      ajouter(
-        "rouge",
-        devisCree
-          ? `Devis ${devisCree.number} créé, mais la demande n’a pas pu passer en attente du client : ${raisonDe(erreur)} Le devis reste visible dans le panneau des devis.`
-          : `Échec — ${raisonDe(erreur)}`,
-      );
+      const raison = raisonDe(erreur);
+      const texte = devisCree
+        ? `Devis ${devisCree.number} créé, mais la demande n’a pas pu passer en attente du client : ${raison} Le devis reste visible dans le panneau des devis.`
+        : raison === MESSAGE_SESSION_EXPIREE ? raison : `Échec — ${raison}`;
+      ajouter("rouge", texte, lienSiSessionExpiree(texte));
       if (devisCree) onDevisCree?.(devisCree.id);
     } finally {
       setEnCours(null);
@@ -2317,7 +2320,7 @@ export function AdminAgencyRequests({
             pas au client un suivi que cet écran ne montre pas.
           </p>
           <div className="actions">
-            {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+            {panne === MESSAGE_SESSION_EXPIREE ? (
               <a className="button-secondary" href="/connexion">
                 Se reconnecter
               </a>
