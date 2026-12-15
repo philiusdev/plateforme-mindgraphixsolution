@@ -65,6 +65,11 @@ test.describe("en-tetes de securite sur /connexion", () => {
     expect(h["permissions-policy"]).toContain("camera=()");
     expect(h["permissions-policy"]).toContain("microphone=()");
     expect(h["permissions-policy"]).toContain("geolocation=()");
+    expect(h["permissions-policy"]).toContain("gyroscope=()");
+    expect(h["permissions-policy"]).toContain("accelerometer=()");
+    expect(h["permissions-policy"]).toContain("magnetometer=()");
+    expect(h["permissions-policy"]).toContain("payment=()");
+    expect(h["permissions-policy"]).toContain("usb=()");
     expect(h["x-robots-tag"]).toContain("noindex");
     expect(h["x-robots-tag"]).toContain("nofollow");
   });

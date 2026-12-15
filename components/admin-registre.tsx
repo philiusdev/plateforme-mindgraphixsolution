@@ -1033,7 +1033,7 @@ export function AdminRegistre() {
               valeur={codeRemplacement}
               onChange={setCodeRemplacement}
               label={`Nouveau code personnel pour ${aDebloquer?.email ?? "le compte cible"}`}
-              autoComplete="new-password"
+              autoComplete="off"
               masque
             />
           </div>
@@ -1043,7 +1043,7 @@ export function AdminRegistre() {
               valeur={confirmationCodeRemplacement}
               onChange={setConfirmationCodeRemplacement}
               label={`Confirmation du nouveau code pour ${aDebloquer?.email ?? "le compte cible"}`}
-              autoComplete="new-password"
+              autoComplete="off"
               masque
             />
           </div>

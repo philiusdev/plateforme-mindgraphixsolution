@@ -42,3 +42,30 @@ test("un lien en chargement expose son etat et son indicateur", () => {
   assert.match(html, /class="ui-bouton-chargement"/);
   assert.doesNotMatch(html, /\shref=/);
 });
+
+test("un lien _blank recoit noopener noreferrer meme sans rel de l'appelant", () => {
+  const html = renderToStaticMarkup(
+    createElement(Bouton, { href: "https://exemple.invalid", target: "_blank" }, "Ouvrir"),
+  );
+
+  assert.match(html, /target="_blank"/);
+  assert.match(html, /rel="noopener noreferrer"/);
+});
+
+test("un lien _blank garde le rel de l'appelant, complete sans doublon", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      Bouton,
+      { href: "https://exemple.invalid", target: "_blank", rel: "nofollow noopener" },
+      "Ouvrir",
+    ),
+  );
+
+  assert.match(html, /rel="nofollow noopener noreferrer"/);
+});
+
+test("un lien sans _blank ne recoit pas de rel impose", () => {
+  const html = renderToStaticMarkup(createElement(Bouton, { href: "/destination" }, "Ouvrir"));
+
+  assert.doesNotMatch(html, /\srel=/);
+});

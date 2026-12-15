@@ -73,13 +73,23 @@ export function Bouton(props: BoutonProps): ReactElement {
     className,
   ].filter(Boolean).join(" ");
 
+  // Un `_blank` ne doit jamais laisser la page ouverte lire `window.opener` :
+  // le composant impose `noopener noreferrer` et fusionne le `rel` de
+  // l'appelant au lieu de compter sur chaque appelant pour y penser. Aucun
+  // appelant ne passe `target` aujourd'hui ; le garde-fou ferme le trou
+  // avant le premier appelant qui l'oublierait.
+  const relPose =
+    target === "_blank"
+      ? [...new Set([...(rel?.split(/\s+/) ?? []), "noopener", "noreferrer"].filter(Boolean))].join(" ")
+      : rel;
+
   if (href !== undefined) {
     return (
       <a
         {...attributs}
         href={estDesactive ? undefined : href}
         target={target}
-        rel={rel}
+        rel={relPose}
         download={download}
         className={classes}
         aria-disabled={estDesactive || undefined}

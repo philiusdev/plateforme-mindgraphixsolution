@@ -83,3 +83,12 @@ test("l'ecran de registre expose la vérification en deux étapes et sa réiniti
   assert.match(ecranRegistre, /administrateur\.email !== registre\?\.moi/);
   assert.match(ecranRegistre, /La raison doit comporter au moins 20 caractères/);
 });
+
+test("le code personnel provisoire d'un autre compte n'est jamais propose par le navigateur", () => {
+  // Meme patron que la reauthentification (`autoComplete="off"` sur les
+  // `CodeSegmente` du code personnel) : `new-password` ferait suggerer ou
+  // enregistrer le code par le gestionnaire de mots de passe de
+  // l'administrateur, sous l'identite de celui-ci.
+  assert.doesNotMatch(ecranRegistre, /autoComplete="new-password"/);
+  assert.match(ecranRegistre, /Nouveau code personnel \(8 caractères\)/);
+});

@@ -52,11 +52,14 @@ const nextConfig: NextConfig = {
           // et de client.
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Verrouille les API puissantes que le navigateur expose :
-          // geolocalisation, camera, micro, gyroscope. La plateforme n'en
-          // utilise aucune.
+          // geolocalisation, camera, micro, capteurs (gyroscope,
+          // accelerometre, magnetometre), paiement et USB. La plateforme
+          // n'en utilise aucune : chaque jet est dans la valeur ci-dessous,
+          // le commentaire ne doit jamais promettre un verrou absent.
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value:
+              "camera=(), microphone=(), geolocation=(), gyroscope=(), accelerometer=(), magnetometer=(), payment=(), usb=()",
           },
           // Force le HTTPS pendant deux ans, sous peine de retrait pour les
           // navigateurs qui respectent `includeSubDomains`. Sans effet en
