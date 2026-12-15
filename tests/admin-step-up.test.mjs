@@ -178,11 +178,13 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
   }
 
   // La rotation des identifiants est portée : mgs-vps exige une session
-  // fraîche (10 minutes) et journalise lui-même l'opération. La console ne
-  // manipule plus la phrase de sécurité ni la clé de service Supabase.
+  // fraîche (10 minutes), le code personnel (428) et journalise lui-même
+  // l'opération. La console vérifie le code avant le relais et ne manipule
+  // plus la phrase de sécurité ni la clé de service Supabase.
   const rotation = await lire("../app/api/admin/sites/credential/route.ts");
   assert.match(rotation, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/credential" \}\)/);
-  assert.doesNotMatch(rotation, /exigerReauthentification|journaliserAction|getAdminClient|@supabase/);
+  assert.match(rotation, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(rotation, /journaliserAction|getAdminClient|@supabase/);
 
   const code = await lire("../app/api/admin/sites/[siteId]/code/route.ts");
   // Editeur non porte par mgs-vps : la route refuse en 501 apres les
@@ -196,11 +198,14 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
 
 test("les gestes critiques agence et vitrine gardent le step-up ; les gestes courants non", async () => {
   // Rupture assumee (objectif 2026-11 « les boutons agissent sans code,
-  // sauf pour les actions destructrices ») : un message a un client,
-  // la publication de la vitrine et le transfert d'une demande a l'agence
-  // sont des gestes courants — un clic, sans code. Les gestes critiques
-  // (config agence, restauration d'une version publiee, publication de
-  // medias officiels) gardent le code. L'envoi d'une image a rejoint ce
+  // sauf pour les actions destructrices ») : un message a un client et le
+  // transfert d'une demande a l'agence sont des gestes courants — un clic,
+  // sans code. Les gestes critiques (config agence, restauration d'une
+  // version publiee, publication de medias officiels) gardent le code.
+  // La publication de la vitrine a rejoint ce groupe : `mgs-vps` l'exige
+  // (428 sans code), la console pre-verifie donc avant le relais ; le
+  // brouillon et son abandon restent sans code, comme l'API (session
+  // fraiche seule pour l'abandon). L'envoi d'une image a rejoint ce
   // dernier groupe cote console : la route pre-verifie le code avant le
   // relais, comme la suppression, au lieu de laisser l'API repondre 428
   // apres le televersement des octets (le rejeu client est inchange).
@@ -215,11 +220,24 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
   }
   for (const chemin of [
     "../app/api/admin/agency/demandes/[id]/messages/route.ts",
-    "../app/api/admin/agency/vitrine/route.ts",
     "../app/api/admin/leads/convert/route.ts",
   ]) {
     assert.doesNotMatch(await lire(chemin), /exig\w*CodePersonnel|exigerReauthentification/, chemin);
   }
+  // Vitrine : seule la publication (POST) est gardee ; le brouillon
+  // (PATCH), l'abandon (DELETE) et la lecture restent sans code.
+  const routeVitrine = await lire("../app/api/admin/agency/vitrine/route.ts");
+  const segmentVitrine = (methode) => {
+    const debut = routeVitrine.indexOf(`export async function ${methode}(`);
+    const suivantes = ["GET", "POST", "PATCH", "DELETE"]
+      .map((autre) => routeVitrine.indexOf(`export async function ${autre}(`, debut + 1))
+      .filter((position) => position !== -1);
+    return routeVitrine.slice(debut, suivantes.length > 0 ? Math.min(...suivantes) : routeVitrine.length);
+  };
+  assert.match(segmentVitrine("POST"), /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(segmentVitrine("PATCH"), /exigerReauthentification/);
+  assert.doesNotMatch(segmentVitrine("DELETE"), /exigerReauthentification/);
+  assert.doesNotMatch(segmentVitrine("GET"), /exigerReauthentification/);
 
   const configuration = await lire("../components/admin-agency-config.tsx");
   assert.match(configuration, /fetchAvecReauthentification\(URL_CONFIG/);
@@ -283,7 +301,8 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
 
   // L'emission et l'encaissement sont relayes : mgs-vps applique la
   // permission, la session fraiche puis `exigerCodePersonnel` dans la meme
-  // requete, avant toute ecriture.
+  // requete, avant toute ecriture, et la console verifie le code avant le
+  // relais pour que le dialogue s'ouvre sur le 428 local.
   const relayees = new Map([
     ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /\/v1\/admin\/agency\/contrats\/\$\{encodeURIComponent\(id\)\}\/facture/],
     ["../app/api/admin/agency/factures/[id]/route.ts", /\/v1\/admin\/agency\/factures\/\$\{encodeURIComponent\(id\)\}/],
@@ -292,7 +311,8 @@ test("les decisions d'argent passent toutes par la confirmation recente", async 
     const code = await lire(chemin);
     assert.match(code, /proxyAdmin/, chemin);
     assert.match(code, motif, chemin);
-    assert.doesNotMatch(code, /exigerReauthentification|getAdminClient|journaliserAction/, chemin);
+    assert.match(code, /await exigerReauthentification\(request, authorization\.email\)/, chemin);
+    assert.doesNotMatch(code, /getAdminClient|journaliserAction/, chemin);
   }
 });
 
@@ -326,13 +346,21 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
 test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
   const devis = await lire("../app/api/admin/agency/devis/route.ts");
   assert.match(devis, /proxyAdmin/);
-  assert.doesNotMatch(devis, /exigerReauthentification|getAdminClient|journaliserAction/);
+  assert.match(devis, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(devis, /getAdminClient|journaliserAction/);
 
   const devisUnitaire = await lire("../app/api/admin/agency/devis/[id]/route.ts");
   assert.match(devisUnitaire, /proxyAdmin/);
-  assert.doesNotMatch(devisUnitaire, /exigerReauthentification|getAdminClient|journaliserAction/);
+  // Envoi (PATCH) et decision (POST) : deux gardes avant le relais, la
+  // lecture (GET) reste sans code.
+  assert.ok(
+    (devisUnitaire.match(/await exigerReauthentification\(request, authorization\.email\)/g) ?? []).length >= 2,
+    "devis[id] doit garder l'envoi et la decision",
+  );
+  assert.doesNotMatch(devisUnitaire, /getAdminClient|journaliserAction/);
   // Envoyer un devis et enregistrer une decision restent des actes d'argent :
-  // `mgs-vps` les garde par le code personnel dans `exigerEcriture`.
+  // `mgs-vps` les garde par le code personnel dans `exigerEcriture`, la
+  // console verifie le code avant le relais.
   assert.match(devisUnitaire, /\/v1\/admin\/agency\/devis\/\$\{encodeURIComponent\(id\)\}/);
 
   for (const chemin of [

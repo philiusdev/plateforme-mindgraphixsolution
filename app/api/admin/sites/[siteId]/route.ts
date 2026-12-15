@@ -1,4 +1,5 @@
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -10,8 +11,8 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  * aupres de son fournisseur avant de l'enregistrer et journalise l'ecriture ;
  * les refus 400/404/409/503 viennent de l'API et sont rendus tels quels.
  * La console garde ses verrous : origine fiable (comme les autres mutations
- * de `/api/admin`) et permission `sites.manage`. Aucun code personnel ici :
- * le contrat mgs n'en demande pas pour ce rattachement.
+ * de `/api/admin`), permission `sites.manage` et confirmation par code
+ * personnel avant le relais, comme `mgs-vps` l'exige (428 sans code).
  */
 export const maxDuration = 30;
 
@@ -24,6 +25,9 @@ export async function PATCH(
 
   const authorization = await requirePlatformPermission(request, "sites.manage");
   if ("response" in authorization) return authorization.response;
+
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const { siteId } = await params;
   return proxyAdmin(request, {

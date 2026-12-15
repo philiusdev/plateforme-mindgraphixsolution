@@ -174,7 +174,10 @@ test("le retrait supprime l'appartenance, jamais le compte, et exige une session
   // `mgs-vps` refuse le dernier administrateur, exige une session de moins de
   // dix minutes et journalise le retrait. La console ne peut plus supprimer le
   // compte ni écrire elle-même la trace.
-  assert.doesNotMatch(retirer, /exigerReauthentification|p_operation|deleteUser|journaliserAction|last_admin/);
+  // La console verifie le code personnel avant le relais ; `mgs-vps`
+  // recontrole la fraicheur, refuse le dernier administrateur et journalise.
+  assert.match(retirer, /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.doesNotMatch(retirer, /p_operation|deleteUser|journaliserAction|last_admin/);
   assert.match(retirer, /chemin: "\/v1\/admin\/membres\/retirer"/);
 });
 

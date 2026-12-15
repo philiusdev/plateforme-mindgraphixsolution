@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { reponseOrigineRefusee, verifierOrigineMutation } from "@/lib/admin-origines";
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { appelMgs, entetesRelayes } from "@/lib/mgs-api/server";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
 
   const authorization = await requirePlatformPermission(request, "platform_admins.manage");
   if ("response" in authorization) return authorization.response;
+
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
