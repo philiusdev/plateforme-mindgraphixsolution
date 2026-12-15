@@ -2193,6 +2193,7 @@ function CarteMaintenanceVitrine({
   actif,
   message,
   enregistrement,
+  erreur,
   onActifChange,
   onMessageChange,
   onEnregistrer,
@@ -2202,6 +2203,7 @@ function CarteMaintenanceVitrine({
   actif: boolean;
   message: string;
   enregistrement: boolean;
+  erreur: string | null;
   onActifChange: (actif: boolean) => void;
   onMessageChange: (message: string) => void;
   onEnregistrer: () => void;
@@ -2220,6 +2222,19 @@ function CarteMaintenanceVitrine({
       {indisponible ? (
         <p className="notice warning" role="note">
           Indisponible tant que le backend n’est pas à jour.
+        </p>
+      ) : null}
+      {erreur ? (
+        <p className="notice error" role="alert">
+          {erreur}
+          {erreur === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
       {serveur ? (
@@ -2306,6 +2321,7 @@ export function AdminVitrine({
   const [maintenanceActif, setMaintenanceActif] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [enregistrementMaintenance, setEnregistrementMaintenance] = useState(false);
+  const [erreurMaintenance, setErreurMaintenance] = useState<string | null>(null);
   const maintenanceSynchroniseeRef = useRef(false);
   const { messages, ajouter, retirer } = useFileMessages();
 
@@ -2540,9 +2556,15 @@ export function AdminVitrine({
   // Relecture complete apres ecriture (patron de « Mon agence ») : seule la
   // valeur relue fait foi. Une lecture en echec ne touche pas le dernier etat
   // serveur connu ; une reponse sans les champs bascule la carte indisponible.
+  // Un 401 porte la phrase session expiree dans la carte (patron erreurLien
+  // du chargement initial) ; les autres echecs gardent le toast des appelants.
   const relireMaintenance = useCallback(async (): Promise<ReglageMaintenance | null> => {
     try {
       const response = await fetch(URL_CONFIG_AGENCE, { cache: "no-store" });
+      if (response.status === 401) {
+        setErreurMaintenance(MESSAGE_SESSION_EXPIREE);
+        return null;
+      }
       if (!response.ok) return null;
       const resultat: unknown = await response.json().catch(() => null);
       const lue = analyserMaintenance(resultat);
@@ -2557,6 +2579,7 @@ export function AdminVitrine({
   async function enregistrerMaintenance() {
     if (!maintenanceServeur || enregistrementMaintenance) return;
     setEnregistrementMaintenance(true);
+    setErreurMaintenance(null);
     try {
       const messageNettoye = maintenanceMessage.trim();
       // Meme patron step-up que les autres ecritures du panneau : la route
@@ -2886,6 +2909,7 @@ export function AdminVitrine({
         actif={maintenanceActif}
         message={maintenanceMessage}
         enregistrement={enregistrementMaintenance}
+        erreur={erreurMaintenance}
         onActifChange={setMaintenanceActif}
         onMessageChange={setMaintenanceMessage}
         onEnregistrer={() => void enregistrerMaintenance()}

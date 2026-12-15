@@ -77,6 +77,34 @@ test("l'echec relit l'etat serveur et conserve le message saisi", () => {
   assert.match(editeur, /ajouter\(\s*"vert",/);
 });
 
+test("la relecture post-ecriture en 401 porte la phrase session expiree dans la carte, liee a Se reconnecter", () => {
+  const relire = editeur.slice(
+    editeur.indexOf("const relireMaintenance = useCallback"),
+    editeur.indexOf("async function enregistrerMaintenance"),
+  );
+  // Le 401 est distingue avant le repli generique des autres echecs.
+  const statut401 = relire.indexOf("response.status === 401");
+  const echecGenerique = relire.indexOf("if (!response.ok) return null;");
+  assert.ok(statut401 >= 0 && echecGenerique > statut401);
+  assert.match(relire, /setErreurMaintenance\(MESSAGE_SESSION_EXPIREE\)/);
+  // Nouvel enregistrement : l'ancienne notice n'est pas conservee telle quelle.
+  const enregistrement = editeur.slice(
+    editeur.indexOf("async function enregistrerMaintenance"),
+    editeur.indexOf("async function enregistrerBrouillon"),
+  );
+  assert.match(enregistrement, /setErreurMaintenance\(null\)/);
+  assert.match(enregistrement, /ajouter\(\s*"orange",/);
+  // Notice de la carte maintenance, meme patron que erreurLien au chargement.
+  const carte = editeur.slice(
+    editeur.indexOf("function CarteMaintenanceVitrine("),
+    editeur.indexOf("export function AdminVitrine("),
+  );
+  assert.match(carte, /erreur === MESSAGE_SESSION_EXPIREE/);
+  assert.match(carte, /href="\/connexion"/);
+  assert.match(carte, /Se reconnecter/);
+  assert.match(editeur, /erreur=\{erreurMaintenance\}/);
+});
+
 test("le message est borne a 280 caracteres et la consequence est dite aux visiteurs", () => {
   assert.match(editeur, /maxLength=\{280\}/);
   assert.match(editeur, /\{message\.length\} \/ 280 caractères/);
