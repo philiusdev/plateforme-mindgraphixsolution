@@ -103,6 +103,14 @@ test("relais sessions : GET et DELETE gardes par security.view vers les chemins 
   assert.match(revoke, /requirePlatformPermission\(request, "security\.view"\)/);
   assert.match(revoke, /encodeURIComponent\(id\)/);
   assert.match(revoke, /\/v1\/admin\/securite\/sessions\/\$\{encodeURIComponent\(id\)\}/);
+  // Revocation tierce = geste destructif : le relais exige aussi le code
+  // personnel (step-up), apres la permission, avant tout relais.
+  assert.match(revoke, /import \{ exigerReauthentification \} from "@\/lib\/admin-step-up-http";/);
+  assert.match(revoke, /await exigerReauthentification\(request, authorization\.email\)/);
+  const permission = revoke.indexOf('requirePlatformPermission(request, "security.view")');
+  const reauth = revoke.indexOf("await exigerReauthentification(request, authorization.email)");
+  const relais = revoke.indexOf("proxyAdmin(request");
+  assert.ok(permission > -1 && reauth > permission && relais > reauth);
 });
 
 test("relais jobs et systeme : permissions du contrat, lecture seule", () => {
@@ -133,6 +141,17 @@ test("sessions : revocation confirmee en rouge, session actuelle protegee des le
   assert.match(vue, /if \(!confirmer \|\| session\.actuelle\) return;/);
   assert.match(vue, /Impossible sur votre session actuelle/);
   assert.match(vue, /Cette session/);
+});
+
+test("sessions : revocation par fetchAvecReauthentification, annulation du dialogue silencieuse, aucun fetch nu", () => {
+  const vue = lire("../components/admin/vue-sessions.tsx");
+  assert.match(vue, /import \{ estAnnulationStepUp, fetchAvecReauthentification \} from "\.\/reauthentification";/);
+  assert.match(vue, /fetchAvecReauthentification\(\s*`\/api\/admin\/securite\/sessions\/\$\{encodeURIComponent\(session\.id\)\}`/);
+  assert.match(vue, /method: "DELETE"/);
+  // Echap ou voile dans le dialogue 428 du centre : rien n'a ete revoque,
+  // rien ne s'affiche (meme patron que les autres gestes sensibles).
+  assert.match(vue, /if \(estAnnulationStepUp\(reponse\)\) return;/);
+  assert.doesNotMatch(vue, /await fetch\(\s*`\/api\/admin\/securite\/sessions\/\$\{encodeURIComponent\(session\.id\)\}`/);
 });
 
 test("sessions : erreurs du serveur affichees telles quelles, dates relatives avec titre absolu", () => {

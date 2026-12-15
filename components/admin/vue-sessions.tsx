@@ -9,9 +9,10 @@
  * La liste vient de `GET /api/admin/securite/sessions` (relais de
  * `/v1/admin/securite/sessions`, permission `security.view`). La revocation
  * passe par la confirmation destructive partagee de la console, puis par le
- * `DELETE` du relais : la session actuelle est protegee ici (bouton desactive
- * avec sa raison) et le serveur la refuse aussi (409). Les erreurs du serveur
- * s'affichent telles quelles, sans reformulation.
+ * `DELETE` du relais via `fetchAvecReauthentification` (dialogue 428 du
+ * centre, code personnel du titulaire) : la session actuelle est protegee
+ * ici (bouton desactive avec sa raison) et le serveur la refuse aussi (409).
+ * Les erreurs du serveur s'affichent telles quelles, sans reformulation.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -26,6 +27,7 @@ import {
 } from "./console-pro";
 import { PanneauConsole } from "./console-ui";
 import type { DemandeConfirmation } from "./etats";
+import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./vue-sessions.module.css";
 
 function messageErreurServeur(corps: unknown, repli: string): string {
@@ -111,10 +113,12 @@ export function VueSessions({
           setRevocationId(session.id);
           setErreur(null);
           try {
-            const reponse = await fetch(
+            const reponse = await fetchAvecReauthentification(
               `/api/admin/securite/sessions/${encodeURIComponent(session.id)}`,
               { method: "DELETE", credentials: "same-origin", cache: "no-store" },
             );
+            // Echap dans le dialogue du code : rien n'a ete revoque, rien a afficher.
+            if (estAnnulationStepUp(reponse)) return;
             const corps: unknown = await reponse.json().catch(() => null);
             if (!reponse.ok) {
               setErreur(
