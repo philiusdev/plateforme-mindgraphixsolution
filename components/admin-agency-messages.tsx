@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import { Bouton, ChargementConsole } from "@/components/ui";
 
+import { insererReponseRapide, REPONSES_RAPIDES, remplirReponseRapide, type ReponseRapide } from "./admin/reponses-rapides";
 import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
 
@@ -101,6 +102,7 @@ export function MessagesDemandeAdmin({
   const [chargement, setChargement] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [contenu, setContenu] = useState("");
+  const [reponsesOuvertes, setReponsesOuvertes] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
   const puitsRef = useRef<HTMLOListElement>(null);
@@ -151,6 +153,15 @@ export function MessagesDemandeAdmin({
     const puits = puitsRef.current;
     if (puits) puits.scrollTop = puits.scrollHeight;
   }, [messages]);
+
+  // Reponse rapide : le gabarit remplit le brouillon (apres le texte deja
+  // tape, jamais a sa place), le focus revient dans le champ pour relecture.
+  // Rien ne part : seul le bouton Envoyer existant soumet le formulaire.
+  function inserer(reponse: ReponseRapide) {
+    const remplie = remplirReponseRapide(reponse.texte, { reference });
+    setContenu((brouillon) => insererReponseRapide(brouillon, remplie));
+    champRef.current?.focus({ preventScroll: true });
+  }
 
   async function envoyer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -266,6 +277,29 @@ export function MessagesDemandeAdmin({
             </p>
           ) : null}
           <form className={styles.messagesFormulaire} onSubmit={(event) => void envoyer(event)}>
+            {/* Reponses rapides : zone repliable au-dessus du champ. Un clic
+                insere le texte dans le brouillon, l'envoi reste le geste
+                Envoyer ci-dessous apres relecture. */}
+            <div className={styles.reponsesRapides}>
+              <button
+                type="button"
+                className={styles.reponsesRapidesBouton}
+                aria-expanded={reponsesOuvertes}
+                aria-controls={`${idChamp}-reponses`}
+                onClick={() => setReponsesOuvertes((ouvert) => !ouvert)}
+              >
+                Réponses rapides <span aria-hidden="true">{reponsesOuvertes ? "▾" : "▸"}</span>
+              </button>
+              {reponsesOuvertes ? (
+                <div className={styles.reponsesRapidesPanneau} id={`${idChamp}-reponses`}>
+                  {REPONSES_RAPIDES.map((reponse) => (
+                    <button key={reponse.id} type="button" className={styles.reponseRapidePuce} disabled={!peutGerer || envoi} onClick={() => inserer(reponse)}>
+                      {reponse.libelle}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <label htmlFor={idChamp}>Répondre au client</label>
             {erreur ? (
               <p className="notice warning" role="alert" id={idErreur}>
