@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 // Imports directs, pas le barrel `components/ui` : la connexion ne charge
@@ -62,9 +62,24 @@ export function AdminLoginForm() {
     window.history.replaceState(null, "", url.toString());
   }
 
+  // Focus initial seulement au pointeur fin (souris/trackpad) : sur mobile,
+  // l'autoFocus leve le clavier et masque la carte des le chargement.
+  const champEmail = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(pointer: fine)").matches) champEmail.current?.focus();
+  }, []);
+
   async function soumettre(evenement: React.FormEvent) {
     evenement.preventDefault();
     if (occupe) return;
+    const adresse = email.trim();
+    // Validation maison (le formulaire est en noValidate) : message en
+    // français lie au champ plutot que la bulle native du navigateur.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adresse)) {
+      setErreur("Adresse e-mail invalide : vérifiez qu'elle contient un « @ » et un domaine (ex. nom@exemple.com).");
+      champEmail.current?.focus();
+      return;
+    }
     setOccupe(true);
     setErreur(null);
     effacerErreurArrivee();
@@ -73,7 +88,7 @@ export function AdminLoginForm() {
       const reponse = await fetch("/api/admin/connexion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: adresse }),
       });
       const resultat = (await reponse.json().catch(() => null)) as
         | { ok?: boolean; error?: string; code?: string }
@@ -169,17 +184,17 @@ export function AdminLoginForm() {
   }
 
   return (
-    <form className="stack auth-login-step auth-login-step--email" onSubmit={soumettre}>
-      {erreurArrivee && <p className="notice" role="alert">{erreurArrivee}</p>}
+    <form className="stack auth-login-step auth-login-step--email" onSubmit={soumettre} noValidate>
+      {erreurArrivee && <p className="notice error" role="alert">{erreurArrivee}</p>}
 
       <label>
         Adresse e-mail
         <input
+          ref={champEmail}
           type="email"
           name="email"
           autoComplete="email"
           required
-          autoFocus
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);
@@ -188,7 +203,7 @@ export function AdminLoginForm() {
         />
       </label>
 
-      {erreur && <p className="notice" role="alert">{erreur}</p>}
+      {erreur && <p className="notice error" role="alert">{erreur}</p>}
 
       <button type="submit" disabled={occupe}>
         Recevoir mon lien de connexion
