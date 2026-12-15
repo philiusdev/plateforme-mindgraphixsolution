@@ -19,6 +19,7 @@ import {
 import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { CodeSegmente } from "./admin/code-segmente";
 import styles from "./admin-registre.module.css";
@@ -178,7 +179,7 @@ function roleAffiche(role: string): ReactNode {
 }
 
 function raisonDe(erreur: unknown): string {
-  return erreur instanceof Error && erreur.message ? erreur.message : "L’opération n’a pas abouti.";
+  return raisonDepuisErreur(erreur, "L’opération n’a pas abouti.");
 }
 
 /** Lecture de la reponse de `GET` : `null` si la forme n'est pas exploitable. */

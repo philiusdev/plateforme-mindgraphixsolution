@@ -33,6 +33,7 @@ import {
   nomFichierPdfDevis,
 } from "./admin/devis-transmission";
 import { useFileMessages } from "./admin/etats";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { messageRefusRelance, messageRelanceDetaillee } from "./admin/relance-facture";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
@@ -293,7 +294,7 @@ export function AdminAgencyDevis({
       return true;
     } catch (erreur) {
       if (controleur.signal.aborted || maSequence !== sequence.current) return false;
-      setErreurLecture(erreur instanceof Error ? erreur.message : "Les devis sont momentanément indisponibles.");
+      setErreurLecture(raisonDepuisErreur(erreur, "Les devis sont momentanément indisponibles."));
       setPage(pageLue.current);
       return false;
     } finally {
@@ -502,7 +503,7 @@ function DevisDetail({
     void relire().catch((raison: unknown) =>
       ajouter(
         "rouge",
-        raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible.",
+        raisonDepuisErreur(raison, "Ce devis est momentanément indisponible."),
       ),
     );
   }, [relire, ajouter]);
@@ -634,7 +635,7 @@ function DevisDetail({
       ajouter(
         "orange",
         erreur instanceof Error
-          ? `Actualisation impossible : ${erreur.message}`
+          ? `Actualisation impossible : ${raisonDepuisErreur(erreur, "Actualisation impossible. Réessayez avant toute nouvelle action.")}`
           : "Actualisation impossible. Réessayez avant toute nouvelle action.",
       );
     } finally {
@@ -655,7 +656,7 @@ function DevisDetail({
             <>
               <FileMessages messages={messages} onEffacer={retirer} />
               <Bouton type="button" onClick={() => void relire().catch((raison: unknown) =>
-                ajouter("rouge", raison instanceof Error ? raison.message : "Ce devis est momentanément indisponible."),
+                ajouter("rouge", raisonDepuisErreur(raison, "Ce devis est momentanément indisponible.")),
               )}>
                 Réessayer
               </Bouton>

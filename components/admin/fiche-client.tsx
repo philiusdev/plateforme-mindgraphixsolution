@@ -39,6 +39,7 @@ import { libelleRoleEspace as libelleRoleEspacePartage } from "@/lib/espaces-lib
 import { urlHttpExterne } from "@/lib/http-url";
 
 import { displayDate, LIBELLES_ROLES } from "./affichage";
+import { raisonDepuisErreur } from "./raison-erreur";
 import { ETIQUETTE_STATUT_TICKET } from "./contrat";
 import {
   activiteUnifiee,
@@ -394,7 +395,7 @@ export function FicheClient({
         setDonnees(corps);
       } catch (cause) {
         if (!actif || controleur.signal.aborted) return;
-        setErreur(cause instanceof Error ? cause.message : "La fiche du client est indisponible.");
+        setErreur(raisonDepuisErreur(cause, "La fiche du client est indisponible."));
       } finally {
         if (!controleur.signal.aborted) setChargement(false);
       }
@@ -499,10 +500,7 @@ export function FicheClient({
     } catch (cause) {
       setLienResultat({
         ton: "rouge",
-        message:
-          cause instanceof Error && cause.message
-            ? cause.message
-            : "L’envoi du lien de connexion a échoué.",
+        message: raisonDepuisErreur(cause, "L’envoi du lien de connexion a échoué."),
       });
     } finally {
       setLienEnCours(false);

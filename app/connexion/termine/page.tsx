@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 import { AdminLoginTotp } from "@/components/admin-login-totp";
+import { raisonDepuisErreur } from "@/components/admin/raison-erreur";
 import { ChargementConsole } from "@/components/ui/chargement-console";
 import {
   URL_ESPACE_CLIENT_VITRINE,
@@ -148,9 +149,7 @@ export default function Page() {
       .catch((cause: unknown) => {
         setEtape("erreur");
         setMessage(
-          cause instanceof Error && cause.message
-            ? cause.message
-            : "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien.",
+          raisonDepuisErreur(cause, "La connexion n’a pas pu être vérifiée. Vérifiez votre connexion puis demandez un nouveau lien."),
         );
       });
   }, []);

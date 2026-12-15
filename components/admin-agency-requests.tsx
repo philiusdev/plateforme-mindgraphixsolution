@@ -31,6 +31,7 @@ import {
 
 import { bornerRecherche, TAILLES_PAGE } from "./admin/contrat";
 import { bornerPage } from "./admin/donnees";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { useConfirmation, useFileMessages } from "./admin/etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 import { montant } from "./admin-billing";
@@ -539,8 +540,7 @@ class ErreurApi extends Error {
 }
 
 function raisonDe(erreur: unknown) {
-  if (erreur instanceof Error && erreur.message) return erreur.message;
-  return "La demande n’a pas pu aboutir.";
+  return raisonDepuisErreur(erreur, "La demande n’a pas pu aboutir.");
 }
 
 /** Une reponse non-2xx, traduite en phrase que l'agent peut traiter. */

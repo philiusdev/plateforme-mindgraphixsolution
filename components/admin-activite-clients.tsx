@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Badge, Bouton, EtatVide, Pagination, Squelette, type Ton } from "@/components/ui";
 import styles from "./admin-activite-clients.module.css";
 import { exporterListeCsv } from "./admin/export-csv";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import { formaterMontant } from "@/lib/agency-shared-contract";
 
@@ -552,7 +553,7 @@ export function AdminActiviteClients({
         if (numero === sequence.current && !(cause instanceof DOMException && cause.name === "AbortError")) {
           setErreur({
             cle,
-            message: cause instanceof Error ? cause.message : "L’activité des clients n’a pas pu être chargée.",
+            message: raisonDepuisErreur(cause, "L’activité des clients n’a pas pu être chargée."),
           });
         }
       });

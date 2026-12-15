@@ -67,6 +67,7 @@ import {
   type SegmentClient,
 } from "./contrat";
 import { FicheClient } from "./fiche-client";
+import { raisonDepuisErreur } from "./raison-erreur";
 import styles from "./panneau-clients.module.css";
 
 type SiteLie = {
@@ -380,10 +381,7 @@ export function PanneauClients({
         if (!actif || controleur.signal.aborted || sequence !== sequenceClients.current) return;
         setErreurListe({
           cle,
-          message:
-            cause instanceof Error
-              ? cause.message
-              : "La liste des clients est momentanément indisponible.",
+          message: raisonDepuisErreur(cause, "La liste des clients est momentanément indisponible."),
         });
       });
 

@@ -7,6 +7,7 @@ import { EtatVide, Squelette } from "@/components/ui";
 import { compter, displayDate, nombre } from "./affichage";
 import { contenuCsvAnalyticsSite, nomBaseFichierCsvAnalyticsSite } from "./export-analytics-site";
 import { televerserCsv } from "./export-csv";
+import { raisonDepuisErreur } from "./raison-erreur";
 import styles from "./panneau-site-analytics.module.css";
 
 /**
@@ -64,7 +65,7 @@ export function PanneauSiteAnalytics({ siteId }: { siteId: string }) {
         setDonnees(corps);
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
-        setErreur(cause instanceof Error ? cause.message : "Les analytics de ce site sont indisponibles.");
+        setErreur(raisonDepuisErreur(cause, "Les analytics de ce site sont indisponibles."));
       } finally {
         if (!controleur.signal.aborted) setChargement(false);
       }

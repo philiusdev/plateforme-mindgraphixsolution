@@ -18,6 +18,7 @@ import { Horodatage, displayRelatif } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 import { exporterListeCsv } from "./admin/export-csv";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 
 /**
  * Journal des actions d'administration : ce qui a ete fait, par qui, et ce que
@@ -463,8 +464,7 @@ function nombreFr(valeur: number | null | undefined): string {
 }
 
 function raisonDe(erreur: unknown) {
-  if (erreur instanceof Error && erreur.message) return erreur.message;
-  return "Le journal n’a pas abouti.";
+  return raisonDepuisErreur(erreur, "Le journal n’a pas abouti.");
 }
 
 /** Lecture de la reponse : `null` quand la forme n'est pas exploitable. */

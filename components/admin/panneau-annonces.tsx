@@ -44,6 +44,7 @@ import { ETIQUETTE_IMPORTANCE, type Announcement } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
 import { comportementDefilement } from "./motion";
 import { statutAnnonce } from "./annonces-etat";
+import { raisonDepuisErreur } from "./raison-erreur";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
@@ -243,7 +244,7 @@ export function PanneauAnnonces({
       })
       .catch((cause) => {
         if (!controller.signal.aborted) {
-          setErreurSites(cause instanceof Error ? cause.message : "Impossible de charger les sites.");
+          setErreurSites(raisonDepuisErreur(cause, "Impossible de charger les sites."));
         }
       })
       .finally(() => {
@@ -276,7 +277,7 @@ export function PanneauAnnonces({
       })
       .catch((cause) => {
         if (controller.signal.aborted) return;
-        setErreurListe(cause instanceof Error ? cause.message : "Impossible de charger les annonces.");
+        setErreurListe(raisonDepuisErreur(cause, "Impossible de charger les annonces."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setChargementListe(false);

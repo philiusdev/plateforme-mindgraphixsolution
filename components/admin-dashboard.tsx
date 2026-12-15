@@ -67,6 +67,7 @@ import {
   type Tab,
 } from "./admin/contrat";
 import { bornerPage, demanderSections } from "./admin/donnees";
+import { raisonDepuisErreur } from "./admin/raison-erreur";
 import {
   patcherFiltres,
   useConfirmation,
@@ -688,7 +689,7 @@ export function AdminDashboard({
       }
     }).catch((erreur: unknown) => {
       if (!controleur.signal.aborted) {
-        ajouter("rouge", erreur instanceof Error ? erreur.message : "Le résultat sélectionné n’a pas pu être ouvert.");
+        ajouter("rouge", raisonDepuisErreur(erreur, "Le résultat sélectionné n’a pas pu être ouvert."));
       }
     });
   }
@@ -1012,9 +1013,7 @@ export function AdminDashboard({
     } catch (erreur) {
       ajouter(
         "rouge",
-        erreur instanceof Error
-          ? erreur.message
-          : "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez.",
+        raisonDepuisErreur(erreur, "La déconnexion n’a pas abouti. Vérifiez votre connexion puis réessayez."),
       );
     } finally {
       setBusy(false);
@@ -1162,7 +1161,7 @@ export function AdminDashboard({
         // Une annulation n'est pas une erreur : la lecture qu'elle a interrompue
         // est celle d'un filtre plus recent, dont le resultat va la remplacer.
         if (erreur instanceof DOMException && erreur.name === "AbortError") return true;
-        const message = erreur instanceof Error ? erreur.message : "Chargement impossible.";
+        const message = raisonDepuisErreur(erreur, "Chargement impossible.");
         setErreurInitiale(message);
         if (litAnnonces && maSequence === sequence.current) setErreurAnnonces(message);
         ajouter("rouge", message);
@@ -1394,7 +1393,7 @@ export function AdminDashboard({
               : null,
         };
       } catch (erreur) {
-        ajouter("rouge", erreur instanceof Error ? erreur.message : "Opération non effectuée.");
+        ajouter("rouge", raisonDepuisErreur(erreur, "Opération non effectuée."));
         return { ok: false, corps: null, rafraichie: false };
       } finally {
         setBusy(false);
@@ -1920,7 +1919,7 @@ export function AdminDashboard({
       }
       ajouter("vert", "Votre code de sécurité a été modifié.");
     } catch (error) {
-      ajouter("rouge", error instanceof Error ? error.message : "La phrase n’a pas pu être modifiée.");
+      ajouter("rouge", raisonDepuisErreur(error, "La phrase n’a pas pu être modifiée."));
     }
   }, [ajouter]);
 
@@ -1939,7 +1938,7 @@ export function AdminDashboard({
       }
       ajouter("vert", "Votre code de sécurité personnel à 8 caractères est configuré.");
     } catch (error) {
-      ajouter("rouge", error instanceof Error ? error.message : "Le code n’a pas pu être enregistré.");
+      ajouter("rouge", raisonDepuisErreur(error, "Le code n’a pas pu être enregistré."));
     }
   }, [ajouter]);
 
