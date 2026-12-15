@@ -363,6 +363,8 @@ export type LigneAgenceSettings = {
   bouton_flottant_message?: string | null;
   bouton_flottant_position?: string | null;
   bouton_flottant_urgence?: string | null;
+  maintenance_enabled?: boolean | null;
+  maintenance_message?: string | null;
   /** Groupe equivalent, si la lecture regroupe les colonnes en objet. */
   bouton_flottant?: ConfigBoutonFlottant | null;
 };
@@ -1228,6 +1230,67 @@ export function decrirePrixDemande(ligne: LigneDemande | null | undefined): Prix
   });
 }
 
+/** Entree de `decrirePrixDemandeAdmin` : la demande et sa prestation jointee, cote console. */
+export type SourcePrixDemandeAdmin = {
+  quoted_price_cents: number | null;
+  currency: string;
+  service: { is_free: boolean; billing_plan_id?: string | null } | null;
+  site_creation_purchase: boolean;
+  formation_initiale_incluse: boolean;
+};
+
+/** Prix d'une demande cote console (liste admin et actions groupees), avec ses gardes. */
+export type PrixDemandeAdmin = {
+  chiffre: boolean;
+  gratuite: boolean;
+  inclus: boolean;
+  libelle: string;
+  montant_cents: number | null;
+  currency: string;
+};
+
+/**
+ * Prix d'une demande cote console : l'unique implementation des ecrans admin.
+ *
+ * Le montant de la demande fait foi, pas celui du catalogue : `null` signifie
+ * « pas encore chiffree » et n'est jamais gratuite ni incluse, meme quand la
+ * prestation du catalogue est gratuite — un `0` chiffre, lui, signifie
+ * gratuite ou incluse selon la prestation. Tant que rien n'a ete chiffre,
+ * l'ecran affiche « En attente de devis », et les gardes (payer, livrer,
+ * cloturer) lisent ce meme verdict plutot qu'une copie divergente.
+ */
+export function decrirePrixDemandeAdmin(source: SourcePrixDemandeAdmin): PrixDemandeAdmin {
+  const centimes = source.quoted_price_cents;
+  if (centimes === null || centimes === undefined) {
+    return {
+      chiffre: false,
+      gratuite: false,
+      inclus: false,
+      libelle: "En attente de devis",
+      montant_cents: null,
+      currency: source.currency,
+    };
+  }
+  const gratuite =
+    centimes === 0 &&
+    (source.service?.is_free === true ||
+      source.formation_initiale_incluse ||
+      (!source.site_creation_purchase && Boolean(source.service?.billing_plan_id)));
+  return {
+    chiffre: true,
+    gratuite: gratuite || source.service?.is_free === true,
+    inclus: centimes === 0 && !source.service?.is_free,
+    libelle:
+      centimes === 0
+        ? source.service?.is_free
+          ? "Gratuit"
+          : "Inclus dans votre abonnement"
+        : `${new Intl.NumberFormat("fr-FR").format(centimes / 100)} ${source.currency}`,
+    montant_cents: centimes,
+    currency: source.currency,
+  };
+}
+
 /**
  * Delai indicatif de traitement d'une prestation.
  *
@@ -1975,7 +2038,14 @@ export function presenterDemande(
     cree_libelle: formaterDateRelative(ligne?.created_at, maintenantDate),
     mis_a_jour_le: dateIso(ligne?.updated_at),
     mis_a_jour_libelle: formaterDateRelative(ligne?.updated_at, maintenantDate),
+    // Les notes internes de l'equipe (evenements `note`, ajoutes depuis la
+    // console) ne sont jamais rendues au client : cette presentation est le
+    // contrat des reponses site et session (`agence.ts`). Les reponses
+    // administrateur passent par leurs propres presentateurs
+    // (`admin-agency-requests.ts`, `agency-request-actions.ts`), qui
+    // conservent ces evenements.
     evenements: [...evenements]
+      .filter((evenement) => normaliserCode(evenement?.event_type) !== "note")
       .sort((gauche, droite) => {
         const a = instant(gauche?.created_at)?.getTime() ?? 0;
         const b = instant(droite?.created_at)?.getTime() ?? 0;
