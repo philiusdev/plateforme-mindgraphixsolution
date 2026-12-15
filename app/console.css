@@ -795,9 +795,14 @@ body:has(main.dashboard) label:has(> input[type="radio"]) {
   ) {
     min-height: var(--cible-tactile);
   }
+}
 
-  /* Une saisie sous 16 px declenche le zoom automatique sur iOS au focus :
-     le formulaire mobile se lit en 16 px, comme les champs de la vitrine. */
+/* Une saisie sous 16 px declenche le zoom automatique sur iOS au focus.
+   Tactile ou petit ecran : toutes les saisies de la console passent en
+   16 px (recherche partagee, pagination, selects, champs des panneaux),
+   meme patron que la recherche de l'en-tete du shell. Le bureau souris
+   au-dessus de 900 px garde ses tailles d'origine. */
+@media (pointer: coarse), (max-width: 900px) {
   body:has(main.dashboard) :is(
     input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
     select,

@@ -4,12 +4,22 @@ import test from "node:test";
 
 const lire = (relatif) => readFileSync(new URL(`../${relatif}`, import.meta.url), "utf8");
 
-test("les saisies mobiles passent en 16 px dans le palier 760 existant (anti zoom iOS)", () => {
+test("les saisies tactiles ou petit ecran passent en 16 px (anti zoom iOS), le bureau souris garde ses tailles", () => {
   const styles = lire("app/console.css");
+  // Patron de la recherche de l'en-tete du shell, etendu a toutes les
+  // saisies de la console : la recherche partagee (.ui-recherche), la
+  // pagination, les selects et les champs des panneaux. Les cases a
+  // cocher et boutons radio sont exclus : ils ne portent aucun texte.
   assert.match(
     styles,
-    /@media \(max-width: 760px\) \{[\s\S]*?input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\),\s*select,\s*textarea\s*\)\s*\{[^}]*font-size: 16px;/,
+    /@media \(pointer: coarse\), \(max-width: 900px\) \{[\s\S]*?input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="hidden"\]\),\s*select,\s*textarea\s*\)\s*\{[^}]*font-size: 16px;/,
   );
+  // Hors tactile et au-dessus de 900 px, les tailles d'origine restent :
+  // rien ne change pour le bureau souris.
+  assert.match(styles, /\.ui-recherche input \{[^}]*font-size: 13px;/s);
+  assert.match(styles, /\.ui-pagination-aller input, \.ui-pagination-taille select \{[^}]*font-size: 12\.5px;/s);
+  assert.match(styles, /\.table-wrap table td select \{[^}]*font-size: 12\.5px;/s);
+  assert.match(styles, /\.ui-select-field \.ui-select \{[^}]*font-size: var\(--ui-text-label\);/s);
 });
 
 test("la barre basse fermee repartit ses groupes a parts egales, feuille ouverte exclue", () => {
