@@ -1597,13 +1597,16 @@ export function AdminDashboard({
    *
    * Le schema serveur reste la source de verite : `billing_subscription` sans
    * `id` contient `tenant_id` et `plan_id`, donc doit passer par createSchema.
+   * Meme forme pour l'emission de facture (`billing_invoice` sans `id`) :
+   * l'encaissement, lui, porte l'`id` et reste un PATCH.
    */
   function methodeDe(corps: Record<string, unknown>): "POST" | "PATCH" {
     const kind = String(corps.kind ?? "");
     return (
       KINDS_CREATION_UNIQUE.has(kind) ||
       (kind === "offer" && !corps.id) ||
-      (kind === "billing_subscription" && !corps.id)
+      (kind === "billing_subscription" && !corps.id) ||
+      (kind === "billing_invoice" && !corps.id)
     )
       ? "POST"
       : "PATCH";
