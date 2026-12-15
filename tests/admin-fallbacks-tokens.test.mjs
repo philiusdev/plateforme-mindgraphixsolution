@@ -53,8 +53,11 @@ const conserves = [
   ["--console-accent, var(--primary)", 23],
   ["--console-accent, var(--focus)", 3],
   ["--console-accent-texte, var(--sur-accent)", 2],
-  ["--console-accent-texte, #b33a00", 6],
-  ["--console-accent-texte, #ff8a2a", 5],
+  // 5 et 4 depuis le lot design Messages : l'avatar devis passe en teinte
+  // encre (distinct de l'agence en accent), ses deux replis accent-texte
+  // clair et sombre partent avec lui.
+  ["--console-accent-texte, #b33a00", 5],
+  ["--console-accent-texte, #ff8a2a", 4],
   ["--console-bord, var(--line-fort)", 11],
   ["--console-danger, var(--danger)", 10],
   // 31 depuis la refonte Messages : la pilule de canal redondante des lignes

@@ -215,6 +215,14 @@ const CLASSE_AVATAR: Record<TonConversation, string> = {
   ticket: stylesMessagerie.avatarTicket,
 };
 
+/** Pastille de couleur du canal, sur l'onglet meme : les trois files se
+ * distinguent d'un coup d'oeil, sans rappeler le compteur deux fois. */
+const CLASSE_CANAL_TAB: Record<VueInbox, string> = {
+  agence: stylesMessagerie["canal-agence"],
+  demandes: stylesMessagerie["canal-demandes"],
+  tickets: stylesMessagerie["canal-tickets"],
+};
+
 /**
  * Une ligne de la liste de conversations : avatar initiale dans le ton du
  * canal, nom en gras, extrait du dernier message sur une ligne, heure
@@ -844,7 +852,7 @@ export function PanneauDemandes({
             <button
               key={identifiant}
               type="button"
-              className={vueEffective === identifiant ? "active" : ""}
+              className={`${vueEffective === identifiant ? "active" : ""} ${CLASSE_CANAL_TAB[identifiant]}`}
               aria-pressed={vueEffective === identifiant}
               onClick={() => setVue(identifiant)}>
               {libelle}
@@ -887,10 +895,6 @@ export function PanneauDemandes({
                 filtrees={filtresDevisActifs}
                 libelleTotal="demandes de devis"
               />
-              <p className="muted">
-                Les demandes actives sont conservées jusqu’à leur clôture. Une demande clôturée sans contrat
-                est supprimée après 24 mois sans suivi enregistré; « Converti en contrat » l’exclut de cette purge.
-              </p>
               <div className={styles.filtresBoite} aria-label="Filtres des demandes de devis">
                 <label className={styles.champ}>
                   <span>Archives</span>
@@ -926,62 +930,6 @@ export function PanneauDemandes({
                   placeholder="Nom, e-mail, téléphone ou message"
                   onClear={() => onFiltresDevis({ q: "" })}
                 />
-              </div>
-              <Bouton
-                variante="ghost"
-                type="button"
-                disabled={!devisAffiches.length || chargement}
-                onClick={exporterDevis}>
-                Exporter cette page en CSV ({devisAffiches.length})
-              </Bouton>
-              <div className={styles.filtresBoite} aria-label="Recherche des espaces destinataires">
-                <ChampRecherche
-                  valeur={rechercheEspaces}
-                  onChange={(valeur) => {
-                    setRechercheEspaces(bornerRecherche(valeur));
-                    setPageEspaces(1);
-                  }}
-                  libelle="Rechercher un espace actif pour transférer un devis"
-                  placeholder="Espace destinataire : nom ou identifiant"
-                  onClear={() => {
-                    setRechercheEspaces("");
-                    setPageEspaces(1);
-                  }}
-                />
-                {erreurEspaces ? (
-                  <div className="notice error" role="alert">
-                    <p>{erreurEspaces}</p>
-                    <Bouton
-                      variante="secondary"
-                      onClick={() => {
-                        setResultatEspaces(null);
-                        setTentativeEspaces((courante) => courante + 1);
-                      }}>
-                      Réessayer la lecture des espaces
-                    </Bouton>
-                  </div>
-                ) : espacesSelection ? (
-                  <p className="muted" role="status">
-                    {compter(espacesSelection.pagination.total, "espace actif", "espaces actifs")}
-                    {rechercheEspaces ? ` correspondant à « ${rechercheEspaces} »` : " au total"}.
-                  </p>
-                ) : (
-                  <ChargementConsole
-                    variante="ligne"
-                    titre="Lecture des espaces actifs"
-                    description="Recherche des espaces disponibles pour cette demande…"
-                  />
-                )}
-                {espacesSelection && espacesSelection.pagination.pages > 1 ? (
-                  <Pagination
-                    page={espacesSelection.pagination.page}
-                    pages={espacesSelection.pagination.pages}
-                    total={espacesSelection.pagination.total}
-                    taille={espacesSelection.pagination.taille}
-                    libelle="espaces actifs"
-                    onPage={setPageEspaces}
-                  />
-                ) : null}
               </div>
               {erreurDevis ? (
                 <div className="notice error" role="alert">
@@ -1060,6 +1008,69 @@ export function PanneauDemandes({
                   tailles={TAILLES_PAGE_DEMANDES}
                 />
               ) : null}
+              <div className={stylesMessagerie.zoneSecondaire}>
+                <p className={stylesMessagerie.dossierTitre}>Conservation, transfert et export</p>
+                <p className="muted">
+                  Les demandes actives sont conservées jusqu’à leur clôture. Une demande clôturée sans contrat
+                  est supprimée après 24 mois sans suivi enregistré; « Converti en contrat » l’exclut de cette purge.
+                </p>
+                <Bouton
+                  variante="ghost"
+                  type="button"
+                  disabled={!devisAffiches.length || chargement}
+                  onClick={exporterDevis}>
+                  Exporter cette page en CSV ({devisAffiches.length})
+                </Bouton>
+                <div className={styles.filtresBoite} aria-label="Recherche des espaces destinataires">
+                  <ChampRecherche
+                    valeur={rechercheEspaces}
+                    onChange={(valeur) => {
+                      setRechercheEspaces(bornerRecherche(valeur));
+                      setPageEspaces(1);
+                    }}
+                    libelle="Rechercher un espace actif pour transférer un devis"
+                    placeholder="Espace destinataire : nom ou identifiant"
+                    onClear={() => {
+                      setRechercheEspaces("");
+                      setPageEspaces(1);
+                    }}
+                  />
+                  {erreurEspaces ? (
+                    <div className="notice error" role="alert">
+                      <p>{erreurEspaces}</p>
+                      <Bouton
+                        variante="secondary"
+                        onClick={() => {
+                          setResultatEspaces(null);
+                          setTentativeEspaces((courante) => courante + 1);
+                        }}>
+                        Réessayer la lecture des espaces
+                      </Bouton>
+                    </div>
+                  ) : espacesSelection ? (
+                    <p className="muted" role="status">
+                      {compter(espacesSelection.pagination.total, "espace actif", "espaces actifs")}
+                      {rechercheEspaces ? ` correspondant à « ${rechercheEspaces} »` : " au total"}.
+                    </p>
+                  ) : (
+                    <ChargementConsole
+                      variante="ligne"
+                      titre="Lecture des espaces actifs"
+                      description="Recherche des espaces disponibles pour cette demande…"
+                    />
+                  )}
+                  {espacesSelection && espacesSelection.pagination.pages > 1 ? (
+                    <Pagination
+                      page={espacesSelection.pagination.page}
+                      pages={espacesSelection.pagination.pages}
+                      total={espacesSelection.pagination.total}
+                      taille={espacesSelection.pagination.taille}
+                      libelle="espaces actifs"
+                      onPage={setPageEspaces}
+                    />
+                  ) : null}
+                </div>
+              </div>
             </>
           }>
         <button
@@ -1237,13 +1248,6 @@ export function PanneauDemandes({
                 onClear={() => onFiltresTickets({ q: "" })}
               />
             </div>
-            <Bouton
-              variante="ghost"
-              type="button"
-              disabled={!ticketsAffiches.length || chargement}
-              onClick={exporterTickets}>
-              Exporter cette page en CSV ({ticketsAffiches.length})
-            </Bouton>
             {erreurTickets ? (
               <div className="notice error" role="alert">
                 <p>{erreurTickets}</p>
@@ -1388,6 +1392,13 @@ export function PanneauDemandes({
                 tailles={TAILLES_PAGE_DEMANDES}
               />
             ) : null}
+            <Bouton
+              variante="ghost"
+              type="button"
+              disabled={!ticketsAffiches.length || chargement}
+              onClick={exporterTickets}>
+              Exporter cette page en CSV ({ticketsAffiches.length})
+            </Bouton>
           </>
         }>
         <button
@@ -1412,7 +1423,7 @@ export function PanneauDemandes({
               <span className={stylesMessagerie.enteteCorps}>
                 <strong>{ticket.requester_name}</strong>
                 <span className={stylesMessagerie.enteteSous}>
-                  {ticket.subject} · {ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category} · Priorité {ETIQUETTE_PRIORITE_TICKET[ticket.priority].toLowerCase()}
+                  Ticket · {ticket.subject} · {ticket.site_name} · {ETIQUETTE_CATEGORIE_TICKET[ticket.category] ?? ticket.category} · Priorité {ETIQUETTE_PRIORITE_TICKET[ticket.priority].toLowerCase()}
                   {selectionRecherche?.famille === "tickets" && selectionRecherche.ligne.id === ticket.id
                     ? " · Résultat sélectionné"
                     : ""}

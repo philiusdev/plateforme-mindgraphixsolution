@@ -58,9 +58,44 @@
 }
 
 .pastillesBarre :global(.tabs button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
   border-radius: 999px;
   padding: 8px 14px;
+}
+
+/* Pastille de canal : un point aux jetons du canal (accent pour les demandes
+   d'agence, encre pour les devis du site, doux pour les tickets) — les trois
+   files se distinguent avant meme de lire le libelle. */
+.pastillesBarre :global(.tabs button)::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--canal-dot, var(--console-doux));
+}
+
+.canal-agence { --canal-dot: var(--console-accent); }
+.canal-demandes { --canal-dot: var(--console-encre); }
+.canal-tickets { --canal-dot: var(--console-doux); }
+
+/* Zone secondaire de la colonne de liste, sous les conversations : les
+   blocs utiles au dossier (conservation, export, recherche d'espace de
+   transfert) ne retardent plus l'acces a la premiere conversation. */
+.zoneSecondaire {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--console-bord);
+}
+
+.zoneSecondaire :global(.muted) {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .compteurPill {
@@ -153,19 +188,18 @@
   color: var(--console-accent-texte, #ff8a2a);
 }
 
+/* Les trois canaux se distinguent sans couleur nouvelle : agence en teinte
+   accent, devis en teinte encre, ticket en contour pointille doux. */
 .avatarDevis {
-  background: color-mix(in srgb, var(--console-accent) 16%, var(--console-surface));
-  color: var(--console-accent-texte, #b33a00);
-}
-
-:global(html:not([data-theme="light"])) .avatarDevis {
-  color: var(--console-accent-texte, #ff8a2a);
+  border: 1px solid var(--console-bord);
+  background: color-mix(in srgb, var(--console-encre) 10%, var(--console-surface));
+  color: var(--console-encre);
 }
 
 .avatarTicket {
-  border: 1px solid var(--console-bord);
-  background: var(--console-surface-2);
-  color: var(--console-encre);
+  border: 1px dashed color-mix(in srgb, var(--console-encre) 38%, transparent);
+  background: transparent;
+  color: var(--console-doux);
 }
 
 .ligneCorps {
@@ -325,6 +359,13 @@
   flex: 1 1 auto;
   gap: 1px;
   min-width: 0;
+}
+
+/* Le statut reste entier a droite : c'est le nom qui tronque, jamais la
+   pastille de statut qui se replie sur deux lignes. */
+.enteteFil :global(.badge),
+.enteteFil :global(.ui-badge) {
+  flex: none;
 }
 
 .enteteCorps strong {

@@ -481,13 +481,30 @@
   background: var(--console-surface);
   color: var(--console-encre);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   resize: vertical;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 
 .messagesFormulaire textarea:hover:not(:disabled) {
   border-color: var(--line-fort);
+}
+
+/* Erreur liee au champ : bordure danger quand le serveur a refuse l'envoi,
+   le brouillon reste dans le champ, editable, sous l'alerte visible. */
+.messagesFormulaire textarea[aria-invalid="true"] {
+  border-color: var(--console-danger);
+}
+
+/* Fil vide : le puits garde sa hauteur et son cadre au lieu de s'effondrer
+   a un paragraphe nu — le composer ne saute pas quand la conversation
+   n'a encore aucun message. */
+.messagesVide {
+  place-items: center;
+  min-height: 160px;
+  color: var(--console-doux);
+  font-size: 13.5px;
+  text-align: center;
 }
 
 .messagesFormulaire textarea:focus-visible {

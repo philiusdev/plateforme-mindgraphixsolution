@@ -103,6 +103,7 @@ export function MessagesDemandeAdmin({
   const [erreur, setErreur] = useState<string | null>(null);
   const [avertissement, setAvertissement] = useState<string | null>(null);
   const puitsRef = useRef<HTMLOListElement>(null);
+  const champRef = useRef<HTMLTextAreaElement>(null);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -187,6 +188,10 @@ export function MessagesDemandeAdmin({
       setMessages((precedents) => [...(precedents ?? []), message]);
       refOnMessagesActualises.current?.();
       setContenu("");
+      // Le bouton Envoyer se desactive faute de texte : sans ce retour, le
+      // focus tombe sur le corps de page apres chaque envoi. L'operateur
+      // reste dans le composer, pret a enchainer.
+      champRef.current?.focus({ preventScroll: true });
       if (envelope?.suivi_indisponible === true) {
         setAvertissement("Message envoyé, mais l’événement n’a pas été ajouté à l’historique.");
       }
@@ -213,7 +218,11 @@ export function MessagesDemandeAdmin({
           description="Lecture de la conversation et des pièces jointes…"
         />
       )}
-      {erreur && (
+      {/* Premiere lecture impossible : aucun fil a montrer, l'alerte prend
+          la place du puits. Une fois le fil charge, l'erreur ne demonte plus
+          ni le fil ni le composer : elle s'affiche dans le formulaire, liee
+          au champ, et le brouillon reste editable sous les yeux. */}
+      {erreur && messages === null && (
         <p className="notice warning" role="alert">
           {erreur}
           <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
@@ -221,10 +230,12 @@ export function MessagesDemandeAdmin({
           </Bouton>
         </p>
       )}
-      {!chargement && !erreur && messages !== null && (
+      {messages !== null && (
         <>
           {messages.length === 0 ? (
-            <p className="muted">Aucun message dans cette conversation.</p>
+            <div className={`${styles.messagesListe} ${styles.messagesVide}`} role="status">
+              <p>Aucun message dans cette conversation.</p>
+            </div>
           ) : (
             <ol ref={puitsRef} className={styles.messagesListe} aria-label={`Messages de la demande ${reference}`}>
               {messages.map((message) => (
@@ -247,7 +258,16 @@ export function MessagesDemandeAdmin({
           ) : null}
           <form className={styles.messagesFormulaire} onSubmit={(event) => void envoyer(event)}>
             <label htmlFor={idChamp}>Répondre au client</label>
+            {erreur ? (
+              <p className="notice warning" role="alert" id={idErreur}>
+                {erreur}
+                <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
+                  Réessayer
+                </Bouton>
+              </p>
+            ) : null}
             <textarea
+              ref={champRef}
               id={idChamp}
               rows={2}
               maxLength={2000}
@@ -277,7 +297,6 @@ export function MessagesDemandeAdmin({
           </form>
         </>
       )}
-      {erreur && <span className="visually-hidden" id={idErreur}>{erreur}</span>}
       {avertissement && <p className="notice warning" role="status">{avertissement}</p>}
     </section>
   );
