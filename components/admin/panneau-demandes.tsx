@@ -766,7 +766,7 @@ export function PanneauDemandes({
         compteur={messagesEnAttente !== null && messagesEnAttente > 0
           ? compter(messagesEnAttente, "message client en attente", "messages clients en attente")
           : undefined}
-        description="Les demandes des clients au même endroit : les demandes d’agence, avec la réponse dans la conversation ; les tickets et les devis du site vitrine, dont la réponse se fait par e-mail — l’adresse du client est affichée sur chaque ligne. Archiver une demande la retire de la file active, sans la supprimer ni désactiver le site client ; vous pouvez la restaurer. La recherche et les filtres portent sur toute la file."
+        description="Les demandes des clients au même endroit : demandes d’agence (réponse dans la conversation), devis du site et tickets (réponse par e-mail, adresse sur chaque ligne). La recherche et les filtres portent sur toute la file."
       />
       {selectionRecherche ? (
         <p className="notice success" role="status">
@@ -777,7 +777,7 @@ export function PanneauDemandes({
           ) : null}
         </p>
       ) : null}
-      <GrilleKpi>
+      <GrilleKpi auto>
         {peutVoirSupport ? (
           <KpiConsole
             icone="ticket"
@@ -825,6 +825,7 @@ export function PanneauDemandes({
       {/* La recherche vit dans chaque file, pas dans la barre du haut :
           chacune interroge sa propre file, et un champ partage chercherait
           partout sans dire ou. */}
+      <div className={stylesMessagerie.coqueBarre}>
       <BarreFiltres>
         {/*
           Les trois canaux, separes : aucun n'empile les autres. Pastilles
@@ -877,6 +878,7 @@ export function PanneauDemandes({
         </div>
         </div>
       </BarreFiltres>
+      </div>
 
       {/* Patron onglets : les canaux restent montes (saisies conservees) et le
           segment masque celui qui n'est pas choisi via `hidden`. Le canal

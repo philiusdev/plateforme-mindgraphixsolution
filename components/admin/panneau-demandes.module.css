@@ -50,6 +50,13 @@
   }
 }
 
+/* La barre de la coque ne porte que les onglets de canal : remplissage
+   vertical reduit par rapport a une barre de filtres complete. Les boutons
+   gardent leur cible de 44 px (regle ci-dessous, inchangee). */
+.coqueBarre > :first-child {
+  padding-block: 8px;
+}
+
 /* Pastilles de canal : compteur dans la meme pilule, cible tactile de 44 px. */
 .pastillesBarre :global(.tabs) {
   display: flex;
