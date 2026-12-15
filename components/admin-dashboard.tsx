@@ -2486,18 +2486,23 @@ export function AdminDashboard({
             onSupprimerSite={supprimerSite}
             onSupprimerEspace={supprimerEspaceClient}
             onNavigate={naviguerVersOnglet}
-            onStatutEspace={(espace, statut) =>
-              ecrireSimple(
+            onStatutEspace={async (espace, statut, motif, commentaire) => {
+              const ok = await ecrireSimple(
                 "PATCH",
-                { kind: "tenant", id: espace.id, status: statut },
+                { kind: "tenant", id: espace.id, status: statut, ...(motif ? { raison: motif } : {}), ...(commentaire ? { commentaire } : {}) },
                 sectionsDe({ kind: "tenant" }),
                 statut === "suspended"
                   ? espace.status === "suspended"
                     ? `Les liens publics de « ${espace.name} » sont sécurisés ; l’espace reste suspendu.`
                     : `Espace « ${espace.name} » suspendu.`
                   : `Espace « ${espace.name} » réactivé.`,
-              )
-            }
+              );
+              // Echec partiel (503) : le serveur peut avoir change le statut
+              // malgre l'echec nomme par site. Sans relecture, l'ecran
+              // continuerait d'afficher l'ancien etat et le mauvais bouton.
+              if (!ok) void lire(sectionsDe({ kind: "tenant" }));
+              return ok;
+            }}
             confirmer={demander}
           />
         </PanneauOnglet>

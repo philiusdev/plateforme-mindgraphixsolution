@@ -177,7 +177,7 @@ export type PropsPanneauSites = {
   onChangerArchive: (site: Site, action: "archiver" | "restaurer" | "reprendre", motif?: string, commentaire?: string) => Promise<boolean>;
   onSupprimerSite: (site: Site, confirmation: string, options?: OptionsSuppressionSite) => Promise<boolean>;
   onSupprimerEspace: (site: Site, confirmation: string) => Promise<boolean>;
-  onStatutEspace: (espace: Tenant, statut: string) => void;
+  onStatutEspace: (espace: Tenant, statut: string, motif?: string, commentaire?: string) => void;
   confirmer: (demande: DemandeConfirmation) => void;
   onNavigate: (tab: Tab) => void;
 };

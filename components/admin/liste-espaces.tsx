@@ -46,6 +46,7 @@ import {
 import type { DemandeConfirmation } from "./etats";
 import type { CibleFicheClient } from "./fiche-client";
 import { adressePubliqueInvalide } from "./liaison-site";
+import { LIBELLE_COMMENTAIRE_SUSPENSION, LIBELLE_MOTIF_SUSPENSION, MOTIFS_SUSPENSION } from "./suspension";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 import { libelleTypeSite } from "./type-site";
 
@@ -108,7 +109,7 @@ export function BarreEspaces({ suffixe, filtres, onFiltres, placeholder, libelle
  */
 function suspendre(
   espace: Tenant,
-  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>,
+  onStatut: (espace: Tenant, statut: string, motif?: string, commentaire?: string) => void | Promise<unknown>,
 ): DemandeConfirmation {
   return {
     titre: `Suspendre l’espace « ${espace.name} » ?`,
@@ -116,7 +117,15 @@ function suspendre(
       "Les API de la plateforme seront refusées et les URL publiques de tous ses sites seront protégées par Vercel. La suspension sera refusée si un site public n’a pas de projet ou d’identifiants Vercel gérables. Les données, factures et projets restent conservés ; l’abonnement et la facturation continuent.",
     libelleConfirmer: "Suspendre l’espace",
     ton: "orange",
-    action: () => onStatut(espace, "suspended"),
+    // Motif ferme obligatoire, grave dans le journal : meme patron que
+    // l'archivage d'un site. La fraicheur de session reste exigee cote
+    // serveur pour cette action destructive.
+    selectMotif: {
+      libelle: LIBELLE_MOTIF_SUSPENSION,
+      libelleCommentaire: LIBELLE_COMMENTAIRE_SUSPENSION,
+      options: [...MOTIFS_SUSPENSION],
+    },
+    action: (_options, motif, commentaire) => onStatut(espace, "suspended", motif, commentaire),
   };
 }
 
@@ -237,7 +246,7 @@ export type PropsListeEspaces = {
   lignes: Tenant[];
   busy: boolean;
   peutGerer?: boolean;
-  onStatut: (espace: Tenant, statut: string) => void | Promise<unknown>;
+  onStatut: (espace: Tenant, statut: string, motif?: string, commentaire?: string) => void | Promise<unknown>;
   confirmer: (demande: DemandeConfirmation) => void;
   /**
    * Ouvre la fiche du responsable rattache a un espace.
