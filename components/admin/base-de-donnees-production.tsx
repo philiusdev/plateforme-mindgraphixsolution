@@ -90,6 +90,8 @@ export function BaseDeDonneesProduction({
   const [systeme, setSysteme] = useState<ReponseSysteme | null>(null);
   const [erreurSysteme, setErreurSysteme] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
+  // Horloge a l'ouverture puis a chaque lecture terminee : jamais appelee pendant le rendu (react-hooks/purity).
+  const [maintenant, setMaintenant] = useState(() => Date.now());
 
   const lire = useCallback(async () => {
     setChargement(true);
@@ -132,6 +134,7 @@ export function BaseDeDonneesProduction({
           : "Les migrations sont indisponibles.",
       );
     }
+    setMaintenant(Date.now());
     setChargement(false);
   }, [canViewSauvegardes, canViewSysteme]);
 
@@ -156,7 +159,7 @@ export function BaseDeDonneesProduction({
     return droiteInstant - gaucheInstant;
   });
   const derniere = sauvegardesTriees[0] ?? null;
-  const derniereAgeMs = derniere?.date ? Date.now() - Date.parse(derniere.date) : null;
+  const derniereAgeMs = derniere?.date ? maintenant - Date.parse(derniere.date) : null;
   const derniereAncienne =
     derniereAgeMs !== null && Number.isFinite(derniereAgeMs) && derniereAgeMs > 48 * 60 * 60 * 1000;
   const migrations = systeme && "migrations" in systeme ? systeme.migrations ?? null : null;

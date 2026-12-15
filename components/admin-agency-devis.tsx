@@ -490,6 +490,8 @@ function DevisDetail({
   const [motif, setMotif] = useState("");
   const [fauteDecision, setFauteDecision] = useState<string | null>(null);
   const [lecturePerimee, setLecturePerimee] = useState(false);
+  // Horloge a l'ouverture puis a chaque relecture : jamais appelee pendant le rendu (react-hooks/purity).
+  const [maintenant, setMaintenant] = useState(() => Date.now());
 
   const relire = useCallback(async () => {
     const reponse = await fetch(`/api/admin/agency/devis/${devisId}`, { cache: "no-store" });
@@ -497,6 +499,7 @@ function DevisDetail({
       throw new Error("Ce devis est momentanément indisponible.");
     }
     setDetail((await reponse.json()) as Detail);
+    setMaintenant(Date.now());
   }, [devisId]);
 
   useEffect(() => {
@@ -1020,7 +1023,7 @@ function DevisDetail({
                 {factureEmise.due_at ? (
                   <>
                     {" "}· échéance le {jour(factureEmise.due_at)}
-                    {new Date(factureEmise.due_at).getTime() < Date.now() ? " (échue)" : ""}
+                    {new Date(factureEmise.due_at).getTime() < maintenant ? " (échue)" : ""}
                   </>
                 ) : null}
                 {autresFacturesDuContrat > 0 ? <> · + {autresFacturesDuContrat} autres factures</> : null}.
