@@ -685,8 +685,8 @@ export function FicheSite({
   // l'en-tete ci-dessous) : une seule formulation de la disponibilite. Le
   // statut de l'espace reste affiche a part, libelle comme tel, dans le
   // detail « Informations du projet ».
-  const depotGitHub = integrationsDuSite?.github.repository ?? null;
-  const derniersDeploiements = integrationsDuSite?.vercel.deployments?.slice(0, 3) ?? [];
+  const depotGitHub = integrationsDuSite?.github?.repository ?? null;
+  const derniersDeploiements = integrationsDuSite?.vercel?.deployments?.slice(0, 3) ?? [];
   const dernierDeploiementVercel = derniersDeploiements[0] ?? null;
   const supabase = integrationsDuSite?.supabase ?? null;
   // Deux faits par fournisseur, comme dans la liste : le rattachement en base
@@ -703,7 +703,7 @@ export function FicheSite({
     titreLieNonVerifie: "Connexion fournisseur non vérifiée depuis cette fiche",
     titreConnecte: "Dépôt GitHub lu avec succès lors du chargement des intégrations",
   });
-  const erreurVercelFiche = integrationsDuSite?.vercel.error ?? null;
+  const erreurVercelFiche = integrationsDuSite?.vercel?.error ?? null;
   // Archivage, reprise de suspension et restauration d'un site relie a Vercel
   // ecrivent chez le fournisseur : avec une erreur deja lue, ces gestes sont
   // desactives avant la confirmation. Sans projet ni protection sauvegardee,
