@@ -10,6 +10,7 @@ import { Badge, EtatVide, Pagination, Squelette, TableauDonnees } from "@/compon
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import { MESSAGE_SESSION_EXPIREE } from "./admin/step-up";
 import type { DemandeConfirmation } from "./admin/etats";
 import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 import { VueSessions } from "./admin/vue-sessions";
@@ -60,7 +61,7 @@ function messageErreur(code: string | undefined, status: number): string {
   if (code === "SCHEMA_SECURITE_INCOMPLET") {
     return "Le schéma requis par le centre de sécurité est absent ou incomplet. Vérifiez les migrations avant de réessayer.";
   }
-  if (status === 401) return "Votre session a expiré. Reconnectez-vous puis réessayez.";
+  if (status === 401) return MESSAGE_SESSION_EXPIREE;
   if (status === 403 || code === "ACCES_REFUSE" || code === "INTERDIT") return "Votre rôle ne permet pas de consulter le centre de sécurité.";
   return "Les données de sécurité sont momentanément indisponibles.";
 }

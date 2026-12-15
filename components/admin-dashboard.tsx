@@ -85,6 +85,7 @@ import {
   encoderPhraseSecurite,
   estAnnulationStepUp,
   fetchAvecReauthentification,
+  MESSAGE_SESSION_EXPIREE,
 } from "./admin/reauthentification";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
 
@@ -1368,7 +1369,7 @@ export function AdminDashboard({
         if (response.status === 401) {
           setExpiree(true);
           setDashboard(null);
-          throw new Error("Session expirée. Reconnectez-vous.");
+          throw new Error(MESSAGE_SESSION_EXPIREE);
         }
         if (!response.ok) {
           // Refus partiel (suspension d'espace ou de site) : le statut a deja

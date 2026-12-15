@@ -91,7 +91,7 @@ test("le bouton Relancer est dans les actions de la facture, gate billing.manage
 });
 
 test("le clic passe par le rejeu step-up et un seul envoi a la fois", () => {
-  assert.match(panneau, /import \{ estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree \} from "\.\/admin\/reauthentification";/);
+  assert.match(panneau, /import \{ estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE \} from "\.\/admin\/reauthentification";/);
   const debut = panneau.indexOf("async function relancerFacture(facture: Facture)");
   assert.ok(debut >= 0, "handler relancerFacture introuvable");
   const handler = panneau.slice(debut, panneau.indexOf("function choisirEspace", debut));

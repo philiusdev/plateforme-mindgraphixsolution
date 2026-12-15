@@ -26,7 +26,7 @@ import {
   messageRefusRelance,
   messageRelanceEnvoyee,
 } from "./admin/relance-facture";
-import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
 import { decrireStatutAbonnement, formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
@@ -414,7 +414,7 @@ function SelecteurEspace({
         const corps = await reponse.json().catch(() => null);
         if (maSequence !== sequence.current) return;
         if (reponse.status === 401) {
-          setEtat({ cle: maCle, page: PAGE_ESPACES_VIDE, panne: "Session expirée. Reconnectez-vous, puis rouvrez cet onglet." });
+          setEtat({ cle: maCle, page: PAGE_ESPACES_VIDE, panne: MESSAGE_SESSION_EXPIREE });
           return;
         }
         if (!reponse.ok) {
@@ -516,9 +516,9 @@ function SelecteurEspace({
           (filtrage
             ? resumeEspaces(espaces, chargement)
             : "Saisissez un nom ou un identifiant pour rechercher et sélectionner un espace.")}
-        {panne === "Session expirée. Reconnectez-vous, puis rouvrez cet onglet." ? (
+        {panne === MESSAGE_SESSION_EXPIREE ? (
           <>
-            {" "}
+            {" Puis rouvrez cet onglet. "}
             <a className="button-secondary" href="/connexion">
               Se reconnecter
             </a>
@@ -781,7 +781,7 @@ export function AdminBillingPanel({
       const corps = await reponse.json().catch(() => null);
       if (maSequence !== sequenceFactures.current) return;
       if (reponse.status === 401) {
-        setPanneFactures("Session expirée. Reconnectez-vous pour continuer à lire les factures.");
+        setPanneFactures(MESSAGE_SESSION_EXPIREE);
         return;
       }
       if (!reponse.ok || !corps?.billing || typeof corps.billing !== "object") {
@@ -1105,7 +1105,7 @@ export function AdminBillingPanel({
               dernière lecture réussie : elle ne correspond peut-être plus à la base.
             </p>
             <div className="actions">
-              {panneFactures === "Session expirée. Reconnectez-vous pour continuer à lire les factures." ? (
+              {panneFactures === MESSAGE_SESSION_EXPIREE ? (
                 <a className="button-secondary" href="/connexion">
                   Se reconnecter
                 </a>

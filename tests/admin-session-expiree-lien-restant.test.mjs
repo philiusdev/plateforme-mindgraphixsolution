@@ -24,13 +24,40 @@ for (const chemin of ecransAvecLienRestant) {
   });
 }
 
-// Facturation : deux panneaux, deux phrases locales distinctes, deux notices.
-test("components/admin-billing.tsx : les deux pannes 401 sont reliees a Se reconnecter", () => {
+// Facturation : deux panneaux, deux pannes 401 sur la phrase centrale.
+// La valeur stockee est la constante pure (comparaison centrale exacte) ;
+// « rouvrez cet onglet » reste un suffixe d'aide affiche apres la phrase.
+test("components/admin-billing.tsx : les deux pannes 401 sont centrales et reliees a Se reconnecter", () => {
   const source = lire("components/admin-billing.tsx");
-  assert.match(source, /panneFactures === "Session expirée\. Reconnectez-vous pour continuer à lire les factures\."/);
-  assert.match(source, /panne === "Session expirée\. Reconnectez-vous, puis rouvrez cet onglet\."/);
+  assert.match(source, /MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /panne: MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /setPanneFactures\(MESSAGE_SESSION_EXPIREE\)/);
+  assert.match(source, /panneFactures === MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /panne === MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /Puis rouvrez cet onglet\./);
+  assert.doesNotMatch(source, /"Session expirée\. Reconnectez-vous, puis rouvrez cet onglet\."/);
+  assert.doesNotMatch(source, /"Session expirée\. Reconnectez-vous pour continuer à lire les factures\."/);
   assert.match(source, /href="\/connexion"/);
   assert.match(source, /Se reconnecter/);
+});
+
+// Centre de securite : le 401 renvoyait le litteral central recopie ;
+// il vient maintenant de la constante, meme texte, plus de copie.
+test("components/admin-securite.tsx : le 401 vient de la constante centrale", () => {
+  const source = lire("components/admin-securite.tsx");
+  assert.match(source, /MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /status === 401\) return MESSAGE_SESSION_EXPIREE/);
+  assert.doesNotMatch(source, /"Votre session a expiré\. Reconnectez-vous puis réessayez\."/);
+});
+
+// Tableau de bord : l'ecriture en 401 levait une formulation locale sur
+// le canal throw (reprise verbatim par le bandeau rouge) ; phrase centrale.
+test("components/admin-dashboard.tsx : le throw 401 de ecrire() est central", () => {
+  const source = lire("components/admin-dashboard.tsx");
+  assert.match(source, /MESSAGE_SESSION_EXPIREE/);
+  assert.match(source, /if \(response\.status === 401\) \{\s*setExpiree\(true\);/);
+  assert.match(source, /throw new Error\(MESSAGE_SESSION_EXPIREE\)/);
+  assert.doesNotMatch(source, /throw new Error\("Session expirée\. Reconnectez-vous\."\)/);
 });
 
 // Recherche globale : aucun panneau de notice, l'erreur part en bandeau
