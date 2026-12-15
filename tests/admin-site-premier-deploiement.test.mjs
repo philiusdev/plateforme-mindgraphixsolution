@@ -55,8 +55,8 @@ test("le bouton suit exactement la garde de la route (provision + secrets)", () 
     fiche,
     /sitesProvision:\s*\n?\s*roleAutorisePermission\(role, "sites\.provision"\) &&\s*\n?\s*roleAutorisePermission\(role, "secrets\.manage"\)/,
   );
-  assert.match(trancheGuide, /disabled=\{!permissions\.sitesProvision \|\| premierDeploiementEnCours\}/);
-  assert.match(trancheGuide, /title=\{permissions\.sitesProvision \? undefined :/);
+  assert.match(trancheGuide, /disabled=\{!permissions\.sitesProvision \|\| premierDeploiementEnCours \|\| vercelIndisponible\}/);
+  assert.match(trancheGuide, /title=\{\s*vercelIndisponible\s+\?\s*motifVercelIndisponible\s*:\s*permissions\.sitesProvision\s+\?\s*undefined\s*:/);
   assert.match(trancheGuide, /Premier déploiement réservé au propriétaire de la plateforme/);
 });
 

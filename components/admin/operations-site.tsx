@@ -608,12 +608,24 @@ export function OperationsSite({ site, vercelProjectId, erreurVercel = null, per
             deviennent disponibles une fois le projet créé.
           </p>
           {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
+          {vercelIndisponible ? (
+            <p className="notice warning" role="status">
+              Fournisseur Vercel indisponible{erreurVercel ? ` : ${erreurVercel}` : ""} L’écriture ci-dessous est
+              désactivée tant que la connexion n’est pas rétablie — vérifiez les Connexions fournisseurs.
+            </p>
+          ) : null}
           {blocPremierDeploiement}
           <button
             type="button"
             className={`ui-bouton ${styles.actionPrimaire}`}
-            disabled={!permissions.sitesProvision || premierDeploiementEnCours}
-            title={permissions.sitesProvision ? undefined : "Réservé aux rôles autorisés à créer des sites et gérer les secrets."}
+            disabled={!permissions.sitesProvision || premierDeploiementEnCours || vercelIndisponible}
+            title={
+              vercelIndisponible
+                ? motifVercelIndisponible
+                : permissions.sitesProvision
+                  ? undefined
+                  : "Réservé aux rôles autorisés à créer des sites et gérer les secrets."
+            }
             onClick={lancerPremierDeploiement}>
             {premierDeploiementEnCours ? "Déploiement…" : "Déployer sur Vercel"}
           </button>

@@ -436,6 +436,12 @@ export type DroitsCorrectionsSite = {
   peutModifier: boolean;
   /** `vercel.deploy` : redéploiement de production. */
   peutDeployer: boolean;
+  /**
+   * Cause Vercel explicite deja relue pour cette ligne (sondage de statut en
+   * echec) : les ecritures Vercel ne sont pas proposees, avant tout clic et
+   * tout code personnel. Absent ou `false` : comportement inchange.
+   */
+  vercelIndisponible?: boolean;
 };
 
 /**
@@ -465,12 +471,12 @@ export function propositionsExecutables(
   for (const proposition of propositionsSite(site)) {
     switch (proposition.kind) {
       case "vercel":
-        if (droits.peutProvisionner) {
+        if (droits.peutProvisionner && !droits.vercelIndisponible) {
           executables.push({ kind: "vercel", mode: "deployer", libelle: LIBELLES_PROPOSITIONS.vercel });
         }
         break;
       case "vercel-lier": {
-        if (!droits.peutModifier) break;
+        if (!droits.peutModifier || droits.vercelIndisponible) break;
         if (suggestions?.vercel) {
           executables.push({
             kind: "vercel-lier",
@@ -533,7 +539,7 @@ export function propositionsExecutables(
         break;
       }
       case "redeployer":
-        if (droits.peutDeployer) {
+        if (droits.peutDeployer && !droits.vercelIndisponible) {
           executables.push({ kind: "redeployer", mode: "redeployer", libelle: LIBELLES_PROPOSITIONS.redeployer });
         }
         break;

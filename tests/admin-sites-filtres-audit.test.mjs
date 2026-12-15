@@ -141,7 +141,7 @@ test("fiche : la section Domaine affiche URL, echeance reelle et renvoi Developp
 
 test("fiche : le bouton Archiver est garde par permissions.sites_manage avec raison visible", () => {
   assert.match(fiche, /const peutArchiverSite = permissions\?\.sites_manage === true;/);
-  assert.match(fiche, /disabled=\{!peutArchiverSite\}/);
+  assert.match(fiche, /disabled=\{!peutArchiverSite \|\| blocageVercelArchive\}/);
   assert.match(fiche, /Lecture seule : l’archivage, la restauration et la reprise de suspension exigent le droit de gestion des sites/);
 });
 

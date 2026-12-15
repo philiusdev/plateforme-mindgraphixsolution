@@ -153,7 +153,7 @@ test("badges de ligne : libelle, titre et ton viennent de la decision, jamais d'
 
 test("liste GitHub : aucune preuve fournisseur dans le payload de liste, donc jamais « connecté » ici", () => {
   const debut = tableau.indexOf("const decisionGithub = decisionLiaisonFournisseur({");
-  const fin = tableau.indexOf("const causeStatutVercel", debut);
+  const fin = tableau.indexOf("const decisionVercel = decisionLiaisonFournisseur({", debut);
   assert.ok(debut > 0 && fin > debut, "decision GitHub de liste introuvable");
   const bloc = tableau.slice(debut, fin);
   assert.doesNotMatch(bloc, /preuveVerifiee/);

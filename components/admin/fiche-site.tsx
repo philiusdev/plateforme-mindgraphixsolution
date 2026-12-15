@@ -704,6 +704,13 @@ export function FicheSite({
     titreConnecte: "Dépôt GitHub lu avec succès lors du chargement des intégrations",
   });
   const erreurVercelFiche = integrationsDuSite?.vercel.error ?? null;
+  // Archivage, reprise de suspension et restauration d'un site relie a Vercel
+  // ecrivent chez le fournisseur : avec une erreur deja lue, ces gestes sont
+  // desactives avant la confirmation. Sans projet ni protection sauvegardee,
+  // le geste reste local et n'est pas bloque.
+  const blocageVercelArchive =
+    Boolean(erreurVercelFiche) &&
+    (Boolean(detail?.development?.vercel_project_id) || detail?.public_access_disabled === true);
   const decisionVercelFiche = decisionLiaisonFournisseur({
     present: Boolean(detail?.development?.vercel_project_id),
     preuveVerifiee: Boolean(integrationsDuSite) && !erreurVercelFiche,
@@ -833,11 +840,13 @@ export function FicheSite({
                 <button
                   className={styles.action}
                   type="button"
-                  disabled={!peutArchiverSite}
+                  disabled={!peutArchiverSite || blocageVercelArchive}
                   title={
-                    peutArchiverSite
-                      ? undefined
-                      : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
+                    blocageVercelArchive
+                      ? "Vercel indisponible : vérifiez les Connexions fournisseurs avant cette action."
+                      : peutArchiverSite
+                        ? undefined
+                        : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
                   }
                   onClick={() => {
                     if (!site) return;
@@ -884,11 +893,13 @@ export function FicheSite({
                   <button
                     className={styles.action}
                     type="button"
-                    disabled={!peutArchiverSite}
+                    disabled={!peutArchiverSite || blocageVercelArchive}
                     title={
-                      peutArchiverSite
-                        ? undefined
-                        : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
+                      blocageVercelArchive
+                        ? "Vercel indisponible : vérifiez les Connexions fournisseurs avant cette action."
+                        : peutArchiverSite
+                          ? undefined
+                          : "Réservé aux rôles autorisés à gérer les sites (sites.manage)"
                     }
                     onClick={() => {
                       if (!site) return;
@@ -1293,7 +1304,7 @@ export function FicheSite({
                       <button
                         className={styles.action}
                         type="button"
-                        disabled={sauvegardeLiaison || liaisonDetecteeEnCours}
+                        disabled={sauvegardeLiaison || liaisonDetecteeEnCours || Boolean(erreurVercelFiche)}
                         onClick={() => {
                           const suggestion = suggestionsDuSite.vercel;
                           if (!suggestion) return;
@@ -1527,8 +1538,8 @@ export function FicheSite({
                                 <button
                                   type="button"
                                   className="ui-bouton-fantome"
-                                  disabled={actionDeploymentId !== null}
-                                  title="Repinte les alias de production vers ce déploiement — sans rebuild"
+                                  disabled={actionDeploymentId !== null || Boolean(erreurVercelFiche)}
+                                  title={erreurVercelFiche ? "Vercel indisponible : vérifiez les Connexions fournisseurs." : "Repinte les alias de production vers ce déploiement — sans rebuild"}
                                   onClick={() => demanderRetablissementDeploiement(deploiement)}>
                                   {actionDeploymentId === deploiement.id ? "Rétablissement…" : "Rétablir"}
                                 </button>
@@ -1537,8 +1548,8 @@ export function FicheSite({
                                 <button
                                   type="button"
                                   className="ui-bouton-fantome"
-                                  disabled={actionDeploymentId !== null}
-                                  title="Stoppe ce déploiement — irréversible"
+                                  disabled={actionDeploymentId !== null || Boolean(erreurVercelFiche)}
+                                  title={erreurVercelFiche ? "Vercel indisponible : vérifiez les Connexions fournisseurs." : "Stoppe ce déploiement — irréversible"}
                                   onClick={() => demanderAnnulationDeploiement(deploiement)}>
                                   {actionDeploymentId === deploiement.id ? "Annulation…" : "Annuler"}
                                 </button>

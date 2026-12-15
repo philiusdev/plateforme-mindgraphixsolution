@@ -1184,6 +1184,27 @@ export function PanneauSites({
    */
   async function lancerExecutable(site: Site, executable: PropositionExecutable) {
     setMenuOuvertId(null);
+    // Defense en profondeur : meme si la proposition a ete rendue avant que
+    // la cause Vercel de la ligne soit relue, aucune ecriture Vercel ne part
+    // (ni confirmation, ni code personnel) tant que le fournisseur est connu
+    // indisponible pour ce site. Le mode `fiche` reste une navigation.
+    const causeVercelConnue = causesStatutParSite[site.id] ?? null;
+    if (
+      causeVercelConnue &&
+      executable.mode !== "fiche" &&
+      (executable.mode === "deployer" ||
+        executable.mode === "redeployer" ||
+        executable.mode === "lier-detecte" ||
+        executable.mode === "resoudre" ||
+        executable.mode === "manuel") &&
+      executable.kind !== "adresse" &&
+      executable.kind !== "depot"
+    ) {
+      setCorrectionErreur(
+        `Vercel indisponible pour ce site : ${libelleCauseStatutSite(causeVercelConnue)}. Vérifiez les Connexions fournisseurs avant de relancer une écriture.`,
+      );
+      return;
+    }
     switch (executable.mode) {
       case "deployer":
         demanderPremierDeploiement({
@@ -1679,12 +1700,16 @@ export function PanneauSites({
                   !site.deploiement?.vercel_project_id;
                 const urlReelle = !adressePubliqueInvalide(site.url);
                 const suggestionsSite = suggestionsParSite[site.id] ?? null;
+                const causeStatutVercel = causesStatutParSite[site.id] ?? null;
                 const executables = propositionsExecutables(
                   site,
                   {
                     peutProvisionner: peutProvisionnerSites,
                     peutModifier: peutModifierSites,
                     peutDeployer: peutDeployerVercel,
+                    // Cause fournisseur deja relue pour cette ligne : les
+                    // ecritures Vercel ne sont pas proposees avant le clic.
+                    vercelIndisponible: causeStatutVercel !== null,
                   },
                   suggestionsChargeesPour[site.id] === true,
                   suggestionsSite,
@@ -1707,7 +1732,6 @@ export function PanneauSites({
                     ? `Dépôt ${repo} référencé pour ce site ; accès et permissions GitHub non vérifiés — ${TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE}`
                     : TITRE_LIAISON_NON_VERIFIEE_DEPUIS_LISTE,
                 });
-                const causeStatutVercel = causesStatutParSite[site.id] ?? null;
                 const decisionVercel = decisionLiaisonFournisseur({
                   present: Boolean(site.deploiement?.vercel_project_id),
                   preuveVerifiee: synchronisationVercelParSite[site.id] === true,
