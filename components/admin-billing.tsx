@@ -515,6 +515,14 @@ function SelecteurEspace({
           (filtrage
             ? resumeEspaces(espaces, chargement)
             : "Saisissez un nom ou un identifiant pour rechercher et sélectionner un espace.")}
+        {panne === "Session expirée. Reconnectez-vous, puis rouvrez cet onglet." ? (
+          <>
+            {" "}
+            <a className="button-secondary" href="/connexion">
+              Se reconnecter
+            </a>
+          </>
+        ) : null}
       </p>
 
       {filtrage && chargement ? (
@@ -1094,6 +1102,11 @@ export function AdminBillingPanel({
               dernière lecture réussie : elle ne correspond peut-être plus à la base.
             </p>
             <div className="actions">
+              {panneFactures === "Session expirée. Reconnectez-vous pour continuer à lire les factures." ? (
+                <a className="button-secondary" href="/connexion">
+                  Se reconnecter
+                </a>
+              ) : null}
               <Bouton
                 variante="text"
                 type="button"

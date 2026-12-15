@@ -9,7 +9,7 @@ const panneauDemandes = readFileSync(
 
 test("la liste des administrateurs est chargee une fois, de facon defensive", () => {
   assert.match(panneauDemandes, /fetch\("\/api\/admin\/registre", \{ cache: "no-store", signal: controleur\.signal \}\)/);
-  assert.match(panneauDemandes, /if \(!reponse\.ok\) throw new Error/);
+  assert.match(panneauDemandes, /if \(!reponse\.ok\) \{\s*throw new Error\(\s*reponse\.status === 401 \? MESSAGE_SESSION_EXPIREE/);
   assert.match(panneauDemandes, /setAdministrateurs\(\[\]\)/);
   assert.match(panneauDemandes, /setRegistreIndisponible\(true\)/);
 });

@@ -1210,6 +1210,11 @@ export function AdminAgencyConfig({
             n’est affiché — ce n’est pas la même chose qu’une agence sans nom ni bouton.
           </p>
           <div className="actions">
+            {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            ) : null}
             <Bouton variante="text" type="button" disabled={chargement} onClick={relire}>
               Réessayer
             </Bouton>

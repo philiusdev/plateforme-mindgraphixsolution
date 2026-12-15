@@ -355,6 +355,11 @@ export function AdminAgencyAbonnements() {
         <EtatVide
           titre="La couverture des formules n’est pas lisible"
           description="Cet écran ne montre que ce que la base a renvoyé, donc il reste vide plutôt que d’afficher une liste incomplète. La file de traitement des demandes et la configuration ci-dessus sont indépendantes et continuent de fonctionner.">
+          {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+            <a className="button-secondary" href="/connexion">
+              Se reconnecter
+            </a>
+          ) : null}
           <Bouton type="button" onClick={relire}>
             Réessayer
           </Bouton>

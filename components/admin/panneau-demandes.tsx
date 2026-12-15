@@ -437,6 +437,10 @@ export function PanneauDemandes({
   // vide ; le select reste utilisable avec les valeurs deja attribuees.
   const [administrateurs, setAdministrateurs] = useState<string[]>([]);
   const [registreIndisponible, setRegistreIndisponible] = useState(false);
+  // Un 401 du registre n'est pas une panne comme les autres : il se distingue
+  // pour afficher la phrase de session expiree et le lien de reconnexion au
+  // meme endroit ou la liste indisponible est montree.
+  const [registreSessionExpiree, setRegistreSessionExpiree] = useState(false);
   const devisSelectionne = selectionRecherche?.famille === "devis"
     ? devis.find((ligne) => ligne.id === selectionRecherche.ligne.id) ?? selectionRecherche.ligne
     : null;
@@ -594,7 +598,11 @@ export function PanneauDemandes({
     void (async () => {
       try {
         const reponse = await fetch("/api/admin/registre", { cache: "no-store", signal: controleur.signal });
-        if (!reponse.ok) throw new Error(`Registre illisible (code ${reponse.status}).`);
+        if (!reponse.ok) {
+          throw new Error(
+            reponse.status === 401 ? MESSAGE_SESSION_EXPIREE : `Registre illisible (code ${reponse.status}).`,
+          );
+        }
         const corps = await reponse.json().catch(() => null);
         const lignes = (corps as { administrateurs?: unknown } | null)?.administrateurs;
         if (!Array.isArray(lignes)) throw new Error("Registre illisible.");
@@ -606,11 +614,13 @@ export function PanneauDemandes({
         if (!controleur.signal.aborted) {
           setAdministrateurs(emails);
           setRegistreIndisponible(false);
+          setRegistreSessionExpiree(false);
         }
-      } catch {
+      } catch (cause) {
         if (!controleur.signal.aborted) {
           setAdministrateurs([]);
           setRegistreIndisponible(true);
+          setRegistreSessionExpiree(cause instanceof Error && cause.message === MESSAGE_SESSION_EXPIREE);
         }
       }
     })();
@@ -1510,7 +1520,18 @@ export function PanneauDemandes({
                     </select>
                   </label>
                   {registreIndisponible ? (
-                    <span className="muted">Liste des administrateurs indisponible</span>
+                    <span className="muted">
+                      Liste des administrateurs indisponible
+                      {registreSessionExpiree ? (
+                        <>
+                          {" : "}
+                          {MESSAGE_SESSION_EXPIREE}{" "}
+                          <a className="button-secondary" href="/connexion">
+                            Se reconnecter
+                          </a>
+                        </>
+                      ) : null}
+                    </span>
                   ) : null}
                   <Bouton
                     variante="text"
