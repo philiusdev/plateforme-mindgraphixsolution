@@ -45,3 +45,10 @@ test("les lots continuent après un échec et ne dépassent jamais la limite", a
 test("sécuriser les liens ne confirme pas à tort une nouvelle suspension", () => {
   assert.match(dashboard, /espace\.status === "suspended"[\s\S]*?Les liens publics de « \$\{espace\.name\} » sont sécurisés ; l’espace reste suspendu/);
 });
+
+test("un partiel recharge les sections avant l'erreur affichee", () => {
+  assert.match(
+    dashboard,
+    /details\?\.status === "partial"[\s\S]*?await lire\(sections\)\.catch\(\(\) => false\)/,
+  );
+});

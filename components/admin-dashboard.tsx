@@ -1352,7 +1352,16 @@ export function AdminDashboard({
           setDashboard(null);
           throw new Error("Session expirée. Reconnectez-vous.");
         }
-        if (!response.ok) throw new Error(resultat?.error ?? "Opération non effectuée.");
+        if (!response.ok) {
+          // Refus partiel (suspension d'espace ou de site) : le statut a deja
+          // change cote serveur, la liste doit etre relue avant le message
+          // rouge, sinon elle affiche l'ancien etat a cote du partiel nomme.
+          const details = (resultat as { details?: { status?: unknown } } | null)?.details;
+          if (details?.status === "partial") {
+            await lire(sections).catch(() => false);
+          }
+          throw new Error(resultat?.error ?? "Opération non effectuée.");
+        }
         // L'ecriture reussie est aussi une activite reelle : meme horodatage
         // que les lectures pour le bandeau d'expiration.
         setDerniereActiviteMs(Date.now());
