@@ -39,7 +39,7 @@ import { MessagesDemandeAdmin } from "./admin-agency-messages";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 import styles from "./admin-agency-requests.module.css";
 import stylesChat from "./admin/panneau-demandes.module.css";
-import { GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
+import { PanneauConsole } from "./admin/console-ui";
 
 /**
  * File de traitement des demandes de prestation, cote agence.
@@ -2361,6 +2361,21 @@ export function AdminAgencyRequests({
           />
         </div>
 
+        {/*
+          FILTRES SECONDAIRES REPLIES.
+
+          La recherche reste toujours visible : c'est elle qui atteint une
+          demande precise. Statut, periode, archives et reponse se replient
+          sous un resume d'une ligne — fermes par defaut pour que la file
+          commence sous les yeux, mais signales quand un filtre est actif
+          (`filtrePose`), pour qu'aucune portee cachee ne se lise comme la
+          file entiere. Les controles et leurs handlers ne changent pas.
+        */}
+        <details className={styles.filtresReplis}>
+          <summary>
+            Filtres et période{filtrePose ? " — filtres actifs" : ""}
+          </summary>
+          <div className={styles.filtresSecondaires}>
         <div className={styles.champ}>
           <label htmlFor={`${idFiltres}-statut`}>Statut</label>
           <select id={`${idFiltres}-statut`} value={filtres.statut} onChange={(evenement) => changerFiltre({ statut: evenement.target.value })}>
@@ -2436,13 +2451,23 @@ export function AdminAgencyRequests({
           onClick={() => setFiltres((actuels) => patcher(actuels, { depuis: "", jusqua: "" }))}>
           Effacer la période
         </Bouton>
+                <p className="muted" id={`${idFiltres}-jusqua-aide`}>
+                  La période est un intervalle fermé à gauche et ouvert à droite : le jour saisi
+                  en fin de période n’est pas retenu. Pour l’inclure, saisissez le lendemain. Les
+                  bornes sont lues en UTC, comme l’API les compte.
+                </p>
+                <p className={styles.periode} id={`${idFiltres}-periode`}>
+                  {filtres.depuis && filtres.jusqua
+                    ? `Période du ${jourLisible(filtres.depuis)} au ${jourLisible(veilleDe(filtres.jusqua))} inclus.`
+                    : filtres.depuis
+                      ? `Demandes reçues à partir du ${jourLisible(filtres.depuis)}.`
+                      : filtres.jusqua
+                        ? `Demandes reçues avant le ${jourLisible(filtres.jusqua)}.`
+                        : "Aucune période : toute la file est lue."}
+                </p>
+          </div>
+        </details>
       </form>
-
-      <p className="muted" id={`${idFiltres}-jusqua-aide`}>
-        La période est un intervalle fermé à gauche et ouvert à droite : le jour saisi
-        en fin de période n’est pas retenu. Pour l’inclure, saisissez le lendemain. Les
-        bornes sont lues en UTC, comme l’API les compte.
-      </p>
 
       {/*
         LA PERIODE, RELUE EN PHRASE.
@@ -2453,15 +2478,6 @@ export function AdminAgencyRequests({
         ajoute — il l'ajoute lui-meme, ce qui est pourquoi il ne faut pas l'ajouter
         ici.
       */}
-      <p className={styles.periode} id={`${idFiltres}-periode`}>
-        {filtres.depuis && filtres.jusqua
-          ? `Période du ${jourLisible(filtres.depuis)} au ${jourLisible(veilleDe(filtres.jusqua))} inclus.`
-          : filtres.depuis
-            ? `Demandes reçues à partir du ${jourLisible(filtres.depuis)}.`
-            : filtres.jusqua
-              ? `Demandes reçues avant le ${jourLisible(filtres.jusqua)}.`
-              : "Aucune période : toute la file est lue."}
-      </p>
 
       {lectureInvalide ? (
         <p className="notice warning" role="alert">
@@ -2471,32 +2487,21 @@ export function AdminAgencyRequests({
       ) : null}
 
       {pageAffichee ? (
-        <GrilleKpi>
-          {/*
-            LE TOTAL, ET SA RESERVE.
-
-            `total_exact: false` signifie que la mesure vient du plan de requete :
-            elle majore souvent, et l'annoncer sans reserve ferait d'un plan
-            d'index un compte de demandes. La reserve disparait d'elle-meme quand
-            le compte est exact — donc, en particulier, quand aucun filtre n'est
-            pose et que la portee est ouverte. La masquer sur la seule absence de
-            filtre ferait perdre l'avertissement au moment precis ou il compte.
-          */}
-          <KpiConsole
-            icone="ticket"
-            ton={totalExact ? "bleu" : "orange"}
-            libelle={filtrePose ? "Demandes correspondant aux filtres" : "Demandes enregistrées"}
-            valeur={nombre(pagination.total)}
-            note={totalExact ? "comptées par la base" : "estimation du plan de requête, souvent majorée"}
-          />
-          <KpiConsole
-            icone="journal"
-            ton="neutre"
-            libelle={`Sur la page ${pagination.page}`}
-            valeur={nombre(demandes.length)}
-            note="les plus récentes d’abord, ordonnées ensuite par urgence"
-          />
-        </GrilleKpi>
+        /* Meme reserve qu'en cartes, une ligne au lieu de deux cartes : les
+           chiffres restent au-dessus de la file sans la repousser. */
+        <p className={styles.barreChiffres}>
+          <strong>{nombre(pagination.total)}</strong>{" "}
+          {filtrePose
+            ? "demandes correspondant aux filtres"
+            : "demandes enregistrées"}{" "}
+          ({totalExact
+            ? "comptées par la base"
+            : "estimation du plan de requête, souvent majorée"}) · sur la
+          page {pagination.page} :{" "}
+          <strong>{nombre(demandes.length)}</strong>{" "}
+          {pluriel(demandes.length, "demande affichée", "demandes affichées")}{" "}
+          — les plus récentes d’abord, ordonnées ensuite par urgence.
+        </p>
       ) : null}
 
       {/*
@@ -2514,7 +2519,9 @@ export function AdminAgencyRequests({
         lecture en cours les laisse en place, elle : ils decrivent toujours la
         meme page.
       */}
-      {reponse !== null && filtres.archive !== "archives" ? (
+      {(reponse !== null || pageAffichee) && filtres.archive !== "archives" ? (
+      <div className={styles.barrePage}>
+      {reponse !== null ? (
         <div className="tabs" role="group" aria-label="Filtrer la page de demandes affichée">
           <Bouton type="button" className={onglet === "a_traiter" ? "active" : ""} aria-pressed={onglet === "a_traiter"} onClick={() => setOnglet("a_traiter")}>
             À traiter ({nombre(aTraiter.length)} sur cette page)
@@ -2525,7 +2532,7 @@ export function AdminAgencyRequests({
         </div>
       ) : null}
 
-      {pageAffichee && filtres.archive !== "archives" ? (
+      {pageAffichee ? (
         <div className="badges">
           <Badge ton="bleu">{pluriel(jamaisVues.length, "nouvelle", "nouvelles")} sur cette page</Badge>
           {enAttenteReponse.length ? (
@@ -2536,15 +2543,20 @@ export function AdminAgencyRequests({
           ) : null}
         </div>
       ) : null}
+      </div>
+      ) : null}
 
       {pageAffichee && filtres.archive !== "archives" ? (
-        <p className="muted">
-          Ordre de la page : d’abord les impayées dont l’échéance est dépassée, puis les
-          nouvelles, celles en cours, les impayées à encaisser, celles en attente du
-          client, et enfin les demandes closes. Dans chaque lot, la plus ancienne passe
-          devant. Cet ordre porte sur la page affichée : l’API rend les demandes par
-          date de réception décroissante, et n’expose aucun autre tri.
-        </p>
+        <details className={styles.ordreRepli}>
+          <summary>Ordre de la page</summary>
+          <p className="muted">
+            Ordre de la page : d’abord les impayées dont l’échéance est dépassée, puis les
+            nouvelles, celles en cours, les impayées à encaisser, celles en attente du
+            client, et enfin les demandes closes. Dans chaque lot, la plus ancienne passe
+            devant. Cet ordre porte sur la page affichée : l’API rend les demandes par
+            date de réception décroissante, et n’expose aucun autre tri.
+          </p>
+        </details>
       ) : null}
 
       {/*
@@ -2638,11 +2650,14 @@ export function AdminAgencyRequests({
                           <time>{anciennete(demande.created_at, maintenant)}</time>
                         </span>
                         <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
-                        {demande.client_attend_reponse === true ? (
-                          <span className={stylesChat.meta}>
-                            <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
+                        <span className={stylesChat.meta}>
+                          <span className={styles.etatConversation} data-etat={demande.status}>
+                            {demande.statut_libelle ?? decrireStatutAgent(demande.status)}
                           </span>
-                        ) : null}
+                          {demande.client_attend_reponse === true ? (
+                            <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
+                          ) : null}
+                        </span>
                       </span>
                     </button>
                   </li>

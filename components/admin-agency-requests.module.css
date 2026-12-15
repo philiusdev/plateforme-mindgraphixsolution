@@ -143,6 +143,136 @@
 }
 
 /*
+ * Preambule compact du canal Demandes : la recherche reste visible, les
+ * autres filtres et la periode se replient sous une ligne. Les chiffres de
+ * la page tiennent en une phrase, et onglets + badges partagent une barre
+ * qui passe a la ligne plutot que de deborder. Aucun handler ne change :
+ * seuls les blocs existants sont deplaces ou replis.
+ */
+.filtresReplis {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.filtresReplis > summary,
+.ordreRepli > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--ink-doux);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.filtresReplis > summary:focus-visible,
+.ordreRepli > summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--rayon);
+}
+
+.filtresSecondaires {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding-top: 10px;
+}
+
+.filtresSecondaires .periode,
+.filtresSecondaires :global(.muted) {
+  flex: 1 1 100%;
+}
+
+.barreChiffres {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.barreChiffres strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.barrePage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.barrePage :global(.tabs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.barrePage :global(.badges) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0;
+}
+
+.ordreRepli > summary {
+  min-height: 44px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ordreRepli p {
+  margin: 4px 0 0;
+}
+
+/*
+ * Etat de la demande dans la liste des conversations, toujours en texte :
+ * le libelle du statut est affiche pour chaque ligne ; la couleur (pastille
+ * et teinte douce) ne fait que le souligner, jamais le remplacer.
+ */
+.etatConversation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-doux);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.etatConversation::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+.etatConversation[data-etat="nouvelle"]::before { background: var(--info); }
+.etatConversation[data-etat="en_cours"]::before { background: var(--primary); }
+.etatConversation[data-etat="en_attente_client"] {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface-2));
+}
+.etatConversation[data-etat="en_attente_client"]::before { background: var(--warning); }
+.etatConversation[data-etat="livree"] {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, var(--surface-2));
+}
+.etatConversation[data-etat="livree"]::before { background: var(--success); }
+.etatConversation[data-etat="refusee"]::before { background: var(--danger); }
+
+/*
  * Les chiffres : deux colonnes quand la place le permet, une seule sur un
  * panneau etroit. `auto-fit` evite une largeur fixe qui deborderait du panneau
  * de l'onglet.
