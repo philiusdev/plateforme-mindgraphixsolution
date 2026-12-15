@@ -93,7 +93,7 @@ test("compteurs : accueil, badges et raccourcis lisent la meme source libellee",
 
 test("accueil : les mesures indisponibles ne comptent plus comme des taches", () => {
   assert.match(accueil, /const lignesIndisponibles: LigneTraitement\[\] = \[\];/);
-  assert.match(accueil, /<span className=\{styles\.compteurPanneau\}>\{lignesTraitement\.length\}<\/span>/);
+  assert.match(accueil, /className=\{styles\.compteurPanneau\}[\s\S]{0,120}\{lignesTraitement\.length\}/);
   assert.match(accueil, /Mesures indisponibles/);
   assert.match(accueil, /elles ne sont pas comptées comme des tâches/);
   // Les etats indisponibles partent dans l'autre liste.

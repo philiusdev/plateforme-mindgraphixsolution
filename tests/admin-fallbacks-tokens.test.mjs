@@ -48,7 +48,9 @@ const rabattus = [
 
 /** Paires divergentes gardees telles quelles : motif exact et compte. */
 const conserves = [
-  ["--console-accent, var(--primary)", 22],
+  // 23 depuis le lot design accueil/shell : le compteur « À traiter » de
+  // l'accueil prend la pilule pleine sur le meme repli que l'action principale.
+  ["--console-accent, var(--primary)", 23],
   ["--console-accent, var(--focus)", 3],
   ["--console-accent-texte, var(--sur-accent)", 2],
   ["--console-accent-texte, #b33a00", 6],

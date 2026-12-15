@@ -171,8 +171,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
+  min-width: 26px;
+  height: 26px;
   padding: 0 var(--ui-space-2);
   border: 1px solid var(--line);
   border-radius: var(--puce);
@@ -183,6 +183,17 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
+}
+
+/* Des taches attendent : le compteur prend la pilule pleine de l'action
+   principale (orange de la vitrine, encre sombre dessus) pour se lire en un
+   regard, sans concurrencer le bouton de la premiere ligne. Zero reste
+   neutre : rien a signaler, rien a crier. */
+.compteurPanneau[data-taches-attente="true"] {
+  border-color: transparent;
+  background: var(--console-accent, var(--primary));
+  color: var(--console-sur-accent);
+  font-weight: 700;
 }
 
 /* ---------- Priorites ---------- */
@@ -260,9 +271,32 @@
 }
 
 .textePriorite strong ~ span {
-  color: var(--muted);
+  color: var(--ink-doux);
   font-size: var(--ui-text-small);
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+/* Le badge de ton dit le mot (« Critique ») : son texte prend la couleur de
+   l'etat au lieu du gris neutre partage, bordure teintee assortie. La pastille
+   coloree du badge d'origine reste le second signal. */
+.priorite[data-ton="rouge"] .textePriorite :global(.ui-badge) {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+
+.priorite[data-ton="orange"] .textePriorite :global(.ui-badge) {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  color: var(--warning);
+}
+
+.priorite[data-ton="bleu"] .textePriorite :global(.ui-badge) {
+  border-color: color-mix(in srgb, var(--info) 45%, transparent);
+  color: var(--info);
+}
+
+.priorite[data-ton="vert"] .textePriorite :global(.ui-badge) {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
 }
 
 /* ---------- Corps des panneaux ---------- */
@@ -546,6 +580,13 @@
 
 .groupeKpi strong {
   font-variant-numeric: tabular-nums;
+  /* Valeur longue (montant en FCFA, devise insécable) : a 20 px elle ne
+     tenait pas dans la carte et etait coupee sur mobile. A 18 px le montant
+     le plus long tient sur une ligne, et overflow-wrap garde le repli propre
+     si un montant plus grand arrive. */
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Responsive ---------- */
@@ -583,6 +624,12 @@
 @media (max-width: 620px) {
   .groupeKpi > div {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  }
+
+  /* A 18 px le montant insécable (« 25 000 FCFA ») casse encore la devise sur
+     360 px : a 16 px il tient sur une ligne dans la carte. */
+  .groupeKpi strong {
+    font-size: 1rem;
   }
 
   .sectionPlate .corpsPanneau {

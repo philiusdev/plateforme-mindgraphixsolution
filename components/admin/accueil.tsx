@@ -659,7 +659,11 @@ export function AccueilConsole({
           <div className={styles.titrePanneau}>
             <h3 id="titre-priorites">
               À traiter
-              <span className={styles.compteurPanneau}>{lignesTraitement.length}</span>
+              <span
+                className={styles.compteurPanneau}
+                data-taches-attente={lignesTraitement.length > 0 ? "true" : undefined}>
+                {lignesTraitement.length}
+              </span>
             </h3>
             <p>Commencez ici : les points qui demandent une décision maintenant.</p>
           </div>
@@ -677,15 +681,31 @@ export function AccueilConsole({
           <div className={styles.corpsPanneau}>
             <EtatVide
               titre="Rien à traiter pour le moment."
-              description="Aucune priorité détectée dans les sections accessibles."
-            />
+              description="Aucune priorité détectée dans les sections accessibles. Actualisez pour relire l’état du moment."
+            >
+              <button
+                className={styles.boutonLigne}
+                type="button"
+                onClick={onReessayer}
+                disabled={actualisation}>
+                Actualiser
+              </button>
+            </EtatVide>
           </div>
         ) : (
           <div className={styles.corpsPanneau}>
             <EtatVide
               titre="Aucune priorité détectée dans les sections lues."
               description="Certaines sections n’ont pas pu être lues : consultez « Mesures indisponibles » avant de conclure qu’il n’y a rien à traiter."
-            />
+            >
+              <button
+                className={styles.boutonLigne}
+                type="button"
+                onClick={onReessayer}
+                disabled={actualisation}>
+                Réessayer la lecture
+              </button>
+            </EtatVide>
           </div>
         )}
       </section>
