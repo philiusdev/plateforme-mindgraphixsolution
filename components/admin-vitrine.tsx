@@ -1137,9 +1137,16 @@ function BibliothequeMedias({
           </Bouton>
         </header>
         {erreur ? (
-          <p className="notice warning" role="alert">
-            {erreur}
-          </p>
+          <>
+            <p className="notice warning" role="alert">
+              {erreur}
+            </p>
+            <div className="actions">
+              <Bouton variante="text" type="button" onClick={() => void charger()}>
+                Réessayer
+              </Bouton>
+            </div>
+          </>
         ) : null}
         {partiel ? (
           <p className="notice warning" role="note">
@@ -1154,7 +1161,7 @@ function BibliothequeMedias({
             description="Lecture des médias récemment envoyés…"
           />
         ) : null}
-        {medias && medias.length === 0 && !chargement ? (
+        {medias && medias.length === 0 && !chargement && !erreur ? (
           <p className="muted">Aucune image envoyée récemment. Utilisez « Envoyer une image » dans un champ.</p>
         ) : null}
         <div className={styles.grilleMedias}>

@@ -62,6 +62,23 @@ test("la suppression de media est reservee aux administrateurs et protegee par l
   assert.doesNotMatch(route, /\.remove\(\[|estCheminMediaValide|media_vitrine_supprime|getAdminClient/);
 });
 
+test("en erreur de chargement, la bibliotheque n'affiche pas l'etat vide et propose de reessayer", async () => {
+  const composant = await readFile(
+    new URL("../components/admin-vitrine.tsx", import.meta.url),
+    "utf8",
+  );
+  const bibliotheque = composant.slice(
+    composant.indexOf("function BibliothequeMedias"),
+    composant.indexOf("function ApercuVitrine"),
+  );
+
+  // setMedias([]) en erreur ne doit pas faire passer l'echec pour une
+  // bibliotheque vide, et la modale doit garder une porte de sortie
+  // autre que « Fermer » : relancer la lecture.
+  assert.match(bibliotheque, /medias && medias\.length === 0 && !chargement && !erreur/);
+  assert.match(bibliotheque, /onClick=\{\(\) => void charger\(\)\}[\s\S]*?Réessayer/);
+});
+
 test("l'envoi d'une image relaie le multipart octet par octet", async () => {
   const route = await readFile(
     new URL("../app/api/admin/agency/vitrine/media/route.ts", import.meta.url),
