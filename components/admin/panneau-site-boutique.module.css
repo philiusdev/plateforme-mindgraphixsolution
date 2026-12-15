@@ -286,6 +286,14 @@
   text-underline-offset: 3px;
 }
 
+.miniaturePreuve {
+  display: block;
+  width: min(160px, 100%);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+}
+
 /* Lignes d'une commande : rangees serrees, prix alignes en chiffres tabulaires. */
 .lignes {
   display: grid;

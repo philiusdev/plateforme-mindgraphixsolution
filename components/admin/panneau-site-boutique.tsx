@@ -118,6 +118,8 @@ type CommandeFaso = {
   paymentReference?: string | null;
   stockReservationId?: string | null;
   paymentProofUrl?: string | null;
+  paymentProofThumbnailUrl?: string | null;
+  paymentProofAffichableNavigateur?: boolean;
   paymentProofStoragePath?: string | null;
   paymentProofReviews?: { status: string; note?: string; admin?: string; at: string }[];
   paymentProofStatus: string;
@@ -1055,6 +1057,7 @@ export function PanneauSiteBoutique({
           <ul className={styles.liste}>
             {preuvesFaso.map((commande) => {
               const lien = urlHttpExterne(commande.paymentProofUrl);
+              const miniature = urlHttpExterne(commande.paymentProofThumbnailUrl);
               const motif = motifs[commande.id] ?? "";
               return (
                 <li key={commande.id} className={styles.carte}>
@@ -1065,7 +1068,26 @@ export function PanneauSiteBoutique({
                   <p className="muted">
                     {commande.paymentMethod} · {formaterMontantBoutique(commande.total)} · {displayDate(commande.createdAt)}
                   </p>
-                  {lien ? (
+                  {miniature ? (
+                    <p>
+                      <a href={lien ?? miniature} target="_blank" rel="noreferrer noopener">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- miniature JPEG distante signee, domaine configure a l'execution */}
+                        <img
+                          className={styles.miniaturePreuve}
+                          src={miniature}
+                          alt="Miniature de la capture de paiement"
+                          loading="lazy"
+                        />
+                      </a>
+                    </p>
+                  ) : lien && commande.paymentProofAffichableNavigateur === false ? (
+                    <p className="muted">
+                      Format non affichable ici —{" "}
+                      <a href={lien} target="_blank" rel="noreferrer noopener">
+                        télécharger pour voir
+                      </a>
+                    </p>
+                  ) : lien ? (
                     <p>
                       <a href={lien} target="_blank" rel="noreferrer noopener">
                         Voir la capture de paiement
