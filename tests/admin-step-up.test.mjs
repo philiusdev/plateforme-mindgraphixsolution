@@ -197,14 +197,18 @@ test("les mutations critiques passent toutes par la garde du code personnel", as
 test("les gestes critiques agence et vitrine gardent le step-up ; les gestes courants non", async () => {
   // Rupture assumee (objectif 2026-11 « les boutons agissent sans code,
   // sauf pour les actions destructrices ») : un message a un client,
-  // l'envoi d'une image, la publication de la vitrine et le transfert
-  // d'une demande a l'agence sont des gestes courants — un clic, sans
-  // code. Les gestes critiques (config agence, restauration d'une
-  // version publiee, publication de medias officiels) gardent le code.
+  // la publication de la vitrine et le transfert d'une demande a l'agence
+  // sont des gestes courants — un clic, sans code. Les gestes critiques
+  // (config agence, restauration d'une version publiee, publication de
+  // medias officiels) gardent le code. L'envoi d'une image a rejoint ce
+  // dernier groupe cote console : la route pre-verifie le code avant le
+  // relais, comme la suppression, au lieu de laisser l'API repondre 428
+  // apres le televersement des octets (le rejeu client est inchange).
   const attentes = new Map([
     ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
     ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
     ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/agency/vitrine/media/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
   ]);
   for (const [chemin, garde] of attentes) {
     assert.match(await lire(chemin), garde, chemin);
@@ -212,7 +216,6 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
   for (const chemin of [
     "../app/api/admin/agency/demandes/[id]/messages/route.ts",
     "../app/api/admin/agency/vitrine/route.ts",
-    "../app/api/admin/agency/vitrine/media/route.ts",
     "../app/api/admin/leads/convert/route.ts",
   ]) {
     assert.doesNotMatch(await lire(chemin), /exig\w*CodePersonnel|exigerReauthentification/, chemin);

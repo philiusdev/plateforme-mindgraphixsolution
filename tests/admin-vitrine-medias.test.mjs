@@ -79,13 +79,20 @@ test("en erreur de chargement, la bibliotheque n'affiche pas l'etat vide et prop
   assert.match(bibliotheque, /onClick=\{\(\) => void charger\(\)\}[\s\S]*?Réessayer/);
 });
 
-test("l'envoi d'une image relaie le multipart octet par octet", async () => {
+test("l'envoi d'une image exige le code personnel avant de relayer le multipart octet par octet", async () => {
   const route = await readFile(
     new URL("../app/api/admin/agency/vitrine/media/route.ts", import.meta.url),
     "utf8",
   );
 
   assert.match(route, /requirePlatformPermission\(request, "agency\.manage"\)/);
+  assert.match(route, /await exigerReauthentification\(request, authorization\.email\)/);
+  // Meme ordre que la suppression (medias/route.ts) : permission, puis code
+  // personnel (428 sans code, avant tout relais), puis le proxy multipart.
+  const permission = route.indexOf('requirePlatformPermission(request, "agency.manage")');
+  const garde = route.indexOf("await exigerReauthentification(request, authorization.email)");
+  const relais = route.indexOf("proxyAdmin(request, {");
+  assert.ok(permission > -1 && permission < garde && garde < relais, "garde apres permission, avant relais");
   assert.match(route, /binaire: true/);
   assert.match(route, /\/v1\/admin\/agency\/vitrine\/media/);
   // Le corps multipart ne doit jamais passer par `request.text()` ni par un
