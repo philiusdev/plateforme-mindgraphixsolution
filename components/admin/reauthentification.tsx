@@ -19,6 +19,7 @@ export {
   encoderPhraseSecurite,
   estAnnulationStepUp,
   fetchAvecReauthentification,
+  MESSAGE_SESSION_EXPIREE,
 } from "./step-up";
 import { CodeSegmente } from "./code-segmente";
 

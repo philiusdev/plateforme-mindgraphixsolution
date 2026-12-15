@@ -58,6 +58,7 @@ import {
   type ClientTenant,
 } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
+import { MESSAGE_SESSION_EXPIREE } from "./step-up";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
 
 /**
@@ -535,9 +536,11 @@ export function PanneauDemandes({
         const corps = await reponse.json().catch(() => null);
         if (!reponse.ok) {
           throw new Error(
-            typeof corps?.error === "string"
-              ? corps.error
-              : `La liste des espaces actifs est indisponible (code ${reponse.status}).`,
+            reponse.status === 401
+              ? MESSAGE_SESSION_EXPIREE
+              : typeof corps?.error === "string"
+                ? corps.error
+                : `La liste des espaces actifs est indisponible (code ${reponse.status}).`,
           );
         }
         const tenants = corps?.tenants;
@@ -1038,6 +1041,11 @@ export function PanneauDemandes({
                   {erreurEspaces ? (
                     <div className="notice error" role="alert">
                       <p>{erreurEspaces}</p>
+                      {erreurEspaces === MESSAGE_SESSION_EXPIREE ? (
+                        <a className="button-secondary" href="/connexion">
+                          Se reconnecter
+                        </a>
+                      ) : null}
                       <Bouton
                         variante="secondary"
                         onClick={() => {

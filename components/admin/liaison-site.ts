@@ -31,7 +31,7 @@
 
 import type { Site } from "./contrat";
 import type { DemandeConfirmation } from "./etats";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./step-up.ts";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./step-up.ts";
 
 /** Une adresse HTTPS reelle, normalisee en son origine — ou `null` si illisible. */
 export function normaliserAdressePublique(valeur: string): string | null {
@@ -383,9 +383,11 @@ export async function chargerSuggestionsSite(siteId: string): Promise<Suggestion
   const payload = (await reponse.json().catch(() => null)) as { error?: unknown } | null;
   if (!reponse.ok) {
     throw new Error(
-      typeof payload?.error === "string" && payload.error.trim()
-        ? payload.error
-        : "La détection du projet Vercel et du dépôt GitHub a échoué.",
+      reponse.status === 401
+        ? MESSAGE_SESSION_EXPIREE
+        : typeof payload?.error === "string" && payload.error.trim()
+          ? payload.error
+          : "La détection du projet Vercel et du dépôt GitHub a échoué.",
     );
   }
   const suggestions = analyserSuggestionsSite(payload);

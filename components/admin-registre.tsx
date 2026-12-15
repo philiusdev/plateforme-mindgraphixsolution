@@ -20,7 +20,7 @@ import { ROLES_REGISTRE_DISPONIBLES } from "@/lib/roles-administration";
 
 import { exporterListeCsv } from "./admin/export-csv";
 import { raisonDepuisErreur } from "./admin/raison-erreur";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import { CodeSegmente } from "./admin/code-segmente";
 import styles from "./admin-registre.module.css";
 import { BarreFiltres, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
@@ -283,8 +283,9 @@ export function AdminRegistre({
       const reponse = await fetch(URL_REGISTRE, { cache: "no-store" });
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
-        const message =
-          corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
+        const message = reponse.status === 401
+          ? MESSAGE_SESSION_EXPIREE
+          : corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
             ? ((corps as Record<string, unknown>).error as string)
             : "Le registre est momentanément indisponible.";
         throw new Error(message);
@@ -344,7 +345,7 @@ export function AdminRegistre({
           corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
             ? ((corps as Record<string, unknown>).error as string)
             : "Administrateur non enregistré.";
-        if (reponse.status === 409) setAlerte(message);
+        if (reponse.status === 401 || reponse.status === 409) setAlerte(message);
         else setMessages((courants) => [{ id: Date.now(), ton: "orange", texte: message }, ...courants]);
         return;
       }
@@ -821,6 +822,14 @@ export function AdminRegistre({
       {alerte ? (
         <p className={styles.alerte} role="alert">
           <strong>{registre ? "Action requise." : "Registre indisponible."}</strong> {alerte}
+          {alerte === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
           {!registre && !chargement ? (
             <button type="button" className={styles.actionAlerte} onClick={() => void recharger()}>
               Réessayer

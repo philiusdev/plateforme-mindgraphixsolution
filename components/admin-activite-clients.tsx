@@ -7,6 +7,7 @@ import { exporterListeCsv } from "./admin/export-csv";
 import { raisonDepuisErreur } from "./admin/raison-erreur";
 import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/console-ui";
 import { formaterMontant } from "@/lib/agency-shared-contract";
+import { MESSAGE_SESSION_EXPIREE } from "./admin/step-up";
 
 /**
  * Historique des achats et changements metier, distinct du journal de la console MGS.
@@ -530,9 +531,11 @@ export function AdminActiviteClients({
       .then(async (reponse) => {
         const corps: unknown = await reponse.json().catch(() => null);
         if (!reponse.ok) {
-          const message = corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
-            ? corps.error
-            : "L’activité des clients n’a pas pu être chargée.";
+          const message = reponse.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
+              ? corps.error
+              : "L’activité des clients n’a pas pu être chargée.";
           throw new Error(message);
         }
         const resultat = lireResultat(corps, type);
@@ -824,6 +827,11 @@ export function AdminActiviteClients({
       {erreurActuelle ? (
         <div className="notice error" role="alert">
           <p>{erreurActuelle}</p>
+          {erreurActuelle === MESSAGE_SESSION_EXPIREE ? (
+            <a className="button-secondary" href="/connexion">
+              Se reconnecter
+            </a>
+          ) : null}
           <Bouton variante="secondary" type="button" onClick={() => setRevision((valeur) => valeur + 1)}>
             Réessayer
           </Bouton>

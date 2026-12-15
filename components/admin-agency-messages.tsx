@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import { Bouton, ChargementConsole } from "@/components/ui";
 
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-agency-requests.module.css";
 
 type Message = {
@@ -43,6 +43,7 @@ function heure(valeur: string): string {
 }
 
 function messageErreur(response: Response, body: unknown): string {
+  if (response.status === 401) return MESSAGE_SESSION_EXPIREE;
   if (body && typeof body === "object") {
     const error = (body as { error?: unknown }).error;
     if (typeof error === "string" && error.trim()) return error;
@@ -225,6 +226,14 @@ export function MessagesDemandeAdmin({
       {erreur && messages === null && (
         <p className="notice warning" role="alert">
           {erreur}
+          {erreur === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
           <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
             Réessayer
           </Bouton>
@@ -261,6 +270,14 @@ export function MessagesDemandeAdmin({
             {erreur ? (
               <p className="notice warning" role="alert" id={idErreur}>
                 {erreur}
+                {erreur === MESSAGE_SESSION_EXPIREE ? (
+                  <>
+                    {" "}
+                    <a className="button-secondary" href="/connexion">
+                      Se reconnecter
+                    </a>
+                  </>
+                ) : null}
                 <Bouton variante="text" type="button" disabled={chargement} onClick={() => void charger()}>
                   Réessayer
                 </Bouton>

@@ -38,7 +38,7 @@ import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
 import type { DemandeConfirmation } from "./admin/etats";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -886,9 +886,11 @@ function HistoriqueVitrine({
       const resultat = await response.json().catch(() => null);
       if (!response.ok || !Array.isArray(resultat?.versions)) {
         setErreur(
-          typeof resultat?.error === "string"
-            ? resultat.error
-            : "L’historique de la vitrine n’a pas pu être chargé.",
+          response.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : typeof resultat?.error === "string"
+              ? resultat.error
+              : "L’historique de la vitrine n’a pas pu être chargé.",
         );
         return;
       }
@@ -934,6 +936,14 @@ function HistoriqueVitrine({
       {erreur ? (
         <p className="notice warning" role="alert">
           {erreur} {versions !== null ? "La liste affichée provient de la dernière lecture réussie." : ""}
+          {erreur === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
       {chargement && !versions ? (
@@ -1057,9 +1067,11 @@ function BibliothequeMedias({
       const resultat = await response.json().catch(() => null);
       if (!response.ok || !Array.isArray(resultat?.medias)) {
         setErreur(
-          typeof resultat?.error === "string"
-            ? resultat.error
-            : "La bibliothèque d’images n’a pas pu être chargée.",
+          response.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : typeof resultat?.error === "string"
+              ? resultat.error
+              : "La bibliothèque d’images n’a pas pu être chargée.",
         );
         setMedias([]);
         return;
@@ -1140,6 +1152,14 @@ function BibliothequeMedias({
           <>
             <p className="notice warning" role="alert">
               {erreur}
+              {erreur === MESSAGE_SESSION_EXPIREE ? (
+                <>
+                  {" "}
+                  <a className="button-secondary" href="/connexion">
+                    Se reconnecter
+                  </a>
+                </>
+              ) : null}
             </p>
             <div className="actions">
               <Bouton variante="text" type="button" onClick={() => void charger()}>
@@ -2307,9 +2327,11 @@ export function AdminVitrine({
       const resultat = (await response.json().catch(() => null)) as ReponseContenu | null;
       if (!response.ok || !estObjet(resultat?.content)) {
         setErreur(
-          typeof resultat?.error === "string"
-            ? resultat.error
-            : "Le contenu actuel de la vitrine n’a pas pu être chargé.",
+          response.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : typeof resultat?.error === "string"
+              ? resultat.error
+              : "Le contenu actuel de la vitrine n’a pas pu être chargé.",
         );
         return;
       }
@@ -2360,9 +2382,11 @@ export function AdminVitrine({
             ? resultat.configuration
             : null;
         if (!response.ok || !configuration || configuration.id !== true) {
-          const message = estObjet(resultat) && typeof resultat.error === "string"
-            ? resultat.error
-            : "Le lien du site web de Mon agence n’a pas pu être vérifié.";
+          const message = response.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : estObjet(resultat) && typeof resultat.error === "string"
+              ? resultat.error
+              : "Le lien du site web de Mon agence n’a pas pu être vérifié.";
           throw new Error(message);
         }
 
@@ -2789,6 +2813,14 @@ export function AdminVitrine({
       {erreurLien ? (
         <p className="notice warning" role="status">
           {erreurLien} Le bouton utilise la même valeur que le crédit des sites clients ; modifiez-la dans Mon agence.
+          {erreurLien === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
 
@@ -2800,6 +2832,14 @@ export function AdminVitrine({
           role="alert"
         >
           {erreur}
+          {erreur === MESSAGE_SESSION_EXPIREE ? (
+            <>
+              {" "}
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            </>
+          ) : null}
           {contenu && lectureBloquee
             ? " Les dernières valeurs chargées restent visibles en lecture seule. Réessayez la lecture avant de les modifier ou de les publier."
             : ""}

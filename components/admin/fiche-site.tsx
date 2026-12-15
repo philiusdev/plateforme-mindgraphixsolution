@@ -24,7 +24,7 @@ import { estCauseJetonVercelInvalide, libelleCauseStatutSite } from "./causes-si
 import { CauseFournisseur } from "./cause-fournisseur";
 import { libelleCible, libelleStatutDeploiement } from "./integrations";
 import type { PremierDeploiement } from "./operations-site";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./reauthentification";
 import {
   adressePubliqueInvalide,
   chargerSuggestionsSite,
@@ -1298,6 +1298,14 @@ export function FicheSite({
                 {erreurSuggestionsFiche ? (
                   <p className="notice error" role="alert">
                     {erreurSuggestionsFiche}
+                    {erreurSuggestionsFiche === MESSAGE_SESSION_EXPIREE ? (
+                      <>
+                        {" "}
+                        <a className="button-secondary" href="/connexion">
+                          Se reconnecter
+                        </a>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
                 {permissions?.sites_manage === true &&

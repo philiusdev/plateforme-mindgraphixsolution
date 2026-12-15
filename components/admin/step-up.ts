@@ -36,6 +36,17 @@ export type DemandeurPhrase = (
 const HEADER_ANNULATION_STEP_UP = "x-admin-step-up-annule";
 
 /**
+ * Phrase unique d'une session expiree, celle de l'ecran Securite.
+ *
+ * Les appelants directs de `fetchAvecReauthentification` (hors `ecrire()` du
+ * tableau de bord, qui bascule deja tout l'ecran) recevaient le corps serveur
+ * brut sur un 401 : la reponse est traduite ici, au centre, pour qu'ils
+ * affichent cette phrase via leur propre lecture de `error`. Les lectures par
+ * `fetch` direct gardent leur branche 401 locale vers la meme constante.
+ */
+export const MESSAGE_SESSION_EXPIREE = "Votre session a expiré. Reconnectez-vous puis réessayez.";
+
+/**
  * Reponse renvoyee quand le dialogue du code personnel est ferme sans code
  * (Échap, clic sur le voile, ou code non saisi).
  *
@@ -130,6 +141,17 @@ export async function fetchAvecReauthentification(
     ) {
       window.location.replace("/connexion?erreur=compte-verrouille");
       return reponse;
+    }
+    if (reponse.status === 401) {
+      // Session expiree : le statut reste, le corps devient la phrase FR que
+      // les appelants savent deja afficher (leur lecture de `error`).
+      return new Response(JSON.stringify({ error: MESSAGE_SESSION_EXPIREE }), {
+        status: 401,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store, private",
+        },
+      });
     }
     if (reponse.status !== 428) return reponse;
 

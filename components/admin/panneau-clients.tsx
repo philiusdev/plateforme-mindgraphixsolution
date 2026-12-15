@@ -68,6 +68,7 @@ import {
 } from "./contrat";
 import { FicheClient } from "./fiche-client";
 import { raisonDepuisErreur } from "./raison-erreur";
+import { MESSAGE_SESSION_EXPIREE } from "./step-up";
 import styles from "./panneau-clients.module.css";
 
 type SiteLie = {
@@ -265,7 +266,8 @@ function renduAchats(client: ClientListe): ReactNode {
   );
 }
 
-function messageErreurReponse(corps: unknown, repli: string): string {
+function messageErreurReponse(corps: unknown, repli: string, statut?: number): string {
+  if (statut === 401) return MESSAGE_SESSION_EXPIREE;
   if (corps && typeof corps === "object" && "error" in corps) {
     const erreur = (corps as { error?: unknown }).error;
     if (typeof erreur === "string" && erreur.trim()) return erreur;
@@ -365,7 +367,7 @@ export function PanneauClients({
         const corps: unknown = await reponse.json().catch(() => null);
         if (!reponse.ok) {
           throw new Error(
-            messageErreurReponse(corps, "La liste des clients est momentanément indisponible."),
+            messageErreurReponse(corps, "La liste des clients est momentanément indisponible.", reponse.status),
           );
         }
         const lue = paginationLue(corps, taille);
@@ -601,6 +603,11 @@ export function PanneauClients({
         ) : messageErreur ? (
           <div>
             <p className="notice error" role="alert">{messageErreur}</p>
+            {messageErreur === MESSAGE_SESSION_EXPIREE ? (
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            ) : null}
             <Bouton
               variante="secondary"
               taille="small"

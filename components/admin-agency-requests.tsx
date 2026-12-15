@@ -2317,6 +2317,11 @@ export function AdminAgencyRequests({
             pas au client un suivi que cet écran ne montre pas.
           </p>
           <div className="actions">
+            {panne === "Session expirée. Reconnectez-vous, puis réessayez." ? (
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            ) : null}
             <Bouton variante="text" type="button" disabled={lectureEnCours} onClick={() => setRelance((actuel) => actuel + 1)}>
               Réessayer
             </Bouton>

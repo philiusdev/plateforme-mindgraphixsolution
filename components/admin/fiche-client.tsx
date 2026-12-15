@@ -47,7 +47,7 @@ import {
   roleNominationPourLien,
   type TypeActivite,
 } from "./clients-logique";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./reauthentification";
 import styles from "./fiche-client.module.css";
 import { libelleTypeSite } from "./type-site";
 
@@ -383,7 +383,9 @@ export function FicheClient({
         const corps = await reponse.json().catch(() => null) as ApercuClient | { error?: unknown } | null;
         if (!reponse.ok) {
           throw new Error(
-            corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" && corps.error.trim()
+            reponse.status === 401
+              ? MESSAGE_SESSION_EXPIREE
+              : corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string" && corps.error.trim()
               ? corps.error
               : "La fiche du client est indisponible.",
           );
@@ -521,7 +523,17 @@ export function FicheClient({
 
         {erreur && (
           <div>
-            <p className="notice error" role="alert">{erreur}</p>
+            <p className="notice error" role="alert">
+              {erreur}
+              {erreur === MESSAGE_SESSION_EXPIREE ? (
+                <>
+                  {" "}
+                  <a className="button-secondary" href="/connexion">
+                    Se reconnecter
+                  </a>
+                </>
+              ) : null}
+            </p>
             <Bouton variante="secondary" type="button" onClick={() => setTentative((valeur) => valeur + 1)}>
               Réessayer
             </Bouton>
@@ -655,6 +667,14 @@ export function FicheClient({
                     }
                     role={lienResultat.ton === "rouge" ? "alert" : "status"}>
                     {lienResultat.message}
+                    {lienResultat.message === MESSAGE_SESSION_EXPIREE ? (
+                      <>
+                        {" "}
+                        <a className="button-secondary" href="/connexion">
+                          Se reconnecter
+                        </a>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
               </section>

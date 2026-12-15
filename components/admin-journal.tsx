@@ -19,6 +19,7 @@ import { EnTeteConsole, GrilleKpi, KpiConsole, PanneauConsole } from "./admin/co
 import { libelleOnglet, surtitreOnglet } from "./admin/contrat";
 import { exporterListeCsv } from "./admin/export-csv";
 import { raisonDepuisErreur } from "./admin/raison-erreur";
+import { MESSAGE_SESSION_EXPIREE } from "./admin/step-up";
 
 /**
  * Journal des actions d'administration : ce qui a ete fait, par qui, et ce que
@@ -573,9 +574,11 @@ export function AdminJournal({
       .then(async (r) => {
         const corps = await r.json().catch(() => null);
         if (!r.ok) {
-          const message = corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
-            ? ((corps as Record<string, unknown>).error as string)
-            : "Le journal n’a pas abouti.";
+          const message = r.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : corps && typeof corps === "object" && typeof (corps as Record<string, unknown>).error === "string"
+              ? ((corps as Record<string, unknown>).error as string)
+              : "Le journal n’a pas abouti.";
           throw new Error(message);
         }
         const lu = lireReponse(corps);
@@ -931,6 +934,11 @@ export function AdminJournal({
       {erreurCourante ? (
         <div className="notice warning" role="alert">
           <p>{erreurCourante}</p>
+          {erreurCourante === MESSAGE_SESSION_EXPIREE ? (
+            <a className="button-secondary" href="/connexion">
+              Se reconnecter
+            </a>
+          ) : null}
           <button
             type="button"
             className="ui-bouton-fantome"

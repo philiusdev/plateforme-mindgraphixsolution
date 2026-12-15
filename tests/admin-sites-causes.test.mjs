@@ -164,7 +164,9 @@ test("badge d'expiration masque seulement sans date sur *.vercel.app, jamais ave
  * ------------------------------------------------------------------ */
 
 test("le sondage existant memorise la cause par site sans changer sa boucle", () => {
-  assert.match(tableau, /cause: analyserCauseStatutSite\(corps\)/);
+  // Hors 401 : une session expiree n'est pas une cause fournisseur, elle
+  // remonte en banniere unique (voir admin-session-expiree-transverse).
+  assert.match(tableau, /cause: response\.status === 401 \? null : analyserCauseStatutSite\(corps\)/);
   assert.match(tableau, /setCausesStatutParSite\(\(courant\) => \(\{ \.\.\.courant, \.\.\.causes \}\)\)/);
   assert.match(tableau, /causesStatutParSite\[site\.id\] \?\? null/);
   // Comportement de synchronisation inchange : un sondage par site, relecture parent si trouve.

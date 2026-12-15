@@ -46,7 +46,7 @@ import { comportementDefilement } from "./motion";
 import { statutAnnonce } from "./annonces-etat";
 import { raisonDepuisErreur } from "./raison-erreur";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./reauthentification";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
 import styles from "./panneau-annonces.module.css";
 
@@ -229,7 +229,13 @@ export function PanneauAnnonces({
       .then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) {
-          throw new Error(typeof data?.error === "string" ? data.error : "Impossible de charger les sites.");
+          throw new Error(
+            response.status === 401
+              ? MESSAGE_SESSION_EXPIREE
+              : typeof data?.error === "string"
+                ? data.error
+                : "Impossible de charger les sites.",
+          );
         }
         const pagination = data?.pagination;
         if (!Array.isArray(data?.sites) || !data.sites.every(estSiteCible) ||
@@ -266,7 +272,13 @@ export function PanneauAnnonces({
       .then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) {
-          throw new Error(typeof data?.error === "string" ? data.error : "Impossible de charger les annonces.");
+          throw new Error(
+            response.status === 401
+              ? MESSAGE_SESSION_EXPIREE
+              : typeof data?.error === "string"
+                ? data.error
+                : "Impossible de charger les annonces.",
+          );
         }
         if (!estReponseListe(data)) {
           throw new Error("La liste des annonces reçue est invalide.");
@@ -525,6 +537,11 @@ export function PanneauAnnonces({
           <p>
             {erreurAffichee} Les annonces affichées correspondent à la dernière lecture réussie.
           </p>
+          {erreurAffichee === MESSAGE_SESSION_EXPIREE ? (
+            <a className="button-secondary" href="/connexion">
+              Se reconnecter
+            </a>
+          ) : null}
           <Bouton
             variante="secondary"
             type="button"
@@ -691,6 +708,13 @@ export function PanneauAnnonces({
                   {erreurSites ? (
                     <p className="notice warning" role="alert">
                       {erreurSites}{" "}
+                      {erreurSites === MESSAGE_SESSION_EXPIREE ? (
+                        <>
+                          <a className="button-secondary" href="/connexion">
+                            Se reconnecter
+                          </a>{" "}
+                        </>
+                      ) : null}
                       <Bouton
                         variante="text"
                         onClick={() => {

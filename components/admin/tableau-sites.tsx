@@ -50,6 +50,7 @@ import {
   type OptionsSuppressionSite,
 } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
+import { MESSAGE_SESSION_EXPIREE } from "./step-up";
 import { FicheClient, type CibleFicheClient } from "./fiche-client";
 import type { SectionFicheSite } from "./fiche-site";
 import {
@@ -628,7 +629,7 @@ export function PanneauSites({
 
     let actif = true;
     void Promise.allSettled(
-      aSynchroniser.map(async (site): Promise<{ siteId: string; cause: CauseStatutSite | null; synchronise: boolean; synchroniseFournisseur: boolean }> => {
+      aSynchroniser.map(async (site): Promise<{ siteId: string; cause: CauseStatutSite | null; synchronise: boolean; synchroniseFournisseur: boolean; sessionExpiree: boolean }> => {
         const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
         const corps: unknown = await response.json().catch(() => null);
         const etat = response.ok
@@ -642,7 +643,15 @@ export function PanneauSites({
         // badge Vercel consomme, sans aucun appel supplementaire.
         const synchroniseFournisseur =
           response.ok && (corps as { synchronise?: unknown } | null)?.synchronise === true;
-        return { siteId: site.id, cause: analyserCauseStatutSite(corps), synchronise: Boolean(etat), synchroniseFournisseur };
+        // Un 401 n'est pas une cause fournisseur : il remonte en banniere unique
+        // (voir plus bas), jamais en cause memorisee par site.
+        return {
+          siteId: site.id,
+          cause: response.status === 401 ? null : analyserCauseStatutSite(corps),
+          synchronise: Boolean(etat),
+          synchroniseFournisseur,
+          sessionExpiree: response.status === 401,
+        };
       }),
     ).then((resultats) => {
       if (!actif) return;
@@ -661,6 +670,9 @@ export function PanneauSites({
       }
       if (Object.keys(synchronisations).length > 0) {
         setSynchronisationVercelParSite((courant) => ({ ...courant, ...synchronisations }));
+      }
+      if (resultats.some((resultat) => resultat.status === "fulfilled" && resultat.value.sessionExpiree)) {
+        setCorrectionErreur(MESSAGE_SESSION_EXPIREE);
       }
       if (resultats.some((resultat) => resultat.status === "fulfilled" && resultat.value.synchronise)) {
         onSynchronisqueSites?.();
@@ -989,6 +1001,10 @@ export function PanneauSites({
     try {
       const response = await fetch(`/api/admin/sites/${site.id}/status`, { cache: "no-store" });
       const corps: unknown = await response.json().catch(() => null);
+      if (response.status === 401) {
+        setCorrectionErreur(MESSAGE_SESSION_EXPIREE);
+        return;
+      }
       const cause = analyserCauseStatutSite(corps);
       if (cause) {
         setCausesStatutParSite((courant) => ({ ...courant, [site.id]: cause }));
@@ -1040,9 +1056,11 @@ export function PanneauSites({
       } | null;
       if (!response.ok) {
         throw new Error(
-          typeof corps?.error === "string" && corps.error.trim()
-            ? corps.error
-            : "La sonde de joignabilité a échoué.",
+          response.status === 401
+            ? MESSAGE_SESSION_EXPIREE
+            : typeof corps?.error === "string" && corps.error.trim()
+              ? corps.error
+              : "La sonde de joignabilité a échoué.",
         );
       }
       const joignable =
@@ -1963,6 +1981,14 @@ export function PanneauSites({
                             {suggestionsErreurParSite[site.id] && (
                               <p className={styles.menuSuggestionErreur} role="alert">
                                 {suggestionsErreurParSite[site.id]}
+                                {suggestionsErreurParSite[site.id] === MESSAGE_SESSION_EXPIREE ? (
+                                  <>
+                                    {" "}
+                                    <a className="button-secondary" href="/connexion">
+                                      Se reconnecter
+                                    </a>
+                                  </>
+                                ) : null}
                               </p>
                             )}
                             {suggestionsSite?.avertissements.map((avertissement) => (
@@ -2337,6 +2363,11 @@ export function PanneauSites({
         {correctionErreur && (
           <div className="notice error" role="alert">
             <p>{correctionErreur}</p>
+            {correctionErreur === MESSAGE_SESSION_EXPIREE ? (
+              <a className="button-secondary" href="/connexion">
+                Se reconnecter
+              </a>
+            ) : null}
             <button className={styles.boutonSecondaire} type="button" onClick={() => setCorrectionErreur(null)}>
               Fermer
             </button>
