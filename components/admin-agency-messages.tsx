@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { Bouton, ChargementConsole } from "@/components/ui";
+import { Bouton } from "@/components/ui";
 
 import { insererReponseRapide, REPONSES_RAPIDES, remplirReponseRapide, type ReponseRapide } from "./admin/reponses-rapides";
 import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
@@ -223,12 +223,25 @@ export function MessagesDemandeAdmin({
           {chargement ? "Actualisation…" : "Actualiser"}
         </Bouton>
       </div>
-      {chargement && (
-        <ChargementConsole
-          variante="ligne"
-          titre="Chargement des messages"
-          description="Lecture de la conversation et des pièces jointes…"
-        />
+      {/* Premier chargement : le puits prend la forme des bulles attendues
+          (client a gauche, agence a droite, meme langage que le chat vitrine)
+          au lieu d'un bandeau au-dessus du fil. En rafraichissement, le fil
+          reste affiche et seul le bouton dit l'attente. */}
+      {chargement && messages === null && (
+        <div className={styles.messagesListe} role="status" aria-label="Chargement des messages">
+          <span className="visually-hidden">Chargement des messages…</span>
+          <div className={`${styles.message} ${styles.message_client} ${styles.messageSquelette}`} aria-hidden="true">
+            <span className={styles.squeletteBarre} />
+            <span className={`${styles.squeletteBarre} ${styles.squeletteBarreCourte}`} />
+          </div>
+          <div className={`${styles.message} ${styles.message_agent} ${styles.messageSquelette}`} aria-hidden="true">
+            <span className={styles.squeletteBarre} />
+            <span className={`${styles.squeletteBarre} ${styles.squeletteBarreCourte}`} />
+          </div>
+          <div className={`${styles.message} ${styles.message_client} ${styles.messageSquelette}`} aria-hidden="true">
+            <span className={styles.squeletteBarre} />
+          </div>
+        </div>
       )}
       {/* Premiere lecture impossible : aucun fil a montrer, l'alerte prend
           la place du puits. Une fois le fil charge, l'erreur ne demonte plus
@@ -254,19 +267,25 @@ export function MessagesDemandeAdmin({
         <>
           {messages.length === 0 ? (
             <div className={`${styles.messagesListe} ${styles.messagesVide}`} role="status">
-              <p>Aucun message dans cette conversation.</p>
+              <p>
+                <strong>Aucun message dans cette conversation.</strong>
+                <span>Les échanges avec le client apparaîtront ici dès le premier message envoyé ou reçu.</span>
+              </p>
             </div>
           ) : (
             <ol ref={puitsRef} className={styles.messagesListe} aria-label={`Messages de la demande ${reference}`}>
               {messages.map((message) => (
                 <li className={`${styles.message} ${styles[`message_${message.auteur}`]}`} key={message.id}>
-                  <p className={styles.messageTexte}>{message.contenu}</p>
+                  {/* Auteur et heure au-dessus du texte, comme le chat vitrine :
+                      qui parle se lit avant le message, l'heure reste discrete
+                      et l'accuse de lecture n'est qu'une mention en retrait. */}
                   <p className={styles.messageAuteur}>
                     {message.auteur === "client" ? "Client" : message.auteur === "agent" ? "Agence" : "Système"}
                     {" · "}<time dateTime={message.created_at}>{heure(message.created_at)}</time>
-                    {message.auteur === "agent" && message.lu ? " · Lu par le client" : ""}
-                    {message.auteur === "client" && message.lu ? " · Lu par l’agence" : ""}
+                    {message.auteur === "agent" && message.lu ? <span className={styles.messageLu}>{" · Lu par le client"}</span> : ""}
+                    {message.auteur === "client" && message.lu ? <span className={styles.messageLu}>{" · Lu par l’agence"}</span> : ""}
                   </p>
+                  <p className={styles.messageTexte}>{message.contenu}</p>
                 </li>
               ))}
             </ol>
@@ -339,8 +358,13 @@ export function MessagesDemandeAdmin({
               aria-describedby={erreur ? idErreur : undefined}
             />
             <div className={styles.composerPied}>
-              <small>{contenu.length}/2000</small>
-              <small className="muted">Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>
+              {/* Zone d'actions du composer, reservee aux reponses rapides
+                  (lot separe) : vide aujourd'hui, elle ne prend aucune place
+                  (`:empty` en CSS) et les raccourcis s'y poseront a gauche du
+                  compteur sans toucher au pied ni a l'envoi. */}
+              <div className={styles.composerActions} />
+              <small className={styles.composerCompteur}>{contenu.length}/2000</small>
+              <small className={`muted ${styles.composerAide}`}>Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>
               <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
                 {envoi ? "Envoi…" : "Envoyer"}
               </Bouton>

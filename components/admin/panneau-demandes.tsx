@@ -1123,6 +1123,15 @@ export function PanneauDemandes({
               </span>
               <span className="badge">{ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</span>
             </div>
+            <p className={stylesMessagerie.bulleEntete}>
+              <strong>Message du client</strong>
+              {" · Reçue le "}
+              <time dateTime={devis.created_at}>{displayDate(devis.created_at)}</time>
+              {" · Dernier suivi enregistré le "}
+              <time dateTime={devis.updated_at}>{displayDate(devis.updated_at)}</time>
+              {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
+            </p>
+            <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
             <div className={stylesMessagerie.reponseMail}>
               <p>
                 <strong>Réponse par e-mail.</strong>{" "}
@@ -1142,11 +1151,6 @@ export function PanneauDemandes({
                 <a className="record-phone" href={`tel:${devis.phone.replace(/[ .-]/g, "")}`}>{devis.phone}</a>
               )}
             </div>
-            <p className={stylesMessagerie.bulleEntete}>
-              Message du client · Reçue le {displayDate(devis.created_at)} · Dernier suivi enregistré le {displayDate(devis.updated_at)}
-              {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
-            </p>
-            <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
             <div className={stylesMessagerie.dossierSecondaire}>
               <p className={stylesMessagerie.dossierTitre}>Dossier</p>
             {devis.status !== "converti" ? (
@@ -1452,6 +1456,13 @@ export function PanneauDemandes({
               </span>
               <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
             </div>
+            <p className={stylesMessagerie.bulleEntete}>
+              <strong>Message du client</strong>
+              {" · "}
+              <time dateTime={ticket.created_at}>{displayDate(ticket.created_at)}</time>
+              {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
+            </p>
+            <p className={stylesMessagerie.contexteMessage}>{ticket.message}</p>
             <div className={stylesMessagerie.reponseMail}>
               <p>
                 <strong>Réponse par e-mail.</strong>{" "}
@@ -1464,11 +1475,6 @@ export function PanneauDemandes({
                 Écrire au client : {ticket.requester_email}
               </a>
             </div>
-            <p className={stylesMessagerie.bulleEntete}>
-              Message du client · {displayDate(ticket.created_at)}
-              {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
-            </p>
-            <p className={stylesMessagerie.contexteMessage}>{ticket.message}</p>
             <div className={stylesMessagerie.dossierSecondaire}>
               <p className={stylesMessagerie.dossierTitre}>Dossier</p>
             {peutGererSupport ? (

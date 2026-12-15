@@ -421,10 +421,12 @@
 /*
  * Le fil de conversation, dans le langage du chat vitrine : puits au fond,
  * bulle du client blanche bordee a gauche, bulle de l'agence teinte orange
- * a droite, auteur en accent-texte et heure en encre a 62 %. Le composer
- * reste en bas du tiroir, colle au bord du deroulement (jamais par-dessus
- * le clavier). Les couleurs passent par les jetons console avec repli sur
- * les valeurs mesurees de la vitrine tant que le lot de jetons est absent.
+ * a droite, auteur au-dessus du texte en accent-texte, heure en encre a
+ * 62 % et accuse de lecture en retrait discret. Chaque bulle entre par une
+ * montee de 6 px / 240 ms, comme la vitrine. Le composer reste en bas du
+ * tiroir, colle au bord du deroulement (jamais par-dessus le clavier). Les
+ * couleurs passent par les jetons console avec repli sur les valeurs
+ * mesurees de la vitrine tant que le lot de jetons est absent.
  */
 /* Le fil en ligne : plus de tiroir ni de bordure de section — la section
    remplit l'espace entre l'en-tete de fil et le panneau de détails, le
@@ -466,7 +468,7 @@
   margin: 0;
   padding: 14px 12px;
   border: 1px solid var(--console-bord);
-  border-radius: var(--console-rayon);
+  border-radius: 20px;
   background: var(--console-surface-2);
   list-style: none;
   overflow-y: auto;
@@ -489,18 +491,32 @@
   background: var(--console-surface);
   color: var(--console-encre);
   box-shadow: 0 6px 16px -10px rgb(21 22 27 / 0.35);
+  animation: console-bulle-entree 240ms ease both;
 }
 
-/* Meta sous le texte de la bulle : auteur en accent-texte, heure et
-   accusé de lecture en encre douce — l'information reste, en plus discret
-   que le message lui-meme. */
+@keyframes console-bulle-entree {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Meta au-dessus du texte, comme le chat vitrine : auteur en accent-texte
+   legerement espace, heure en encre a 62 % — qui parle se lit avant le
+   message, l'horodatage reste discret. */
 .messageAuteur {
-  margin: 6px 0 0;
+  margin: 0 0 5px;
   color: var(--console-accent-texte, #b33a00);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.4;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
+}
+
+/* Accuse de lecture : meme ligne que l'heure, jamais en competition avec
+   le texte — encre a 62 %, poids normal. */
+.messageLu {
+  color: color-mix(in srgb, var(--console-encre) 62%, transparent);
+  font-weight: 500;
 }
 
 :global(html:not([data-theme="light"])) .messageAuteur {
@@ -562,7 +578,7 @@
   padding: 12px;
   border: 1px solid var(--console-bord);
   border-radius: 24px;
-  background: var(--console-surface);
+  background: var(--console-surface-2);
   box-shadow: 0 -6px 16px -12px rgb(21 22 27 / 0.35);
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
@@ -575,31 +591,42 @@
   gap: 12px;
 }
 
-.composerPied small:first-child {
+/* Zone d'actions du composer (reponses rapides, lot separe) : rangee a
+   gauche du compteur, invisible tant qu'elle est vide (`:empty`) pour ne
+   jamais faire sauter le pied du composer. */
+.composerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.composerActions:empty {
+  display: none;
+}
+
+.composerCompteur {
   color: var(--console-doux);
   font-variant-numeric: tabular-nums;
 }
 
-.composerPied small:nth-child(2) {
+.composerAide {
   flex: 1 1 auto;
   min-width: 0;
 }
 
 @media (max-width: 640px) {
-  .composerPied small:nth-child(2) {
+  .composerAide {
     display: none;
   }
 }
 
+/* Libelle du composer en retrait discret, comme le composer epure de la
+   vitrine : l'accent reste pour le focus et l'envoi, pas pour l'etiquette. */
 .messagesFormulaire label {
-  color: var(--console-accent-texte, #b33a00);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-:global(html:not([data-theme="light"])) .messagesFormulaire label {
-  color: var(--console-accent-texte, #ff8a2a);
+  color: var(--console-doux);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 /* Reponses rapides : zone repliable au-dessus du champ, puces en rangées
@@ -665,7 +692,7 @@
   padding: 10px 12px;
   border: 1px solid var(--console-bord);
   border-radius: 14px;
-  background: var(--console-surface);
+  background: var(--console-fond);
   color: var(--console-encre);
   font: inherit;
   font-size: 16px;
@@ -694,6 +721,58 @@
   text-align: center;
 }
 
+.messagesVide p {
+  margin: 0;
+  max-width: 340px;
+}
+
+.messagesVide strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--console-encre);
+  font-size: 14px;
+}
+
+.messagesVide span {
+  display: block;
+  line-height: 1.5;
+}
+
+/* Squelette du premier chargement : trois bulles muettes dans le puits,
+   aux memes cotes que les vraies (client a gauche, agence a droite) — la
+   forme du fil arrive avant son contenu, sans bandeau parasite. */
+.messageSquelette {
+  width: min(62%, 380px);
+  pointer-events: none;
+  animation: console-squelette 1.2s ease-in-out infinite;
+}
+
+.message_agent.messageSquelette {
+  width: min(48%, 300px);
+}
+
+.squeletteBarre {
+  display: block;
+  width: 82%;
+  height: 12px;
+  margin-top: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--console-encre) 16%, transparent);
+}
+
+.squeletteBarre:first-child {
+  margin-top: 2px;
+}
+
+.squeletteBarreCourte {
+  width: 48%;
+}
+
+@keyframes console-squelette {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 .messagesFormulaire textarea:focus-visible {
   outline: 3px solid var(--console-accent);
   outline-offset: 2px;
@@ -711,6 +790,11 @@
 @media (prefers-reduced-motion: reduce) {
   .messagesFormulaire textarea {
     transition: none;
+  }
+
+  .message,
+  .messageSquelette {
+    animation: none;
   }
 }
 

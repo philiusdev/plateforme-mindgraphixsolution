@@ -333,14 +333,18 @@
   display: none;
 }
 
-/* Le message complet du client, pose comme une bulle sur le puits. */
+/* Le message complet du client, pose comme une bulle sur le puits : meme
+   geometrie que les bulles du fil agence (largeur bornee, coin bas gauche
+   resserre, ombre douce), alignee a gauche comme parle le client. */
 .contexteMessage {
+  max-width: min(85%, 560px);
   margin: 0;
   padding: 11px 13px;
   border: 1px solid var(--console-bord);
   border-radius: 18px 18px 18px 6px;
   background: var(--console-fond);
   color: var(--console-encre);
+  box-shadow: 0 6px 16px -10px rgb(21 22 27 / 0.35);
   font-size: 14.5px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -395,23 +399,44 @@
   line-height: 1.4;
 }
 
-/* Petite ligne au-dessus de la bulle du message d'origine (devis/tickets). */
+/* Ligne d'auteur au-dessus de la bulle du message d'origine (devis/tickets),
+   dans le meme langage que l'auteur des bulles du fil agence : « Message du
+   client » en accent-texte espace, dates en encre douce. */
 .bulleEntete {
   margin: 12px 0 6px;
   color: var(--console-doux);
   font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.bulleEntete strong {
+  color: var(--console-accent-texte, #b33a00);
+  font-weight: 700;
+}
+
+:global(html:not([data-theme="light"])) .bulleEntete strong {
+  color: var(--console-accent-texte, #ff8a2a);
+}
+
+.bulleEntete time {
   font-variant-numeric: tabular-nums;
 }
 
 /*
- * Mention honnete des canaux devis/tickets : pas de conversation ici, la
- * reponse part par e-mail. Carte filetee fond-2 (le creme vitrine), bouton
- * pilule vers la messagerie, jamais de faux composer.
+ * Zone d'action sous la bulle, pour les canaux devis/tickets : pas de
+ * conversation ici, la reponse part par e-mail. Elle se pose apres le
+ * message du client (jamais avant) comme le composer du fil agence : le
+ * texte explique a gauche, le bouton pilule vers la messagerie et le
+ * telephone a droite, jamais de faux composer.
  */
 .reponseMail {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
   padding: 12px 14px;
   border: 1px solid var(--console-bord);
   border-radius: var(--console-rayon);
@@ -420,15 +445,20 @@
 }
 
 .reponseMail p {
+  flex: 1 1 240px;
+  min-width: 0;
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
 }
 
 .reponseMail :global(.ui-bouton-fantome) {
-  justify-self: start;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   border-radius: 999px;
+  overflow-wrap: anywhere;
 }
 
 /* Rangée secondaire du dossier : les actions vivent sous un filet fin,
@@ -514,6 +544,15 @@
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+  }
+
+  /* Correctif de presentation : `display: flex` de `.filChat` ci-dessus a
+     meme specificite que la regle `[hidden]` plus haut mais vient apres
+     dans la feuille — sans ce verrou, toutes les fiches montees
+     s'empilaient dans la colonne au lieu d'une seule visible. Le DOM et
+     les brouillons des fiches cachees ne changent pas. */
+  .split .colonneFilChat :global(.record[hidden]) {
+    display: none;
   }
 }
 

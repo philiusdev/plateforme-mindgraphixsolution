@@ -2726,7 +2726,7 @@ export function AdminAgencyRequests({
                   <span className={stylesChat.enteteCorps}>
                     <strong>{demande.requester_name}</strong>
                     <span className={stylesChat.enteteSous}>
-                      Demande · {demande.subject} · {demande.reference}
+                      Demande · {demande.reference} · {demande.subject}
                       {demandeRechercheId === demande.id ? " · Résultat sélectionné" : ""}
                     </span>
                   </span>
