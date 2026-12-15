@@ -6,6 +6,8 @@ import { libelleCible, libelleTypeVariable, statutLisible } from "./integrations
 import { Badge, BoutonCopie } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 
+import { CauseFournisseur } from "./cause-fournisseur";
+
 import type { DemandeConfirmation } from "./etats";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
 import styles from "./operations-site.module.css";
@@ -88,6 +90,12 @@ type Props = {
    * renvoi aux Connexions fournisseurs, plutot que refusees apres le code personnel.
    */
   erreurVercel?: string | null;
+  /**
+   * Ouvre les Connexions fournisseurs (vue Systeme) en un clic depuis le
+   * bandeau « Fournisseur Vercel indisponible ». Absent : aucun lien rendu,
+   * meme patron que la fiche (CauseFournisseur).
+   */
+  onVoirConnexionsFournisseurs?: () => void;
   permissions: PermissionsOperations;
   confirmer: (demande: DemandeConfirmation) => void;
   onOperationsChange?: () => void;
@@ -243,7 +251,7 @@ export function demanderRedeploiement(args: {
   });
 }
 
-export function OperationsSite({ site, vercelProjectId, erreurVercel = null, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
+export function OperationsSite({ site, vercelProjectId, erreurVercel = null, onVoirConnexionsFournisseurs, permissions, confirmer, onOperationsChange, premierDeploiement = null, onPremierDeploiementChange }: Props) {
   const vercelIndisponible = Boolean(erreurVercel);
   const motifVercelIndisponible = "Vercel indisponible : vérifiez les Connexions fournisseurs.";
   const [erreur, setErreur] = useState<string | null>(null);
@@ -646,8 +654,18 @@ export function OperationsSite({ site, vercelProjectId, erreurVercel = null, per
       {blocPremierDeploiement}
       {vercelIndisponible ? (
         <p className="notice warning" role="status">
-          Fournisseur Vercel indisponible{erreurVercel ? ` : ${erreurVercel}` : ""} Les écritures ci-dessous sont
-          désactivées tant que la connexion n’est pas rétablie — vérifiez les Connexions fournisseurs.
+          Fournisseur Vercel indisponible
+          {erreurVercel ? (
+            <>
+              {" : "}
+              <CauseFournisseur
+                cause={{ code: null, message: erreurVercel }}
+                onVoirConnexions={onVoirConnexionsFournisseurs}
+              />
+            </>
+          ) : null}{" "}
+          Les écritures ci-dessous sont désactivées tant que la connexion n’est pas rétablie — vérifiez les
+          Connexions fournisseurs.
         </p>
       ) : null}
 

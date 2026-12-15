@@ -1611,6 +1611,7 @@ export function FicheSite({
                   site={{ id: site.id, name: site.name }}
                   vercelProjectId={vercelProjectIdPourOperations}
                   erreurVercel={erreurVercelFiche}
+                  onVoirConnexionsFournisseurs={() => onNavigate("development")}
                   permissions={{
                     vercelDeploy: permissions?.vercel_deploy === true,
                     sitesManage: permissions?.sites_manage === true,

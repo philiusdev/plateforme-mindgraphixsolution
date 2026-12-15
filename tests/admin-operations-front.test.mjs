@@ -56,6 +56,14 @@ test("le bouton Rétablir n'apparaît que sur les READY de production, sous rôl
   assert.match(fiche, /armerRafraichissement/);
 });
 
+test("le bandeau fournisseur indisponible des opérations relie aux Connexions fournisseurs en un clic", () => {
+  // Meme patron que la fiche (CauseFournisseur) : la cause Vercel connue
+  // avant les écritures propose le lien, pas seulement un texte.
+  assert.match(operations, /CauseFournisseur/);
+  assert.match(operations, /onVoirConnexionsFournisseurs/);
+  assert.match(fiche, /onVoirConnexionsFournisseurs=\{\(\) => onNavigate\("development"\)\}/);
+});
+
 test("les boutons git sont conditionnés au rôle et à la saisie exacte", () => {
   assert.match(panneau, /canEdit && !estDefault/);
   assert.match(panneau, /valeur:\s*demande\.branch/);
