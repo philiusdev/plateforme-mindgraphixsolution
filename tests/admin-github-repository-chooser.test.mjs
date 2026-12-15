@@ -25,6 +25,21 @@ test("le depot est valide avec le compte choisi puis rattache sans ecraser une m
   assert.doesNotMatch(route, /repoSchema|confirm_switch:|journaliserAction|\.from\("sites"\)\.update|update\.is\(|update\.eq\(/);
 });
 
+test("liaison depot : une session non fraiche (403 SESSION_NON_FRAICHE) affiche la reconnexion guidee", () => {
+  const debut = editeur.indexOf("async function executerLiaisonDepot(");
+  assert.ok(debut > 0);
+  const bloc = editeur.slice(debut, editeur.indexOf("useEffect(() => {", debut));
+  // Meme patron que l'ecriture de fichier et la carte OpenRouter : predicat
+  // partage, phrase centrale, avant le refus generique du rattachement.
+  assert.match(editeur, /import \{ CODE_SESSION_NON_FRAICHE, estSessionNonFraiche \} from "@\/lib\/admin-step-up-partage";/);
+  assert.match(bloc, /estSessionNonFraiche\(response\.status, codeErreur\)/);
+  assert.match(bloc, /setErreurChoixDepotGitHub\(MESSAGE_SESSION_EXPIREE\)/);
+  // L'erreur du dialogue de liaison relie « Se reconnecter » comme les autres bannieres.
+  assert.match(editeur, /erreurChoixDepotGitHub === MESSAGE_SESSION_EXPIREE/);
+  assert.match(editeur, /href="\/connexion"/);
+  assert.match(editeur, /Se reconnecter/);
+});
+
 test("le choix masque les comptes desactives et n'affiche aucun depot avant inventaire", () => {
   assert.match(editeur, /compte\.provider === "github"[\s\S]{0,100}!compte\.desactive/);
   assert.match(editeur, /provider", "github"/);

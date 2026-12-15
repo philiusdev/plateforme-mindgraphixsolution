@@ -32,7 +32,7 @@ import {
   INSTRUCTION_IA_MAX,
   libelleConfirmationLot,
 } from "@/lib/editeur-code-lot";
-import { CODE_SESSION_NON_FRAICHE } from "@/lib/admin-step-up-partage";
+import { CODE_SESSION_NON_FRAICHE, estSessionNonFraiche } from "@/lib/admin-step-up-partage";
 import { urlHttpExterne } from "@/lib/http-url";
 import { compter } from "./affichage";
 import { libelleStatutDeploiement } from "./integrations";
@@ -937,6 +937,17 @@ export function EditeurCode({
       // Échap : aucun code saisi, le dépôt n'est pas associé.
       if (estAnnulationStepUp(response)) return;
       const payload = await lireJson<{ github_repository?: string }>(response);
+      if (!response.ok) {
+        const codeErreur = payload && typeof payload === "object" && "code" in payload && typeof payload.code === "string"
+          ? payload.code
+          : null;
+        // Session non fraiche (403 SESSION_NON_FRAICHE) : le depot choisi
+        // n'est pas en cause, la sortie est la reconnexion, pas le rattachement.
+        if (estSessionNonFraiche(response.status, codeErreur)) {
+          setErreurChoixDepotGitHub(MESSAGE_SESSION_EXPIREE);
+          return;
+        }
+      }
       if (!response.ok || !("github_repository" in payload) || payload.github_repository !== depot.full_name) {
         throw new Error(messageErreur(payload, "Le dépôt n’a pas pu être enregistré sur le site."));
       }
@@ -3185,7 +3196,19 @@ export function EditeurCode({
                 )}
               </>
             )}
-            {erreurChoixDepotGitHub && <p className={styles.erreurDepot} role="alert">{erreurChoixDepotGitHub}</p>}
+            {erreurChoixDepotGitHub && (
+              <p className={styles.erreurDepot} role="alert">
+                {erreurChoixDepotGitHub}
+                {erreurChoixDepotGitHub === MESSAGE_SESSION_EXPIREE ? (
+                  <>
+                    {" "}
+                    <a className="button-secondary" href="/connexion">
+                      Se reconnecter
+                    </a>
+                  </>
+                ) : null}
+              </p>
+            )}
             <div className={styles.actionsDialogue}>
               <button
                 type="button"
