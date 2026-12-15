@@ -1987,7 +1987,11 @@ export function AdminDashboard({
    * intacts : ils continuent d'afficher un squelette pendant leur propre
    * relecture, comme ils le font deja.
    */
-  const pret = (onglet: Tab) => SECTIONS_PAR_ONGLET[onglet].every((section) => lues.has(section));
+  // Porte sur les sections REELLEMENT lues pour ce role : un comptable sans
+  // `support.view` n'a aucune section support lue (canal agence seul, lu par
+  // sa propre route) — exiger leads/tickets ici le bloquait en chargement
+  // perpetuel (every sur des sections jamais demandees).
+  const pret = (onglet: Tab) => sectionsOnglet(onglet, role).every((section) => lues.has(section));
 
   /**
    * L'onglet ouvert attend encore ses sections.
