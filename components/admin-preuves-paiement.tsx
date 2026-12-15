@@ -8,7 +8,7 @@ const LIBELLES_STATUT_PREUVE: Record<string, string> = {
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Bouton, ChampRecherche, EtatVide, Squelette } from "@/components/ui";
+import { Bouton, ChampRecherche, Confirmation, EtatVide, Squelette } from "@/components/ui";
 import { construireParametresFactures, normaliserRechercheFactures } from "./admin/recherche-factures";
 import {
   construireCorpsComptoir,
@@ -157,6 +157,7 @@ export function PanneauPreuvesPaiement({
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupeId, setOccupeId] = useState<string | null>(null);
+  const [preuveAValider, setPreuveAValider] = useState<Preuve | null>(null);
   const [motif, setMotif] = useState<Record<string, string>>({});
   const [reload, setReload] = useState(0);
   const [succes, setSucces] = useState<string | null>(null);
@@ -548,6 +549,87 @@ export function PanneauPreuvesPaiement({
       {erreur ? <p className="notice error" role="alert" id="comptoir-erreur">{erreur}</p> : null}
       {succes ? <p className="notice success" role="status">{succes}</p> : null}
 
+
+      {chargement ? <Squelette lignes={4} colonnes={5} /> : null}
+
+      {!chargement && preuves.length === 0 ? (
+        <EtatVide
+          titre={statut === "en_attente" ? "Aucune preuve en attente." : "Vide."}
+          description={statut === "en_attente"
+            ? "Les clients déposent leurs reçus depuis leur espace, pour une facture d’abonnement comme pour une facture de prestation agence ; vous pouvez aussi enregistrer un règlement reçu en personne dans le formulaire comptoir de ce panneau. Les preuves en attente apparaissent ici."
+            : "Aucune preuve dans cette catégorie."}
+        />
+      ) : null}
+
+      {!chargement && preuves.length > 0 ? (
+        <div className={styles.liste}>
+          {preuves.map((p) => {
+            const lienFichier = `/api/admin/agency/facturation/preuves/${p.id}`;
+            const ext = p.mime_type === "application/pdf" ? "PDF" : "image";
+            const confiance = p.amount_invoice !== null && p.amount_declared === p.amount_invoice;
+            return (
+              <div key={p.id} className={styles.ligne}>
+                <div className={styles.colPrincipale}>
+                  <strong>{p.invoice_number}</strong>
+                  <span className="muted">
+                    {p.tenant_name} · {p.source === "site" ? "déposée par le client" : "reçue en agence"}
+                    {p.invoice_kind === "agency_invoices" ? " · Facture de prestation" : null}
+                    {p.invoice_kind === "billing_invoices" ? " · Facture d’abonnement" : null}
+                  </span>
+                  <span className={styles.fichierInfo}>
+                    Fichier : {p.file_name ?? "sans nom"} · {ext} · {(p.file_bytes / 1024).toFixed(0)} Ko
+                  </span>
+                </div>
+                <div className={styles.colMontant}>
+                  <strong>{euro(p.amount_declared)}</strong>
+                  {p.amount_invoice !== null && (
+                    <span className={confiance ? styles.ok : styles.ko}>
+                      {confiance ? "montant concordant" : `sur la facture ${euro(p.amount_invoice)}`}
+                    </span>
+                  )}
+                </div>
+                <div className={styles.colMeta}>
+                  <code className={styles.reference}>{p.transaction_ref}</code>
+                  <span className="muted">{dateFr(p.created_at)}</span>
+                  {p.rejection_reason ? <span className="muted">Motif du rejet : {p.rejection_reason}</span> : null}
+                </div>
+                <div className={styles.colActions}>
+                  <a className={styles.lienVoir} href={lienFichier} target="_blank" rel="noreferrer noopener">Voir le fichier</a>
+                  {peutGerer && statut === "en_attente" ? (
+                    <>
+                      <Bouton
+                        variante="primary"
+                        type="button"
+                        disabled={occupeId === p.id}
+                        onClick={() => setPreuveAValider(p)}
+                      >
+                        {occupeId === p.id ? "…" : "Valider"}
+                      </Bouton>
+                      <Bouton
+                        variante="secondary"
+                        type="button"
+                        disabled={occupeId === p.id}
+                        onClick={() => void rejeter(p)}
+                      >
+                        Rejeter
+                      </Bouton>
+                      <input
+                        className={styles.champRejet}
+                        type="text"
+                        placeholder="Motif du rejet (obligatoire)"
+                        value={motif[p.id] ?? ""}
+                        onChange={(e) => setMotif((m) => ({ ...m, [p.id]: e.target.value }))}
+                        aria-label="Motif du rejet"
+                      />
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       {/*
         Comptoir : un reglement recu en personne s'enregistre avec la facture
         cible parmi les impayees trouvees par la recherche du comptoir, ou
@@ -693,84 +775,20 @@ export function PanneauPreuvesPaiement({
         </Bouton>
       </form>
 
-      {chargement ? <Squelette lignes={4} colonnes={5} /> : null}
-
-      {!chargement && preuves.length === 0 ? (
-        <EtatVide
-          titre={statut === "en_attente" ? "Aucune preuve en attente." : "Vide."}
-          description={statut === "en_attente"
-            ? "Les clients déposent leurs reçus depuis leur espace, pour une facture d’abonnement comme pour une facture de prestation agence ; vous pouvez aussi enregistrer un règlement reçu en personne dans le formulaire comptoir de ce panneau. Les preuves en attente apparaissent ici."
-            : "Aucune preuve dans cette catégorie."}
+      {preuveAValider ? (
+        <Confirmation
+          ouvert
+          titre={`Valider la preuve de ${preuveAValider.invoice_number} ?`}
+          description={`La facture sera marquée payée pour ${euro(preuveAValider.amount_declared)}. Vérifiez le montant déclaré contre votre relevé avant de confirmer.`}
+          libelleConfirmer="Valider la preuve"
+          enCours={occupeId === preuveAValider.id}
+          onConfirmer={() => {
+            const preuve = preuveAValider;
+            setPreuveAValider(null);
+            void valider(preuve);
+          }}
+          onAnnuler={() => setPreuveAValider(null)}
         />
-      ) : null}
-
-      {!chargement && preuves.length > 0 ? (
-        <div className={styles.liste}>
-          {preuves.map((p) => {
-            const lienFichier = `/api/admin/agency/facturation/preuves/${p.id}`;
-            const ext = p.mime_type === "application/pdf" ? "PDF" : "image";
-            const confiance = p.amount_invoice !== null && p.amount_declared === p.amount_invoice;
-            return (
-              <div key={p.id} className={styles.ligne}>
-                <div className={styles.colPrincipale}>
-                  <strong>{p.invoice_number}</strong>
-                  <span className="muted">
-                    {p.tenant_name} · {p.source === "site" ? "déposée par le client" : "reçue en agence"}
-                    {p.invoice_kind === "agency_invoices" ? " · Facture de prestation" : null}
-                    {p.invoice_kind === "billing_invoices" ? " · Facture d’abonnement" : null}
-                  </span>
-                  <span className={styles.fichierInfo}>
-                    Fichier : {p.file_name ?? "sans nom"} · {ext} · {(p.file_bytes / 1024).toFixed(0)} Ko
-                  </span>
-                </div>
-                <div className={styles.colMontant}>
-                  <strong>{euro(p.amount_declared)}</strong>
-                  {p.amount_invoice !== null && (
-                    <span className={confiance ? styles.ok : styles.ko}>
-                      {confiance ? "montant concordant" : `sur la facture ${euro(p.amount_invoice)}`}
-                    </span>
-                  )}
-                </div>
-                <div className={styles.colMeta}>
-                  <code className={styles.reference}>{p.transaction_ref}</code>
-                  <span className="muted">{dateFr(p.created_at)}</span>
-                  {p.rejection_reason ? <span className="muted">Motif du rejet : {p.rejection_reason}</span> : null}
-                </div>
-                <div className={styles.colActions}>
-                  <a className={styles.lienVoir} href={lienFichier} target="_blank" rel="noreferrer noopener">Voir le fichier</a>
-                  {peutGerer && statut === "en_attente" ? (
-                    <>
-                      <Bouton
-                        variante="primary"
-                        type="button"
-                        disabled={occupeId === p.id}
-                        onClick={() => void valider(p)}
-                      >
-                        {occupeId === p.id ? "…" : "Valider"}
-                      </Bouton>
-                      <Bouton
-                        variante="secondary"
-                        type="button"
-                        disabled={occupeId === p.id}
-                        onClick={() => void rejeter(p)}
-                      >
-                        Rejeter
-                      </Bouton>
-                      <input
-                        className={styles.champRejet}
-                        type="text"
-                        placeholder="Motif du rejet (obligatoire)"
-                        value={motif[p.id] ?? ""}
-                        onChange={(e) => setMotif((m) => ({ ...m, [p.id]: e.target.value }))}
-                        aria-label="Motif du rejet"
-                      />
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
       ) : null}
     </PanneauConsole>
   );

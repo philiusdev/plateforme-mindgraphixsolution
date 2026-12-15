@@ -11,6 +11,7 @@
   background: transparent;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
+  min-height: var(--cible-tactile);
   padding: 6px 14px;
   cursor: pointer;
   touch-action: manipulation;
@@ -31,6 +32,7 @@
   background: var(--console-surface-2);
   border: 1px solid var(--console-bord, var(--line-fort));
   border-radius: 999px;
+  min-height: var(--cible-tactile);
   padding: 6px 14px;
   cursor: pointer;
   box-shadow: inset 0 -2px 0 var(--console-accent, var(--primary));
@@ -168,7 +170,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 6px 14px;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
@@ -187,7 +189,7 @@
 }
 
 .champRejet {
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 7px 12px;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
@@ -217,6 +219,7 @@
 .comptoir {
   display: grid;
   gap: 12px;
+  margin-top: 16px;
   margin-bottom: 14px;
   padding: 16px;
   border: 1px solid var(--console-bord);
@@ -254,7 +257,7 @@
 .comptoir input,
 .comptoir select {
   width: 100%;
-  min-height: 36px;
+  min-height: var(--cible-tactile);
   padding: 7px 12px;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
@@ -310,6 +313,23 @@
 
 .comptoir input[type="file"]:not(:disabled)::file-selector-button:hover {
   border-color: var(--console-bord, var(--line-fort));
+}
+
+/* Boutons du panneau (onglets entetes, actions de preuve, comptoir) :
+   cibles tactiles a 44 px (--cible-tactile), comme les saisies ci-dessus. */
+.actionsHaut :global(.ui-bouton),
+.actionsHaut :global(.ui-bouton-fantome),
+.actionsHaut :global(.ui-bouton-danger),
+.ligne :global(.ui-bouton),
+.ligne :global(.ui-bouton-fantome),
+.ligne :global(.ui-bouton-danger),
+.comptoir :global(.ui-bouton),
+.comptoir :global(.ui-bouton-fantome),
+.comptoir :global(.ui-bouton-danger),
+.actionsHaut :global(.button-secondary),
+.ligne :global(.button-secondary),
+.comptoir :global(.button-secondary) {
+  min-height: var(--cible-tactile);
 }
 
 @media (prefers-reduced-motion: reduce) {

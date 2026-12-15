@@ -1420,7 +1420,7 @@ export function AdminBillingPanel({
                   return (
                     <>
                       {date(a.current_period_end)}
-                      {echueApres ? <small>échue</small> : null}
+                      {echueApres ? <small className={styles.echue}>échue</small> : null}
                     </>
                   );
                 },

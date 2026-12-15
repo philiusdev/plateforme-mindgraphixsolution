@@ -30,7 +30,9 @@ test("devis : la liste passe en cartes, les lignes du detail restent un tableau"
   const devis = lire("components/admin-agency-devis.tsx");
   assert.equal((devis.match(/cartesToujours/g) ?? []).length, 1);
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number, colonnes: \["status", "total", "validite", "actions"\] \}\}/);
-  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label \}\}/);
+  // Lignes du detail en cartes mobiles : le libelle est le titre de la carte,
+  // il n'est donc plus repete en champ ; les colonnes chiffrees suivent.
+  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label, colonnes: colonnesLignes\.map\(\(c\) => c\.cle\)\.filter\(\(cle\) => cle !== "label"\) \}\}/);
 });
 
 test("registre et journal : listes en cartes a toutes les largeurs", () => {

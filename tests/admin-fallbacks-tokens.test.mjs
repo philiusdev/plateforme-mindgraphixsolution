@@ -62,7 +62,9 @@ const conserves = [
   ["--console-danger, var(--danger)", 10],
   // 31 depuis la refonte Messages : la pilule de canal redondante des lignes
   // de conversation (vue mono-canal) a ete retiree, avec son seul usage ici.
-  ["--console-doux, var(--ink-doux)", 31],
+  // 30 depuis le lot design Argent : la pastille de statut de l'onglet Argent
+  // passe en encre pleine, son repli doux retire.
+  ["--console-doux, var(--ink-doux)", 30],
   ["--console-fond, #f5efe5", 1],
   ["--console-succes, var(--success)", 7],
   ["--console-surface, var(--surface-2)", 1],

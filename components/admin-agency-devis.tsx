@@ -408,7 +408,7 @@ export function AdminAgencyDevis({
         ) : (
           <EtatVide
             titre="Aucun devis émis"
-            description="Un devis apparaît ici dès qu'une demande est chiffrée en lignes depuis la file des demandes."
+            description="Un devis apparaît ici dès qu’une demande est chiffrée en lignes. Les demandes se traitent dans « Messages », canal « Demandes » : chiffrez-en une pour créer son premier devis."
           />
         )
       ) : (
@@ -926,7 +926,7 @@ function DevisDetail({
           <TableauDonnees
             lignes={lignes}
             cleLigne={(l) => l.id}
-            carteMobile={{ titre: (l) => l.label }}
+            carteMobile={{ titre: (l) => l.label, colonnes: colonnesLignes.map((c) => c.cle).filter((cle) => cle !== "label") }}
             colonnes={colonnesLignes}
           />
         )}
@@ -941,7 +941,7 @@ function DevisDetail({
               {typeof devis.sous_total_cents === "number" ? (
                 <div className={styles.dlLigne}>
                   <dt>Sous-total</dt>
-                  <dd>{montant(devis.sous_total_cents, devis.currency)}</dd>
+                  <dd className={styles.montantDl}>{montant(devis.sous_total_cents, devis.currency)}</dd>
                 </div>
               ) : null}
               {typeof devis.remise_globale_cents === "number" ? (
@@ -950,13 +950,13 @@ function DevisDetail({
                     Remise globale
                     {typeof devis.remise_globale_pct === "number" ? ` (${formaterPct(devis.remise_globale_pct)})` : ""}
                   </dt>
-                  <dd>−{montant(devis.remise_globale_cents, devis.currency)}</dd>
+                  <dd className={styles.montantDl}>−{montant(devis.remise_globale_cents, devis.currency)}</dd>
                 </div>
               ) : null}
               {typeof devis.total_tva_cents === "number" ? (
                 <div className={styles.dlLigne}>
                   <dt>Total TVA</dt>
-                  <dd>{montant(devis.total_tva_cents, devis.currency)}</dd>
+                  <dd className={styles.montantDl}>{montant(devis.total_tva_cents, devis.currency)}</dd>
                 </div>
               ) : null}
               {devis.conditions_paiement?.trim() ? (

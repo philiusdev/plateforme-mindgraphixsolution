@@ -203,7 +203,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 34px;
+  min-height: var(--cible-tactile);
   margin-top: 6px;
   padding: 7px 10px;
   border: 1px solid var(--line);
@@ -256,7 +256,7 @@
   border: 1px solid var(--line);
   border-radius: var(--puce);
   background: var(--surface-2);
-  color: var(--ink-doux);
+  color: var(--ink);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -320,4 +320,65 @@
 .detail :global(.text-button:disabled) {
   border-color: transparent;
   background: transparent;
+}
+
+/* Montants des totaux du tiroir : aligns a droite, chiffres tabulaires,
+   pour se comparer d'un coup d'oeil sous le total TTC de l'en-tete. */
+.montantDl {
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Cartes des lignes du devis (rendu mobile du tableau) : libelle a gauche,
+   valeur chiffree a droite sur la meme ligne ; le total de la ligne, dernier
+   champ, est separe par un filet et porte le ton. Sans cela chaque ligne de
+   devis empile six libelles sur six lignes et le total se perd en bas. */
+.detail :global(.ui-data-card .ui-data-field) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail :global(.ui-data-card .ui-data-field > div) {
+  text-align: right;
+}
+
+.detail :global(.ui-data-card .ui-data-field:last-of-type) {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+/* Cibles tactiles de la liste et du tiroir : 44 px (--cible-tactile) pour
+   les boutons, les boutons texte et les choix radio de la decision. */
+.liste :global(.ui-bouton),
+.liste :global(.ui-bouton-fantome),
+.liste :global(.ui-bouton-danger),
+.liste :global(.button-secondary),
+.detail :global(.ui-bouton),
+.detail :global(.ui-bouton-fantome),
+.detail :global(.ui-bouton-danger),
+.detail :global(.button-secondary) {
+  min-height: var(--cible-tactile);
+}
+
+.liste :global(.text-button),
+.detail :global(.text-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+}
+
+.decision label:has(> input[type="radio"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--cible-tactile);
+}
+
+.decision label:has(> input[type="radio"]) input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }

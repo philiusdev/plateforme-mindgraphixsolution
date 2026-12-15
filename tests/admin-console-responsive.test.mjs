@@ -29,7 +29,8 @@ test("les tableaux de devis d'agence utilisent le rendu cartes mobiles existant"
   // Liste en cartes permanentes : le numero est le titre de la carte, il
   // n'est donc plus repete en champ (meme patron que les factures impayees).
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number, colonnes: \["status", "total", "validite", "actions"\] \}\}/);
-  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label \}\}/);
+  // Lignes du detail : meme patron — le libelle-titre n'est pas repete en champ.
+  assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label, colonnes: colonnesLignes\.map\(\(c\) => c\.cle\)\.filter\(\(cle\) => cle !== "label"\) \}\}/);
 });
 
 test("securite et sessions : cartes sobres a toutes les largeurs, propositions en cartes sobres", () => {

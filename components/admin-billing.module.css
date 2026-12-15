@@ -112,6 +112,7 @@
 .echue {
   color: var(--console-danger, var(--danger));
   font-weight: 700;
+  margin-left: 6px;
 }
 
 /* ---------- Barre de page ---------- */
@@ -137,7 +138,7 @@
   border: 1px solid var(--console-bord);
   border-radius: 999px;
   background: var(--console-surface-2);
-  color: var(--console-doux, var(--ink-doux));
+  color: var(--console-encre);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -218,6 +219,27 @@
 
 .page :global(.text-button.danger:disabled) {
   color: var(--console-doux);
+}
+
+/* Cibles tactiles de l'onglet Argent : boutons et saisies a 44 px
+   (--cible-tactile), y compris les boutons texte des cartes et tableaux. */
+.page :global(.ui-bouton),
+.page :global(.ui-bouton-fantome),
+.page :global(.ui-bouton-danger),
+.page :global(.button-secondary) {
+  min-height: var(--cible-tactile);
+}
+
+.page :global(.text-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+}
+
+.page :global(.stack) input:not([type="checkbox"]),
+.page :global(.stack) select,
+.page :global(.stack) textarea {
+  min-height: var(--cible-tactile);
 }
 
 @media (prefers-reduced-motion: reduce) {
