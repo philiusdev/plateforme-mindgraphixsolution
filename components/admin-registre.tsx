@@ -223,7 +223,12 @@ function lireRegistre(corps: unknown): Registre | null {
   };
 }
 
-export function AdminRegistre() {
+export function AdminRegistre({
+  relecture = 0,
+}: {
+  /** Compteur du bouton « Actualiser » global : en dependance de l'effet de montage, il relit la route. */
+  relecture?: number;
+} = {}) {
   const router = useRouter();
   const [registre, setRegistre] = useState<Registre | null>(null);
   const [chargement, setChargement] = useState(true);
@@ -302,7 +307,7 @@ export function AdminRegistre() {
 
   useEffect(() => {
     void recharger();
-  }, [recharger]);
+  }, [recharger, relecture]);
 
   const ajouter = useCallback(
     (evenement: FormEvent) => {

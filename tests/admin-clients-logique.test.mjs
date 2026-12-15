@@ -37,7 +37,7 @@ test("les segments sont ceux du contrat backend, dans l'ordre affiche", () => {
 test("segment et espace sont transmis en query au relais existant, page 1 a chaque changement", () => {
   assert.match(panneau, /if \(segment !== SEGMENT_CLIENT_DEFAUT\) parametres\.set\("segment", segment\);/);
   assert.match(panneau, /if \(espace\) parametres\.set\("espace", espace\);/);
-  assert.match(panneau, /const cleRequete = `\$\{page\}:\$\{taille\}:\$\{actualisation\}:\$\{rechercheServeur\}:\$\{segment\}:\$\{espace\}`;/);
+  assert.match(panneau, /const cleRequete = `\$\{page\}:\$\{taille\}:\$\{actualisation\}:\$\{relecture\}:\$\{rechercheServeur\}:\$\{segment\}:\$\{espace\}`;/);
   assert.match(panneau, /function changerSegment\(valeur: SegmentClient\) \{\s*setSegment\(valeur\);\s*setPage\(1\);\s*\}/);
   assert.match(panneau, /function changerEspace\(valeur: string\) \{\s*setEspace\(valeur\);\s*setPage\(1\);\s*\}/);
   assert.match(panneau, /aria-pressed=\{segment === segmentChoisi\.valeur\}/);

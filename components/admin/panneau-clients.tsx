@@ -309,6 +309,7 @@ function paginationLue(corps: unknown, tailleDemandee: number): ListeClients | n
 export function PanneauClients({
   clientCible = null,
   onOuvrirDossier,
+  relecture = 0,
 }: {
   /**
    * Client vise depuis une alerte (« Nouveau client inscrit ») : la fiche
@@ -318,6 +319,8 @@ export function PanneauClients({
   clientCible?: { userId: string; libelle?: string } | null;
   /** Ouvre demarche ou ticket de la fiche dans sa file (callback du dashboard). */
   onOuvrirDossier?: (famille: "devis" | "tickets", id: string) => void;
+  /** Compteur du bouton « Actualiser » global : l'inclure dans la cle relit la route. */
+  relecture?: number;
 } = {}) {
   const [rechercheServeur, setRechercheServeur] = useState("");
   const [segment, setSegment] = useState<SegmentClient>(SEGMENT_CLIENT_DEFAUT);
@@ -331,7 +334,7 @@ export function PanneauClients({
   const [erreurListe, setErreurListe] = useState<{ cle: string; message: string } | null>(null);
   const sequenceClients = useRef(0);
 
-  const cleRequete = `${page}:${taille}:${actualisation}:${rechercheServeur}:${segment}:${espace}`;
+  const cleRequete = `${page}:${taille}:${actualisation}:${relecture}:${rechercheServeur}:${segment}:${espace}`;
   const chargement = liste?.cle !== cleRequete && erreurListe?.cle !== cleRequete;
   const messageErreur = erreurListe?.cle === cleRequete ? erreurListe.message : null;
   const clientsActifs = liste?.cle === cleRequete ? liste.clients : [];

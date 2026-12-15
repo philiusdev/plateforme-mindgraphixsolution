@@ -33,7 +33,7 @@ test("le tableau de bord monte le panneau Clients dans son PanneauOnglet", () =>
   );
   assert.match(
     tableauDeBord,
-    /\{onglet === "clients" && \(\s*<PanneauOnglet id="clients" occupe=\{false\}>\s*<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} \/>\s*<\/PanneauOnglet>\s*\)\}/,
+    /\{onglet === "clients" && \(\s*<PanneauOnglet id="clients" occupe=\{false\}>\s*<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} relecture=\{relecturePanneau\} \/>\s*<\/PanneauOnglet>\s*\)\}/,
   );
 });
 

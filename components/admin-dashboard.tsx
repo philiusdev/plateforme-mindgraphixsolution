@@ -213,6 +213,22 @@ function sectionsNonLues(
 }
 
 /**
+ * Onglets dont le panneau lit sa propre route plutot que les sections de
+ * `/api/admin` relues par `lire` (Clients, Vitrine, Journal, Activite,
+ * Propositions, Registre). Pour eux, relire les sections ne change rien a
+ * l'ecran : seul le compteur de relecture passe au panneau le force a relire
+ * sa route, comme `relectureSecurite` le fait pour la Securite.
+ */
+const ONGLETS_ROUTE_PROPRE: Tab[] = [
+  "clients",
+  "vitrine",
+  "journal",
+  "client_activity",
+  "propositions",
+  "registre",
+];
+
+/**
  * Le centre de controle.
  *
  * ---------------------------------------------------------------------------
@@ -265,6 +281,9 @@ export function AdminDashboard({
   const [erreurInitiale, setErreurInitiale] = useState<string | null>(null);
   const [erreurAnnonces, setErreurAnnonces] = useState<string | null>(null);
   const [relectureSecurite, setRelectureSecurite] = useState(0);
+  // Meme compteur, pour les panneaux a route propre (`ONGLETS_ROUTE_PROPRE`) :
+  // « Actualiser » l'incremente et chaque panneau relit sa propre route.
+  const [relecturePanneau, setRelecturePanneau] = useState(0);
   const [securiteEnCours, setSecuriteEnCours] = useState(false);
   // L'onglet vient de l'adresse des le premier rendu client. Le rendu serveur
   // ne montre que l'ecran de chargement, donc les deux marquages coincident
@@ -1606,6 +1625,11 @@ export function AdminDashboard({
       setRelectureSecurite((numero) => numero + 1);
       return;
     }
+    // Panneau a route propre : les sections relues ci-dessous ne le concernent
+    // pas, seul le compteur passe en prop le force a relire sa route.
+    if (ONGLETS_ROUTE_PROPRE.includes(onglet)) {
+      setRelecturePanneau((numero) => numero + 1);
+    }
     void lire([...sectionsOnglet(onglet, role), "metrics"]);
   }, [lire, onglet, role]);
   const actualisationEnCours = rafraichit || (onglet === "security" && securiteEnCours);
@@ -2483,7 +2507,7 @@ export function AdminDashboard({
       */}
       {onglet === "clients" && (
         <PanneauOnglet id="clients" occupe={false}>
-          <PanneauClients clientCible={clientCible} onOuvrirDossier={ouvrirDossier} />
+          <PanneauClients clientCible={clientCible} onOuvrirDossier={ouvrirDossier} relecture={relecturePanneau} />
         </PanneauOnglet>
       )}
 
@@ -2529,7 +2553,7 @@ export function AdminDashboard({
 
       {onglet === "client_activity" && (
         <PanneauOnglet id="client_activity" occupe={false}>
-          <AdminActiviteClients termeRecherche={termeActiviteRecherche} />
+          <AdminActiviteClients termeRecherche={termeActiviteRecherche} relecture={relecturePanneau} />
         </PanneauOnglet>
       )}
 
@@ -2689,6 +2713,7 @@ export function AdminDashboard({
           <AdminVitrine
             confirmer={demander}
             peutGerer={roleAutorisePermission(dashboard.admin_role, "agency.manage")}
+            relecture={relecturePanneau}
           />
         </PanneauOnglet>
       )}
@@ -2833,13 +2858,13 @@ export function AdminDashboard({
       */}
       {onglet === "journal" && (
         <PanneauOnglet id="journal" occupe={false}>
-          <AdminJournal />
+          <AdminJournal relecture={relecturePanneau} />
         </PanneauOnglet>
       )}
 
       {onglet === "registre" && (
         <PanneauOnglet id="registre" occupe={false}>
-          <OngletsPlateforme />
+          <OngletsPlateforme relecture={relecturePanneau} />
         </PanneauOnglet>
       )}
 
@@ -2849,7 +2874,7 @@ export function AdminDashboard({
       */}
       {onglet === "propositions" && (
         <PanneauOnglet id="propositions" occupe={false}>
-          <PanneauPropositions />
+          <PanneauPropositions relecture={relecturePanneau} />
         </PanneauOnglet>
       )}
 

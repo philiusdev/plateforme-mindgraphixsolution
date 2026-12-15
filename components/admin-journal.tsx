@@ -505,7 +505,12 @@ function lireReponse(corps: unknown): { entrees: Entree[]; pagination: Paginatio
   };
 }
 
-export function AdminJournal() {
+export function AdminJournal({
+  relecture = 0,
+}: {
+  /** Compteur du bouton « Actualiser » global : en dependance, il relit la route comme `tentative`. */
+  relecture?: number;
+} = {}) {
   const [saisies, setSaisies] = useState<Filtres>(FILTRES_VIDES);
   const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES);
   const [page, setPage] = useState(1);
@@ -589,7 +594,7 @@ export function AdminJournal() {
       });
 
     return () => arret.abort();
-  }, [cleJournal, filtres, pageLue, taille, tentative]);
+  }, [cleJournal, filtres, pageLue, taille, tentative, relecture]);
 
   const poserFiltre = useCallback((cle: keyof Filtres, valeur: string) => {
     setSaisies((courantes) => ({ ...courantes, [cle]: valeur }));

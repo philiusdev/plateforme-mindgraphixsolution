@@ -150,7 +150,12 @@ function estAbortion(cause: unknown): boolean {
   return cause instanceof DOMException && cause.name === "AbortError";
 }
 
-export function PanneauPropositions() {
+export function PanneauPropositions({
+  relecture = 0,
+}: {
+  /** Compteur du bouton « Actualiser » global : en dependance de l'effet de lecture, il relit la route. */
+  relecture?: number;
+} = {}) {
   const [donnees, setDonnees] = useState<ReponseListe | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -185,7 +190,7 @@ export function PanneauPropositions() {
     }
     void monter();
     return () => controleur.abort();
-  }, []);
+  }, [relecture]);
 
   /** Relecture silencieuse : l'ecran garde ses lignes le temps de la reponse. */
   const recharger = useCallback(() => {

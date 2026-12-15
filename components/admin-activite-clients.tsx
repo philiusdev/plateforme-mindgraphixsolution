@@ -470,9 +470,12 @@ function exporterActivite(resultat: Resultat) {
 
 export function AdminActiviteClients({
   termeRecherche = "",
+  relecture = 0,
 }: {
   /** Recherche globale : terme a appliquer a la recherche de cette vue. */
   termeRecherche?: string;
+  /** Compteur du bouton « Actualiser » global : l'inclure dans la cle relit la route. */
+  relecture?: number;
 } = {}) {
   const [type, setType] = useState<"actions" | "achats" | "inscriptions">("achats");
   const [tenantId, setTenantId] = useState("");
@@ -499,7 +502,7 @@ export function AdminActiviteClients({
   const [erreur, setErreur] = useState<{ cle: string; message: string } | null>(null);
   const sequence = useRef(0);
   const rechercheEnCours = saisie.trim() !== recherche;
-  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
+  const cleRequete = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}|${relecture}`;
   const resultat = !rechercheEnCours && reponse?.cle === cleRequete ? reponse.resultat : null;
   const erreurActuelle = !rechercheEnCours && erreur?.cle === cleRequete ? erreur.message : "";
   const charge = resultat === null && erreurActuelle === "";
@@ -507,7 +510,7 @@ export function AdminActiviteClients({
   useEffect(() => {
     const numero = ++sequence.current;
     const arret = new AbortController();
-    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}`;
+    const cle = `${type}|${tenantId}|${recherche}|${page}|${taille}|${periodeJours}|${rechercheBoutique}|${pageBoutiques}|${revision}|${relecture}`;
     const parametres = new URLSearchParams({
       type,
       page: String(page),
@@ -558,7 +561,7 @@ export function AdminActiviteClients({
       arret.abort();
       if (numero === sequence.current) sequence.current += 1;
     };
-  }, [type, tenantId, recherche, page, taille, periodeJours, rechercheBoutique, pageBoutiques, revision]);
+  }, [type, tenantId, recherche, page, taille, periodeJours, rechercheBoutique, pageBoutiques, revision, relecture]);
 
   useEffect(() => {
     const minuterie = window.setTimeout(() => {

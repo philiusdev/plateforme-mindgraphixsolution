@@ -2257,10 +2257,13 @@ function CarteMaintenanceVitrine({
 export function AdminVitrine({
   confirmer,
   peutGerer = true,
+  relecture = 0,
 }: {
   confirmer: (demande: DemandeConfirmation) => void;
   /** Faux = lecture seule : les écritures vitrine exigent `agency.manage`. */
   peutGerer?: boolean;
+  /** Compteur du bouton « Actualiser » global : passe par `recharger()` ci-dessous. */
+  relecture?: number;
 }) {
   const [contenu, setContenu] = useState<ContenuVitrine | null>(null);
   const [initial, setInitial] = useState("");
@@ -2452,6 +2455,16 @@ export function AdminVitrine({
       action: () => charger(true),
     });
   }
+
+  // « Actualiser » global : meme chemin que le bouton « Recharger » interne,
+  // confirmation comprise quand une saisie locale n'est pas enregistree. La
+  // reference ignore le premier rendu : le montage charge deja le contenu.
+  const relecturePrecedente = useRef(relecture);
+  useEffect(() => {
+    if (relecturePrecedente.current === relecture) return;
+    relecturePrecedente.current = relecture;
+    recharger();
+  });
 
   function maj(chemin: readonly (string | number)[], valeur: unknown) {
     setContenu((courant) => (courant ? avecChemin(courant, chemin, valeur) : courant));

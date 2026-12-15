@@ -16,7 +16,7 @@ const composantTabs = readFileSync(
 );
 
 test("les reglages plateforme et le registre ont des vues distinctes sous l'onglet existant", () => {
-  assert.match(tableauDeBord, /<OngletsPlateforme\s*\/>/);
+  assert.match(tableauDeBord, /<OngletsPlateforme relecture=\{relecturePanneau\} \/>/);
   assert.match(onglets, /useState<VuePlateforme>\("acces"\)/);
   assert.match(onglets, /label: "Accès plateforme"/);
   assert.match(onglets, /label: "Paramètres plateforme"/);

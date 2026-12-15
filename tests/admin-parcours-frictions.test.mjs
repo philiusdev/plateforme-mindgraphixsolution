@@ -170,7 +170,7 @@ test("demarches et tickets de la fiche ouvrent leur dossier via le dashboard", (
   assert.match(ficheClient, /onOuvrir=\{onOuvrirDossier \? \(id\) => onOuvrirDossier\("tickets", id\) : undefined\}/);
   assert.match(ficheClient, /ligne\.id && onOuvrir \? \(/);
   assert.match(panneauClients, /onOuvrirDossier=\{onOuvrirDossier\}/);
-  assert.match(dashboard, /<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} \/>/);
+  assert.match(dashboard, /<PanneauClients clientCible=\{clientCible\} onOuvrirDossier=\{ouvrirDossier\} relecture=\{relecturePanneau\} \/>/);
 });
 
 /* 7. Alertes precises. */

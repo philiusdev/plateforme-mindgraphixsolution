@@ -11,7 +11,12 @@ import { ConfigurationPublication } from "./comptes-fournisseurs";
 
 type VuePlateforme = "acces" | "parametres";
 
-export function OngletsPlateforme() {
+export function OngletsPlateforme({
+  relecture = 0,
+}: {
+  /** Compteur du bouton « Actualiser » global, transmis aux deux sections a route propre. */
+  relecture?: number;
+} = {}) {
   const [vue, setVue] = useState<VuePlateforme>("acces");
 
   return (
@@ -32,12 +37,12 @@ export function OngletsPlateforme() {
         {
           id: "acces",
           label: "Accès plateforme",
-          content: <AdminRegistre />,
+          content: <AdminRegistre relecture={relecture} />,
         },
         {
           id: "parametres",
           label: "Paramètres plateforme",
-          content: <ConfigurationPublication />,
+          content: <ConfigurationPublication relecture={relecture} />,
         },
       ]}
     />

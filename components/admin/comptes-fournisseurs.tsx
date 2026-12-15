@@ -614,7 +614,12 @@ export function ParametresComptesPersonnels({
   );
 }
 
-export function ConfigurationPublication() {
+export function ConfigurationPublication({
+  relecture = 0,
+}: {
+  /** Compteur du bouton « Actualiser » global : en dependance, il relit la route comme `revision`. */
+  relecture?: number;
+} = {}) {
   const [etat, setEtat] = useState<EtatComptes | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -638,7 +643,7 @@ export function ConfigurationPublication() {
     return () => {
       actif = false;
     };
-  }, [revision]);
+  }, [revision, relecture]);
 
   return (
     <PanneauConsole
