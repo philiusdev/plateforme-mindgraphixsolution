@@ -91,7 +91,7 @@ test("le bouton Relancer est dans les actions de la facture, gate billing.manage
 });
 
 test("le clic passe par le rejeu step-up et un seul envoi a la fois", () => {
-  assert.match(panneau, /import \{ estAnnulationStepUp, fetchAvecReauthentification \} from "\.\/admin\/reauthentification";/);
+  assert.match(panneau, /import \{ estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree \} from "\.\/admin\/reauthentification";/);
   const debut = panneau.indexOf("async function relancerFacture(facture: Facture)");
   assert.ok(debut >= 0, "handler relancerFacture introuvable");
   const handler = panneau.slice(debut, panneau.indexOf("function choisirEspace", debut));
@@ -109,8 +109,8 @@ test("le clic passe par le rejeu step-up et un seul envoi a la fois", () => {
 test("un refus ne produit jamais le message de succes, un succes relit le panneau", () => {
   const debut = panneau.indexOf("async function relancerFacture(facture: Facture)");
   const handler = panneau.slice(debut, panneau.indexOf("function choisirEspace", debut));
-  assert.match(handler, /if \(!reponse\.ok\) \{\s+avertir\(messageRefusRelance\(corps, reponse\.status\), "rouge"\);\s+return;/);
-  const indiceRefus = handler.indexOf('avertir(messageRefusRelance(corps, reponse.status), "rouge")');
+  assert.match(handler, /if \(!reponse\.ok\) \{\s+const motif = messageRefusRelance\(corps, reponse\.status\);\s+avertir\(motif, "rouge", lienSiSessionExpiree\(motif\)\);\s+return;/);
+  const indiceRefus = handler.indexOf("avertir(motif,");
   const indiceSucces = handler.indexOf("avertir(message, \"vert\")");
   assert.ok(indiceRefus >= 0 && indiceSucces > indiceRefus, "le refus precede le succes");
   assert.match(handler, /const message = messageRelanceEnvoyee\(corps\);/);

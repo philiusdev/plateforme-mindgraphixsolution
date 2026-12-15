@@ -17,7 +17,7 @@ export { ChargementConsole } from "./chargement-console";
 export type { ChargementConsoleProps } from "./chargement-console";
 export { Badge } from "./badge";
 export { FileMessages } from "./bandeau";
-export type { MessageBandeau } from "./bandeau";
+export type { LienBandeau, MessageBandeau } from "./bandeau";
 export { Confirmation } from "./confirmation";
 export { Statistique } from "./statistique";
 

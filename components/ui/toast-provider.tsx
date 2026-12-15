@@ -3,11 +3,11 @@
 import { createContext, useCallback, useContext, useState } from "react";
 
 import { FileMessages } from "./bandeau";
-import type { MessageBandeau } from "./bandeau";
+import type { LienBandeau, MessageBandeau } from "./bandeau";
 import type { Ton } from "./tableau";
 
 type ToastContextValue = {
-  toast: (texte: string, ton?: Ton) => void;
+  toast: (texte: string, ton?: Ton, lien?: LienBandeau) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -33,11 +33,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
    * avant les alertes rouges, qui attendent qu'on les lise. Le message qui
    * vient d'arriver n'est jamais celui qu'on retire.
    */
-  const toast = useCallback((texte: string, ton: Ton = "neutre") => {
+  const toast = useCallback((texte: string, ton: Ton = "neutre", lien?: LienBandeau) => {
     if (!texte) return;
     const id = ++compteur;
     setMessages((prev) => {
-      const liste = [...prev.filter((m) => m.ton !== ton || m.texte !== texte), { id, ton, texte }];
+      const liste = [...prev.filter((m) => m.ton !== ton || m.texte !== texte), { id, ton, texte, lien }];
       while (liste.length > TOASTS_MAX) {
         const ancien = liste.slice(0, -1).findIndex((m) => m.ton !== "rouge");
         liste.splice(ancien === -1 ? 0 : ancien, 1);

@@ -593,6 +593,8 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 .ui-bandeau--rouge { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
 .ui-bandeau--bleu { border-left-color: var(--info); background: color-mix(in srgb, var(--info) 10%, var(--surface)); }
 .ui-bandeau > .ui-bandeau-texte { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.ui-bandeau-lien { flex: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ui-bandeau-lien:hover { text-decoration-thickness: 2px; }
 .ui-bandeau-fermer {
   flex: none; width: var(--cible-tactile); height: var(--cible-tactile); padding: 0;
   border: 0; border-radius: var(--rayon); background: transparent;

@@ -26,7 +26,17 @@ export { dureeAffichage } from "./bandeau-delai";
  * `id` est un entier, comme dans les listes de messages deja en place dans la
  * console : le contrat des ecrans qui consomment cette file ne change pas.
  */
-export type MessageBandeau = { id: number; ton: Ton; texte: string };
+/**
+ * Lien porte par un message, apres son texte.
+ *
+ * Optionnel et retrocompatible : sans `lien`, le bandeau rend exactement ce
+ * qu'il rendait avant. Le primitif ne decide pas quand un lien est present —
+ * l'appelant fournit le libelle et la destination, la session expiree se
+ * reconnait au centre (`lienSiSessionExpiree` dans step-up).
+ */
+export type LienBandeau = { libelle: string; href: string };
+
+export type MessageBandeau = { id: number; ton: Ton; texte: string; lien?: LienBandeau };
 
 /** Le ton ne doit jamais se lire par la seule couleur : il est aussi nomme. */
 const LIBELLE_TON: Record<Ton, string> = {
@@ -82,6 +92,11 @@ function Bandeau({ message, onEffacer }: { message: MessageBandeau; onEffacer: (
       }}>
       <Badge ton={message.ton}>{LIBELLE_TON[message.ton]}</Badge>
       <span className="ui-bandeau-texte">{message.texte}</span>
+      {message.lien ? (
+        <a className="ui-bandeau-lien" href={message.lien.href}>
+          {message.lien.libelle}
+        </a>
+      ) : null}
       <button
         type="button"
         className="ui-bandeau-fermer"

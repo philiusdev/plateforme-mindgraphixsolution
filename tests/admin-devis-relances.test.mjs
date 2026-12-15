@@ -135,10 +135,10 @@ test("les deux relances passent par Confirmation puis le rejeu step-up, jamais u
 
 test("un refus ne produit jamais le message de succes, un succes relit le devis par le GET existant", () => {
   const handler = handlerRelancer();
-  assert.match(handler, /if \(!reponse\.ok\) \{\s+ajouter\("rouge", messageRefusRelance\(corps, reponse\.status\)\);/);
+  assert.match(handler, /if \(!reponse\.ok\) \{\s+const texteRefus = messageRefusRelance\(corps, reponse\.status\);\s+ajouter\("rouge", texteRefus, lienSiSessionExpiree\(texteRefus\)\);/);
   assert.match(handler, /const message = messageRelanceDetaillee\(corps\);/);
-  assert.match(handler, /if \(!message\) \{\s+ajouter\("rouge", messageRefusRelance\(corps, reponse\.status\)\);/);
-  const indiceRefus = handler.indexOf('ajouter("rouge", messageRefusRelance(corps, reponse.status))');
+  assert.match(handler, /if \(!message\) \{\s+const texteRefus = messageRefusRelance\(corps, reponse\.status\);\s+ajouter\("rouge", texteRefus, lienSiSessionExpiree\(texteRefus\)\);/);
+  const indiceRefus = handler.indexOf('ajouter("rouge", texteRefus,');
   const indiceSucces = handler.indexOf('ajouter("vert", message)');
   assert.ok(indiceRefus >= 0 && indiceSucces > indiceRefus, "le refus precede le succes");
   assert.match(handler, /ajouter\("vert", message\);\s+try \{\s+await relire\(\);\s+await onRappele\(\);/);

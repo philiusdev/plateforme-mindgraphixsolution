@@ -38,7 +38,7 @@ import type { MediaVitrine } from "@/lib/vitrine-medias";
 
 import { useFileMessages } from "./admin/etats";
 import type { DemandeConfirmation } from "./admin/etats";
-import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./admin/reauthentification";
 import styles from "./admin-vitrine.module.css";
 import { EnTeteConsole, PanneauConsole } from "./admin/console-ui";
 
@@ -2602,12 +2602,11 @@ export function AdminVitrine({
       if (!response.ok || resultat?.ok === false) {
         const lue = await relireMaintenance();
         setMaintenanceActif(lue?.actif ?? maintenanceServeur.actif);
-        ajouter(
-          "rouge",
+        const texteAlerte =
           typeof resultat?.error === "string"
             ? resultat.error
-            : "Le mode maintenance n’a pas été enregistré. Vérifiez la connexion puis réessayez.",
-        );
+            : "Le mode maintenance n’a pas été enregistré. Vérifiez la connexion puis réessayez.";
+        ajouter("rouge", texteAlerte, lienSiSessionExpiree(texteAlerte));
         return;
       }
       // Relecture avant le toast : le succes annonce la valeur relue, jamais

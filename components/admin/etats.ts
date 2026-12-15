@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Ton } from "@/components/ui";
+import type { LienBandeau, Ton } from "@/components/ui";
 
 import type { FiltresListe } from "./contrat";
 
@@ -25,7 +25,7 @@ import type { FiltresListe } from "./contrat";
  * Un message de la file. L'`id` est un entier croissant, jamais reutilise : la
  * primitive s'en sert de cle React et de cible d'effacement.
  */
-export type Message = { id: number; ton: Ton; texte: string };
+export type Message = { id: number; ton: Ton; texte: string; lien?: LienBandeau };
 
 /**
  * File de messages, empiles au lieu de se remplacer.
@@ -53,10 +53,10 @@ export function useFileMessages() {
     setMessages((liste) => liste.filter((message) => message.id !== id));
   }, []);
 
-  const ajouter = useCallback((ton: Ton, texte: string) => {
+  const ajouter = useCallback((ton: Ton, texte: string, lien?: LienBandeau) => {
     if (!texte) return;
     compteur.current += 1;
-    setMessages((liste) => [...liste.slice(-4), { id: compteur.current, ton, texte }]);
+    setMessages((liste) => [...liste.slice(-4), { id: compteur.current, ton, texte, lien }]);
   }, []);
 
   return { messages, ajouter, retirer };

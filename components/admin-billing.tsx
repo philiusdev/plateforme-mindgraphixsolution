@@ -13,6 +13,7 @@ import {
   Squelette,
   Bouton,
   TableauDonnees,
+  type LienBandeau,
   type Ton,
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
@@ -25,7 +26,7 @@ import {
   messageRefusRelance,
   messageRelanceEnvoyee,
 } from "./admin/relance-facture";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree } from "./admin/reauthentification";
 import { PanneauPreuvesPaiement } from "./admin-preuves-paiement";
 import { decrireStatutAbonnement, formaterMontant } from "@/lib/agency-shared-contract";
 import { serialiserCsv } from "@/lib/admin-csv";
@@ -672,7 +673,7 @@ export function AdminBillingPanel({
   const [grace, setGrace] = useState("0");
   const [debut, setDebut] = useState(aujourdhui());
   const [fin, setFin] = useState(dansUnMois());
-  const [messages, setMessages] = useState<{ id: number; ton: Ton; texte: string }[]>([]);
+  const [messages, setMessages] = useState<{ id: number; ton: Ton; texte: string; lien?: LienBandeau }[]>([]);
   const [erreurAbonnement, setErreurAbonnement] = useState<{ champ: "espace" | "plan"; texte: string } | null>(null);
   const [erreurFacture, setErreurFacture] = useState<{ champ: "espace" | "plan" | "fin"; texte: string } | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
@@ -890,9 +891,9 @@ export function AdminBillingPanel({
    */
   const [factureEmise, setFactureEmise] = useState<{ numero: string; montant: string; devise: string } | null>(null);
 
-  function avertir(texte: string, ton: Ton = "orange") {
+  function avertir(texte: string, ton: Ton = "orange", lien?: LienBandeau) {
     const id = prochainId.current++;
-    setMessages((current) => [...current, { id, ton, texte }]);
+    setMessages((current) => [...current, { id, ton, texte, lien }]);
   }
 
   function oublier(id: number) {
@@ -953,12 +954,14 @@ export function AdminBillingPanel({
       if (estAnnulationStepUp(reponse)) return;
       const corps = await reponse.json().catch(() => null);
       if (!reponse.ok) {
-        avertir(messageRefusRelance(corps, reponse.status), "rouge");
+        const motif = messageRefusRelance(corps, reponse.status);
+        avertir(motif, "rouge", lienSiSessionExpiree(motif));
         return;
       }
       const message = messageRelanceEnvoyee(corps);
       if (!message) {
-        avertir(messageRefusRelance(corps, reponse.status), "rouge");
+        const motif = messageRefusRelance(corps, reponse.status);
+        avertir(motif, "rouge", lienSiSessionExpiree(motif));
         return;
       }
       avertir(message, "vert");

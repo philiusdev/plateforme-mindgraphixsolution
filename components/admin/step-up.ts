@@ -47,6 +47,22 @@ const HEADER_ANNULATION_STEP_UP = "x-admin-step-up-annule";
 export const MESSAGE_SESSION_EXPIREE = "Votre session a expiré. Reconnectez-vous puis réessayez.";
 
 /**
+ * Lien de reconnexion d'un bandeau, pour la phrase centrale exacte.
+ *
+ * Le primitif `FileMessages` ne connait pas la session : il porte un lien
+ * optionnel generique. La decision « ce texte est la session expiree » vit
+ * ici, au centre, en comparaison stricte — un texte prefixe ou un refus
+ * ordinaire ne recoivent aucun lien.
+ */
+export function lienSiSessionExpiree(
+  texte: string,
+): { libelle: string; href: string } | undefined {
+  return texte === MESSAGE_SESSION_EXPIREE
+    ? { libelle: "Se reconnecter", href: "/connexion" }
+    : undefined;
+}
+
+/**
  * Reponse renvoyee quand le dialogue du code personnel est ferme sans code
  * (Échap, clic sur le voile, ou code non saisi).
  *

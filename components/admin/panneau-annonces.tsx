@@ -46,7 +46,7 @@ import { comportementDefilement } from "./motion";
 import { statutAnnonce } from "./annonces-etat";
 import { raisonDepuisErreur } from "./raison-erreur";
 import { SelecteurSuivi, SuiviDossiers } from "./suivi-dossiers";
-import { estAnnulationStepUp, fetchAvecReauthentification, MESSAGE_SESSION_EXPIREE } from "./reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree, MESSAGE_SESSION_EXPIREE } from "./reauthentification";
 import { nettoyerHtmlAnnonce } from "@/lib/sanitize-annonce";
 import styles from "./panneau-annonces.module.css";
 
@@ -351,7 +351,8 @@ export function PanneauAnnonces({
           if (estAnnulationStepUp(reponse)) return false;
           const resultat = await reponse.json().catch(() => null);
           if (!reponse.ok) {
-            toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non supprimée.", "rouge");
+            const texteErreur = typeof resultat?.error === "string" ? resultat.error : "Annonce non supprimée.";
+            toast(texteErreur, "rouge", lienSiSessionExpiree(texteErreur));
             return false;
           }
           toast(`Annonce « ${annonce.title} » supprimée.`, "vert");
@@ -451,7 +452,8 @@ export function PanneauAnnonces({
         if (estAnnulationStepUp(reponse)) return;
         const resultat = await reponse.json().catch(() => null);
         if (!reponse.ok) {
-          toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.", "rouge");
+          const texteErreur = typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.";
+          toast(texteErreur, "rouge", lienSiSessionExpiree(texteErreur));
           return;
         }
         toast(`Annonce « ${titre.trim()} » enregistrée.`, "vert");
@@ -471,7 +473,8 @@ export function PanneauAnnonces({
         if (estAnnulationStepUp(reponse)) return;
         const resultat = await reponse.json().catch(() => null);
         if (!reponse.ok) {
-          toast(typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.", "rouge");
+          const texteErreur = typeof resultat?.error === "string" ? resultat.error : "Annonce non enregistrée.";
+          toast(texteErreur, "rouge", lienSiSessionExpiree(texteErreur));
           return;
         }
         toast(`Annonce « ${titre.trim()} » publiée.`, "vert");

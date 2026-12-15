@@ -34,7 +34,7 @@ import {
 } from "./admin/devis-transmission";
 import { useFileMessages } from "./admin/etats";
 import { raisonDepuisErreur } from "./admin/raison-erreur";
-import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { estAnnulationStepUp, fetchAvecReauthentification, lienSiSessionExpiree } from "./admin/reauthentification";
 import { messageRefusRelance, messageRelanceDetaillee } from "./admin/relance-facture";
 import { SelecteurSuivi, SuiviDossiers } from "./admin/suivi-dossiers";
 
@@ -542,7 +542,8 @@ function DevisDetail({
     }
     if (!reponse.ok) {
       const { error } = (await reponse.json().catch(() => ({}))) as { error?: string };
-      ajouter("rouge", error ?? "L'opération n'a pas abouti.");
+      const texteErreur = error ?? "L'opération n'a pas abouti.";
+      ajouter("rouge", texteErreur, lienSiSessionExpiree(texteErreur));
       setOccupe(null);
       setConfirmer(null);
       return false;
@@ -601,14 +602,16 @@ function DevisDetail({
     }
     const corps: unknown = await reponse.json().catch(() => null);
     if (!reponse.ok) {
-      ajouter("rouge", messageRefusRelance(corps, reponse.status));
+      const texteRefus = messageRefusRelance(corps, reponse.status);
+      ajouter("rouge", texteRefus, lienSiSessionExpiree(texteRefus));
       setOccupe(null);
       setConfirmer(null);
       return;
     }
     const message = messageRelanceDetaillee(corps);
     if (!message) {
-      ajouter("rouge", messageRefusRelance(corps, reponse.status));
+      const texteRefus = messageRefusRelance(corps, reponse.status);
+      ajouter("rouge", texteRefus, lienSiSessionExpiree(texteRefus));
       setOccupe(null);
       setConfirmer(null);
       return;
@@ -812,7 +815,8 @@ function DevisDetail({
     const corps = (await reponse.json().catch(() => null)) as Record<string, unknown> | null;
     if (!reponse.ok) {
       const erreur = corps?.error;
-      ajouter("rouge", typeof erreur === "string" ? erreur : "La duplication n’a pas abouti.");
+      const texteDuplication = typeof erreur === "string" ? erreur : "La duplication n’a pas abouti.";
+      ajouter("rouge", texteDuplication, lienSiSessionExpiree(texteDuplication));
       setOccupe(null);
       return;
     }
