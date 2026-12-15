@@ -145,7 +145,7 @@ export function TableauDonnees<Ligne>({
                   {colonnes
                     .filter((colonne) => !carteMobile.colonnes || carteMobile.colonnes.includes(colonne.cle))
                     .map((colonne) => (
-                      <div className="ui-data-field" key={colonne.cle}>
+                      <div className="ui-data-field" key={colonne.cle} data-cle={colonne.cle}>
                         <span>{colonne.titre}</span>
                         <div>{colonne.rendu(ligne)}</div>
                       </div>

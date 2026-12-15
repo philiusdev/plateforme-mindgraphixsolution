@@ -108,11 +108,21 @@
 
 .montant { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Une echeance depassee se lit en rouge gras dans les impayees. */
+/* Une echeance depassee se lit en rouge gras dans les impayees. Pastille
+   detachee de la date (lot cartes compactes) : jamais collee au chiffre. */
 .echue {
   color: var(--console-danger, var(--danger));
   font-weight: 700;
   margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 /* ---------- Barre de page ---------- */
@@ -240,6 +250,199 @@
 .page :global(.stack) select,
 .page :global(.stack) textarea {
   min-height: var(--cible-tactile);
+}
+
+/* ---------- Cartes Argent resserrees (factures impayees, abonnements) ----------
+   Les champs s'enchainent sur la ligne au lieu de s'empiler : titre =
+   numero (factures) ou espace (abonnements), espace a cote, montant et
+   actions a droite, dates/statut/suivi en sous-ligne. Meme rendu de cellule,
+   memes handlers : seule la disposition change. Les libelles de champ restent
+   visibles sur bureau ; sur mobile ceux des champs evidents (espace, montant,
+   emise) passent en lecture seule visuelle pour tenir en deux lignes d'info. */
+
+.page :global(.ui-tableau--cartes-toujours > .ui-card-list) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.page :global(.ui-tableau--cartes-toujours .ui-data-card) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 10px 14px;
+}
+
+.page :global(.ui-data-card h3) {
+  order: 1;
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.page :global(.ui-data-field) {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.page :global(.ui-data-field > span) {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.page :global(.ui-data-field > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page :global(.ui-data-field[data-cle="espace"]) { order: 2; }
+.page :global(.ui-data-field[data-cle="montant"]) { order: 3; margin-left: auto; flex: none; }
+.page :global(.ui-data-field[data-cle="actions"]) { order: 4; margin-left: auto; }
+.page :global(.ui-data-field[data-cle="emise"]) { order: 5; }
+.page :global(.ui-data-field[data-cle="offre"]) { order: 5; }
+.page :global(.ui-data-field[data-cle="echeance"]) { order: 6; }
+.page :global(.ui-data-field[data-cle="statut"]) { order: 7; }
+.page :global(.ui-data-field[data-cle="renouvellement"]) { order: 8; }
+.page :global(.ui-data-field[data-cle="prochain"]) { order: 9; margin-left: auto; flex: none; }
+
+/* Le titre de carte d'un abonnement est deja le nom de l'espace : le champ
+   « espace » ne garde que le slug en carte (le nom reste dans le titre).
+   Les factures n'ont pas de <strong> dans ce champ : rien ne change pour elles. */
+.page :global(.ui-data-field[data-cle="espace"] strong) { display: none; }
+
+/* Paires valeur + petit complement (periode, slug, « par mois ») : une espace
+   douce plutot que le texte colle lu avant le lot. */
+.page :global(.ui-data-field[data-cle="espace"] small),
+.page :global(.ui-data-field[data-cle="offre"] small),
+.page :global(.ui-data-field[data-cle="montant"] small),
+.page :global(.ui-data-field[data-cle="prochain"] small) {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Montants jamais tronques ni coupes en pleine ligne. */
+.page :global(.ui-data-field[data-cle="montant"] strong),
+.page :global(.ui-data-field[data-cle="prochain"] strong) {
+  white-space: nowrap;
+}
+
+/* Date + pastille « echue » : deux pieces detachees, jamais collees. */
+.page :global(.ui-data-field[data-cle="echeance"] > div),
+.page :global(.ui-data-field[data-cle="renouvellement"] > div) {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+/* Statut : pastille, suivi interne et complements sur la meme ligne. Le
+   libelle du selecteur de suivi reste accessible (aria-label du select) mais
+   passe en visuellement masque : en carte compacte il doublait la ligne. */
+.page :global(.ui-data-field[data-cle="statut"] > div) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.page :global(.ui-data-field label) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  position: relative;
+}
+
+.page :global(.ui-data-field label > span) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.page :global(.ui-data-field label select) {
+  width: auto;
+  min-height: var(--cible-tactile);
+}
+
+.page :global(.ui-data-field[data-cle="actions"] > div) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .page :global(.ui-tableau--cartes-toujours .ui-data-card) {
+    gap: 4px 12px;
+    padding: 10px 12px;
+  }
+
+  /* Actions en rangee propre sous l'info, jamais comprimees. */
+  .page :global(.ui-data-field[data-cle="actions"]) {
+    order: 20;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  /* Ordre mobile : titre + montant sur la premiere ligne, echeance (ou
+     renouvellement) et espace en deuxieme, detail (emise, offre) puis statut
+     et suivi, prochaine facture a droite, actions en rangee propre. */
+  .page :global(.ui-data-field[data-cle="montant"]) { order: 2; }
+  .page :global(.ui-data-field[data-cle="echeance"]) { order: 3; }
+  .page :global(.ui-data-field[data-cle="renouvellement"]) { order: 3; }
+  .page :global(.ui-data-field[data-cle="espace"]) { order: 4; }
+  .page :global(.ui-data-field[data-cle="emise"]) { order: 5; }
+  .page :global(.ui-data-field[data-cle="offre"]) { order: 5; }
+  .page :global(.ui-data-field[data-cle="statut"]) { order: 6; }
+  .page :global(.ui-data-field[data-cle="prochain"]) { order: 7; }
+
+  /* « Emise » est en prefixe visuel seulement sur mobile : le libelle du champ
+     est masque ci-dessous, la date seule serait ambigue. */
+  .page :global(.ui-data-field[data-cle="emise"] > div::before) {
+    content: "Émise ";
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* Libelles evidents masques visuellement sur mobile : numero, espace et
+     montant se lisent sans eux ; echeance et renouvellement gardent le leur
+     (date + « echue »). */
+  .page :global(.ui-data-field[data-cle="espace"] > span),
+  .page :global(.ui-data-field[data-cle="montant"] > span),
+  .page :global(.ui-data-field[data-cle="emise"] > span),
+  .page :global(.ui-data-field[data-cle="statut"] > span),
+  .page :global(.ui-data-field[data-cle="offre"] > span),
+  .page :global(.ui-data-field[data-cle="prochain"] > span) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .page :global(.ui-data-field) { position: relative; }
 }
 
 @media (prefers-reduced-motion: reduce) {

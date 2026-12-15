@@ -6,7 +6,10 @@ const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const billing = lire("../components/admin-billing.tsx");
 const billingCss = lire("../components/admin-billing.module.css");
 const formules = lire("../components/admin-billing-formules.tsx");
+const formulesCss = lire("../components/admin-billing-formules.module.css");
 const preuves = lire("../components/admin-preuves-paiement.tsx");
+const preuvesCss = lire("../components/admin-preuves-paiement.module.css");
+const tableau = lire("../components/ui/tableau.tsx");
 
 test("L1 : la dette globale dit « hors recherche, toute la base » seulement pendant une recherche", () => {
   assert.match(billing, /rechercheFacturesActive \? ", hors recherche, toute la base" : ""/);
@@ -46,6 +49,27 @@ test("L9 : Relancer est desactive hors statut open, Marquer payée inchange", ()
   assert.match(billing, /disabled=\{!peutGerer \|\| busy \|\| relanceEnCoursId !== null \|\| f\.status !== "open"\}/);
   assert.match(billing, /f\.status !== "open"\s*\n?\s*\? "Relance réservée aux factures ouvertes \(impayées\)\."/);
   assert.match(billing, /disabled=\{busy\}\s*\n?\s*onClick=\{\(\) =>\s*\n?\s*setOperation\(\{\s*\n?\s*genre: "encaisser",/);
+});
+
+test("cartes Argent compactes : champs en ligne via data-cle, montant a droite, actions en rangee mobile, handlers inchanges dans les rendus", () => {
+  // Le patron de carte expose la cle de colonne : la disposition compacte de
+  // l'onglet Argent vise les champs par cle, sans toucher aux rendus.
+  assert.match(tableau, /data-cle=\{colonne\.cle\}/);
+  // Liste en une colonne pleine largeur, carte en flux : titre, espace,
+  // montant pousse a droite, actions a droite, detail en sous-ligne.
+  assert.match(billingCss, /\.ui-tableau--cartes-toujours > \.ui-card-list\) \{\s*\n\s*grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(billingCss, /\[data-cle="montant"\]\) \{ order: 3; margin-left: auto;/);
+  assert.match(billingCss, /\[data-cle="actions"\]\) \{ order: 4; margin-left: auto;/);
+  assert.match(billingCss, /@media \(max-width: 640px\) \{[\s\S]*?\[data-cle="actions"\]\) \{\s*\n\s*order: 20;\s*\n\s*flex: 1 1 100%;/s);
+  // Montants jamais tronques, « echue » detachee de la date.
+  assert.match(billingCss, /\[data-cle="montant"\] strong\)[\s\S]*?white-space: nowrap;/);
+  assert.match(billingCss, /\.echue \{[\s\S]*?border-radius: 999px;/);
+  // Preuves : meme grammaire (titre + montant a droite, actions en sous-ligne).
+  assert.match(preuvesCss, /\.colMontant \{[\s\S]*?margin-left: auto;/);
+  assert.match(preuvesCss, /@media \(max-width: 640px\) \{[\s\S]*?display: contents;/s);
+  // Forfaits : prix jamais coupe, actions a 44 px.
+  assert.match(formulesCss, /\.prix \{[\s\S]*?white-space: nowrap;/);
+  assert.match(formulesCss, /\.panneau :global\(\.text-button\) \{\s*\n\s*min-height: var\(--cible-tactile\);/);
 });
 
 test("D1 : « échue » en rouge gras dans les impayées, colonne numero hors des cartes mobiles", () => {

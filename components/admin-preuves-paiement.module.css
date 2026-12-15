@@ -56,14 +56,20 @@
 .liste {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
+/* Ligne compacte par preuve : numero + espace + source sur la ligne titre,
+   montant a droite, reference/date et actions discrètes a droite en
+   sous-ligne. Meme contenu, memes liens et handlers : seule la disposition
+   enchaine au lieu d'empiler. */
 .ligne {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 14px;
   border: 1px solid var(--console-bord);
   border-radius: 16px;
   background: var(--console-surface);
@@ -76,9 +82,12 @@
 
 .colPrincipale {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  flex: 1 1 220px;
   min-width: 0;
-  gap: 2px;
+  gap: 2px 10px;
 }
 
 .colPrincipale strong {
@@ -103,7 +112,14 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+  order: 2;
+  margin-left: auto;
+  flex: none;
   font-variant-numeric: tabular-nums;
+}
+
+.colMontant strong {
+  white-space: nowrap;
 }
 
 .colMontant strong {
@@ -141,6 +157,7 @@
   align-items: center;
   gap: 6px 10px;
   min-width: 0;
+  order: 3;
   font-variant-numeric: tabular-nums;
 }
 
@@ -162,8 +179,8 @@
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
-  padding-top: 10px;
-  border-top: 1px solid var(--console-bord);
+  order: 4;
+  margin-left: auto;
 }
 
 .lienVoir {
@@ -196,8 +213,9 @@
   background: var(--console-surface);
   color: var(--console-encre);
   font-size: 13px;
-  min-width: min(220px, 100%);
-  flex: 1 1 180px;
+  min-width: 0;
+  flex: 0 1 200px;
+  max-width: 280px;
   transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
 }
 
@@ -330,6 +348,43 @@
 .ligne :global(.button-secondary),
 .comptoir :global(.button-secondary) {
   min-height: var(--cible-tactile);
+}
+
+@media (max-width: 640px) {
+  .ligne {
+    gap: 6px 12px;
+    padding: 10px 12px;
+  }
+
+  /* Mobile : les quatre colonnes laissent leurs enfants s'entrelacer sur la
+     ligne (numero, montant a droite, espace/source, fichier, reference,
+     date), puis les actions en rangee propre et le motif sur sa ligne.
+     Les colonnes sont des div sans semantique : display:contents ne retire
+     aucun element reel du flux. */
+  .colPrincipale,
+  .colMontant,
+  .colMeta,
+  .colActions {
+    display: contents;
+  }
+
+  .colPrincipale strong { order: 1; }
+  .colMontant strong { order: 2; margin-left: auto; }
+  /* Les spans « muted » sont globaux : on les vise par structure, pas par
+     classe locale (hashee par les modules, elle ne matcherait jamais). */
+  .colPrincipale > span:nth-of-type(1) { order: 3; }
+  .ok, .ko { order: 4; }
+  .fichierInfo { order: 5; }
+  .reference { order: 6; }
+  .colMeta > span { order: 7; }
+  .lienVoir { order: 8; }
+  .ligne button { order: 9; }
+
+  .champRejet {
+    order: 10;
+    flex: 1 1 100%;
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

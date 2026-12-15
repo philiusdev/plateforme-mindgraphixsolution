@@ -222,7 +222,10 @@ test("8 : libelles bruts — taches, journal, acces donnees, dates relatives, KP
   assert.match(accueil, /libelleCible\(entree\.cible\)/);
 
   const formulesCss = lire("../components/admin-billing-formules.module.css");
-  assert.match(formulesCss, /\.caracteristiques\s*\{[^}]*flex-direction: column/s);
+  // Lot cartes Argent compactes : les caracteristiques restent une liste,
+  // lue en flux horizontal resserre plutot qu'empilee en colonne.
+  assert.match(formulesCss, /\.caracteristiques\s*\{[^}]*flex-direction: row/s);
+  assert.match(formulesCss, /\.caracteristiques\s*\{[^}]*flex-wrap: wrap/s);
 });
 
 test("9 : densite voisins — KPI clients, actions activite en barre d'outils, boutiques, fiche client", () => {
