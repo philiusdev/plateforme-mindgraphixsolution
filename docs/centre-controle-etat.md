@@ -602,3 +602,45 @@ Dans l'ordre où les débloquer :
 8. **Affiches EN** : preuve faite mais non servie (`78efe416`, §14.7) — reste à mettre en service la variante EN prouvée.
 9. **Compte test connecté / parcours réels (§8.2)** : inchangé — aucun parcours authentifié réel (connexion+TOTP+code, déploiement réel, encaissement réactivant, blocage discret réel, second contrat refusé, suspension avec motif) n'est rejoué dans cette mission ; le motif de suspension lui-même reste en branches locales non fusionnées (§14.13).
 10. **Compteurs et limites** : aucun total de tests nouveau n'est affirmé — seuls sont repris les chiffres écrits dans les corps de commits cités (12 tests d'idempotence backend chez `60b359e600` ; timeouts 4 s au sujet de `6b3205cc`) et les mesures git de cette mission (HEADs datées, sha vérifiés ancêtres de l'origine, arbres design propres, branches pointeurs sans commit propre). Cette mission a relu les diffs et les tests nommés sans exécuter les suites : « poussé » prouve le code et son état git, pas son rejeu ni sa production. Aucun secret ni valeur d'environnement n'est reproduit dans ce document.
+
+## 15. État au 15/12/2026 (suite) — boucle www cassée, maintenance désactivée en production
+
+Base du présent §15 : HEAD relevées à la mesure du **15/12/2026** — vitrine `site-vitrine-mindgraphixsolution@master` (`1746d408`), console `plateforme-mindgraphixsolution@master` (`93ee672`), backend `mgs-vps@master` (`c7091ea`, déployé, rollout dit « api-green » à la mesure fournie). Les trois HEAD sont ancêtres de `origin/master` de leur dépôt (vérifié par `merge-base --is-ancestor` à la rédaction de ce §15) : « poussé » est prouvé par git ici. Les faits de production ci-dessous reposent sur les commits et sondes récents cités sur chaque ligne, non rejoués dans cette mission documentaire ; quand une sonde est la preuve, elle est nommée comme telle. Les §1-§14 restent intacts, historiques datés assumés ; §15.5 liste ce qu'il remplace. Aucun secret ni aucune valeur d'environnement n'est reproduit ici, et aucun chiffre nouveau n'est affirmé au-delà de ceux des preuves citées.
+
+### 15.1 Boucle apex ⇄ www cassée : un saut, mais domaine primaire restant à figer
+
+- **Code** (vitrine, commit `d3468809`, 14/12, ancêtre de la HEAD `1746d408`) : la règle `www → apex` en 308 de `next.config.ts` est retirée, avec le commentaire qui dit pourquoi — Vercel redirige déjà l'apex vers `www` parce que `www` est le domaine primaire du projet, et une règle inverse en code boucle (apex ⇄ www, « mesuré en production » selon le commentaire) ; la normalisation se fait côté tableau de bord, pas en code.
+- **Sonde** : apex → www en **308 en 1 saut** côté Vercel (primaire `www`). La boucle est donc cassée en production à la mesure citée.
+- **Reste à figer** (remplace le reste « domaines primaires » du §14.14, point 5, sans le clore) : deux issues assumées, une seule à choisir côté propriétaire — soit aligner le domaine primaire sur l'apex dans le tableau de bord Vercel, soit assumer `www` comme hôte servi derrière des URLs apex au sitemap. Tant que ce choix n'est pas fait et prouvé, ne pas écrire « domaine canonique lissé ».
+
+### 15.2 Maintenance désactivée en production : vitrine servie, smoke prod au vert
+
+- **Réglage** : la maintenance est **désactivée en production** — `enabled:false` prouvé par sonde récente citée en preuve de ce §15. C'est la mesure en production qui manquait au §13.10 (« remplacé dans le code, non vérifié en production ») : le réglage du centre, lu à `false`, laisse le site ouvert.
+- **Sondes** : vitrine en **200** et `smoke:prod` à **22/22** à la même mesure — les 22 contrôles sont ceux dénombrés au §12.6 dans `scripts/smoke-prod.mjs` ; leur passage suppose des pages humaines servies, ce que la période de maintenance du §12.5 empêchait. Ces deux résultats sont repris des sondes récentes fournies à cette mesure, non rejoués ici.
+
+### 15.3 `GET /v1/me/agency` : filtre d'appartenance pour les membres non-admin
+
+- **Backend** (mgs-vps, commit `c7091ea`, HEAD à la base de ce §15, **déployé** selon la mesure fournie « api-green ») : la lecture session de l'espace agence rendait toutes les demandes (et devis joints) du tenant résolu à tout membre `proprietaire|admin|membre` ; un membre non-admin est désormais filtré par `conditionProprieteDemande` (demandeur = session ou e-mail normalisé = compte, orphelines rattachées avant la lecture), en SQL avant la limite, quand le propriétaire/admin du tenant résolu garde la vue complète. Route site-key inchangée, coupure facturation toujours avant le filtre (texte du commit). Aucune suite n'est rejouée ni comptée ici : le fait prouvé est le commit poussé et le déploiement rapporté ci-dessus, pas un rejeu.
+
+### 15.4 Messagerie console alignée sur le chat vitrine, intégrée
+
+- **Console** (plateforme, commit `93ee672`, HEAD à la base de ce §15, **poussé**) : « messagerie console alignee sur le chat vitrine, fiches cachees masquees au bureau » (sujet du commit, sans accents comme le code du dépôt). Le lot est **intégré sur master**, pas affirmé déployé ni revérifié en session réelle : la vérification d'une session console réelle reste un reste (§15.6).
+
+### 15.5 Affirmations des §13-§14 remplacées par le présent §15
+
+- **« État effectif en production de la maintenance non remesuré » (§13.10)** : remplacé par la sonde du §15.2 (`enabled:false`, vitrine 200, smoke prod 22/22).
+- **« Domaines primaires : reste à vérifier/décider côté propriétaire » (§14.14, point 5)** : précisé, non clos — la boucle est cassée (§15.1), le choix du primaire reste à figer.
+- **HEAD du §14** (mesure du 15/12 ~07:10 UTC, console `6b99f78ee8`, backend `db07288a4f`, vitrine `78efe4166d`) : remplacées par la base du présent §15. Le principe « déployé prouvé seulement avec preuve citée sur la ligne » (§14, base) est conservé : au §15, seuls le backend `c7091ea` (déploiement rapporté « api-green ») et les sondes des §15.1-15.2 sortent du simple « poussé ».
+
+### 15.6 Restes honnêtes, limites et ordre de correction
+
+Dans l'ordre où les débloquer :
+
+1. **Figer le domaine primaire** (§15.1) : décision tableau de bord Vercel du propriétaire (primaire apex aligné, ou `www` assumé derrière des URLs apex au sitemap), puis sonde à rejouer. Aucun code ne doit réintroduire de redirection inverse.
+2. **Jeton Vercel de production invalide** : régénération côté propriétaire (tableau de bord) — reprise du reste du §14.14, point 3, toujours ouvert à la mesure fournie ; aucune valeur n'est reproduite ici.
+3. **Correctifs signalés en cours, non affirmés intégrés ni prouvés ici** : `trusted-origins` dynamique, dimensions OG côté vitrine, historique de sonde, designers Telegram. Pour chacun, l'état honnête à ce jour est « en cours rapporté » ; un commit poussé et une sonde seront exigés avant de les passer en livrés.
+4. **Sites `.invalid`** : 2 sites signalés en reste à la mesure fournie, non re-vérifiés ici — à inventorier un par un avant tout chiffre nouveau.
+5. **Actions propriétaire hors dépôts** : durcissement DMARC (dernière mesure consignée `p=none`, §14.14 point 6, non re-mesurée ici), Search Console, et Vercel Protection sur les projets dont les URLs d'aperçu sont partagées.
+6. **Affiches EN restantes éventuelles** : le §14.7 consignait une preuve EN non servie ; à la mesure fournie, des restes EN éventuels sont encore signalés — non re-vérifiés ici, donc écrits comme éventuels, pas comme un inventaire.
+7. **Vérification en session réelle de la console** : aucun parcours authentifié réel (connexion, messagerie du §15.4, gestes gardés) n'est rejoué dans cette mission ; le §8.2 et le reste « parcours réels » du §14.14, point 9, restent ouverts tels quels.
+8. **Compteurs et limites** : aucun total de tests nouveau n'est affirmé — seuls sont repris les chiffres des preuves citées (308 en 1 saut, vitrine 200, smoke prod 22/22, 2 sites `.invalid` signalés) et les mesures git de cette rédaction (HEADs, `merge-base`). Cette mission n'a ni rejoué les suites, ni re-sondé la production : « poussé » prouve le code, « déployé » n'est écrit que sur les lignes du §15 qui citent leur preuve. Aucun secret ni valeur d'environnement n'est reproduit dans ce document.
