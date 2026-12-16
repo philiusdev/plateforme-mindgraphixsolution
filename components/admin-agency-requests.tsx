@@ -2652,14 +2652,18 @@ export function AdminAgencyRequests({
                           <strong>{demande.requester_name}</strong>
                           <time>{anciennete(demande.created_at, maintenant)}</time>
                         </span>
-                        <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
+                        <span className={stylesChat.ligneExtrait}>
+                          <span className={stylesChat.extrait}>{demande.description ?? demande.subject}</span>
+                          {demande.client_attend_reponse === true ? (
+                            <span className={stylesChat.badgeNonLu}>
+                              <span className="visually-hidden">En attente de votre réponse</span>
+                            </span>
+                          ) : null}
+                        </span>
                         <span className={stylesChat.meta}>
                           <span className={styles.etatConversation} data-etat={demande.status}>
                             {demande.statut_libelle ?? decrireStatutAgent(demande.status)}
                           </span>
-                          {demande.client_attend_reponse === true ? (
-                            <span className={stylesChat.pastilleAttente}>En attente de votre réponse</span>
-                          ) : null}
                         </span>
                       </span>
                     </button>

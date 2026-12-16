@@ -227,9 +227,10 @@ const CLASSE_CANAL_TAB: Record<VueInbox, string> = {
 /**
  * Une ligne de la liste de conversations : avatar initiale dans le ton du
  * canal, nom en gras, extrait du dernier message sur une ligne, heure
- * relative courte et pastille d'attente seulement quand elle existe. La vue
- * est mono-canal : la pilule du canal repeterait ce que l'onglet dit deja.
- * La ligne est un vrai bouton : la selection reste navigable au clavier.
+ * relative courte et badge d'attente a droite de l'extrait seulement quand
+ * il existe. La vue est mono-canal : la pilule du canal repeterait ce que
+ * l'onglet dit deja. La ligne est un vrai bouton : la selection reste
+ * navigable au clavier.
  */
 function LigneConversation({
   nom,
@@ -262,12 +263,14 @@ function LigneConversation({
           <strong>{nom}</strong>
           <time>{heure}</time>
         </span>
-        <span className={stylesMessagerie.extrait}>{extrait}</span>
-        {enAttenteReponse ? (
-          <span className={stylesMessagerie.meta}>
-            <span className={stylesMessagerie.pastilleAttente}>En attente de votre réponse</span>
-          </span>
-        ) : null}
+        <span className={stylesMessagerie.ligneExtrait}>
+          <span className={stylesMessagerie.extrait}>{extrait}</span>
+          {enAttenteReponse ? (
+            <span className={stylesMessagerie.badgeNonLu}>
+              <span className="visually-hidden">En attente de votre réponse</span>
+            </span>
+          ) : null}
+        </span>
       </span>
     </button>
   );
@@ -963,6 +966,7 @@ export function PanneauDemandes({
                         extrait={devis.message}
                         heure={displayRelatif(devis.created_at)}
                         canal="devis"
+                        enAttenteReponse={devis.status === "nouveau" && !devis.archived_at}
                         selectionnee={devis.id === devisActifId}
                         onClick={() => {
                           setDevisChoisiId(devis.id);
@@ -1123,6 +1127,7 @@ export function PanneauDemandes({
               </span>
               <span className="badge">{ETIQUETTE_STATUT_DEVIS[devis.status] ?? devis.status}</span>
             </div>
+            <div className={stylesMessagerie.filMessage}>
             <p className={stylesMessagerie.bulleEntete}>
               <strong>Message du client</strong>
               {" · Reçue le "}
@@ -1132,6 +1137,7 @@ export function PanneauDemandes({
               {devis.archived_at ? ` · Archivée le ${displayDate(devis.archived_at)}` : ""}
             </p>
             <p className={stylesMessagerie.contexteMessage}>{devis.message}</p>
+            </div>
             <div className={stylesMessagerie.reponseMail}>
               <p>
                 <strong>Réponse par e-mail.</strong>{" "}
@@ -1358,6 +1364,7 @@ export function PanneauDemandes({
                       extrait={ticket.message}
                       heure={displayRelatif(ticket.created_at)}
                       canal="ticket"
+                      enAttenteReponse={ticket.status === "ouvert" && !ticket.archived_at}
                       selectionnee={ticket.id === ticketActifId}
                       onClick={() => {
                         setTicketChoisiId(ticket.id);
@@ -1456,6 +1463,7 @@ export function PanneauDemandes({
               </span>
               <span className="badge">{ETIQUETTE_STATUT_TICKET[ticket.status] ?? ticket.status}</span>
             </div>
+            <div className={stylesMessagerie.filMessage}>
             <p className={stylesMessagerie.bulleEntete}>
               <strong>Message du client</strong>
               {" · "}
@@ -1463,6 +1471,7 @@ export function PanneauDemandes({
               {ticket.archived_at ? ` · Archivé le ${displayDate(ticket.archived_at)}` : ""}
             </p>
             <p className={stylesMessagerie.contexteMessage}>{ticket.message}</p>
+            </div>
             <div className={stylesMessagerie.reponseMail}>
               <p>
                 <strong>Réponse par e-mail.</strong>{" "}

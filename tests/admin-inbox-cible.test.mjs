@@ -86,9 +86,15 @@ test("file a repondre : le filtre part au serveur avec le parametre exact", () =
 test("file a repondre : badge et compteur seulement quand le backend envoie le champ", () => {
   assert.match(demandes, /typeof ligne\.client_attend_reponse === "boolean" \? ligne\.client_attend_reponse : undefined/);
   // Refonte : l'attente de reponse ne se repete plus en badge dans l'en-tete
-  // du fil (un seul statut y figure) ; elle reste portee par la pastille de
-  // la ligne de conversation, sous la meme condition backend.
-  assert.match(demandes, /stylesChat\.pastilleAttente\}>En attente de votre réponse/);
+  // du fil (un seul statut y figure) ; elle reste portee par le badge de la
+  // ligne de conversation, sous la meme condition backend, sans chiffre.
+  assert.match(demandes, /stylesChat\.badgeNonLu[\s\S]*?En attente de votre réponse/);
+  // Meme badge sur les canaux devis/tickets, sur leurs statuts existants
+  // (devis nouveau, ticket ouvert, hors archives) : aucun compteur nouveau.
+  const panneau = lire("../components/admin/panneau-demandes.tsx");
+  assert.match(panneau, /stylesMessagerie\.badgeNonLu/);
+  assert.match(panneau, /enAttenteReponse=\{devis\.status === "nouveau" && !devis\.archived_at\}/);
+  assert.match(panneau, /enAttenteReponse=\{ticket\.status === "ouvert" && !ticket\.archived_at\}/);
   assert.doesNotMatch(demandes, /demande\.client_attend_reponse === true \? <Badge ton="orange">En attente de votre réponse<\/Badge>/);
   assert.match(demandes, /demande\.client_attend_reponse === true/);
   assert.match(demandes, /enAttenteReponse\.length \?/);
