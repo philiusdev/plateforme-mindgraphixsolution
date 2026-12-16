@@ -8,7 +8,8 @@ import { urlHttpExterne } from "@/lib/http-url";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
-import { compter, displayDate, displayDateSeule, espaceEstActif, etatSiteBadge, libelleStatutEspace, nombre } from "./affichage";
+import { compter, displayDate, displayDateSeule, displayRelatif, espaceEstActif, etatSiteBadge, libelleStatutEspace, nombre } from "./affichage";
+import { etatSonde, instantValideOuNull, normaliserSondes, type HistoriqueSondes } from "@/lib/site-sondes";
 import { nonRenseigneAccorde } from "./console-pro";
 import {
   inventaireSuspension,
@@ -181,6 +182,103 @@ function etatSante(value: boolean | null): string {
 function StatutTicket({ value }: { value: string }) {
   const labels: Record<string, string> = { ouvert: "Ouvert", en_cours: "En cours", resolu: "Résolu" };
   return <span className="badge">{labels[value] ?? value}</span>;
+}
+
+/**
+ * Historique borne des controles de disponibilite, dans la section Sante.
+ *
+ * Lecture seule via le relais console `sondes` (permission `sites.view`,
+ * 20 derniers passages demandes), meme patron que le panneau monitoring :
+ * un echec degrade en message explicite avec reessai — jamais en liste
+ * vide. Une reponse valide sans passage dit « Aucun controle enregistre
+ * pour le moment », fait distinct de l'erreur. `unreachable_since` vient
+ * de la ligne site (champ additif, absent = aucune ligne) et n'est affiche
+ * que si le dernier controle de la fiche dit aussi le site injoignable.
+ */
+function HistoriqueControles({ siteId, unreachableSince }: { siteId: string; unreachableSince?: string | null }) {
+  const [donnees, setDonnees] = useState<HistoriqueSondes | null>(null);
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [tentative, setTentative] = useState(0);
+
+  useEffect(() => {
+    const controleur = new AbortController();
+    async function charger() {
+      setChargement(true);
+      setErreur(null);
+      try {
+        const reponse = await fetch(
+          `/api/admin/sites/${encodeURIComponent(siteId)}/sondes?limite=20`,
+          { credentials: "same-origin", cache: "no-store", signal: controleur.signal },
+        );
+        const corps = (await reponse.json().catch(() => null)) as unknown;
+        const normalise = reponse.ok ? normaliserSondes(corps) : null;
+        if (!normalise) {
+          throw new Error(
+            corps && typeof corps === "object" && "error" in corps && typeof corps.error === "string"
+              ? corps.error
+              : "L’historique des contrôles de ce site est indisponible.",
+          );
+        }
+        setDonnees(normalise);
+      } catch (cause) {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setErreur(cause instanceof Error ? cause.message : "L’historique des contrôles de ce site est indisponible.");
+      } finally {
+        if (!controleur.signal.aborted) setChargement(false);
+      }
+    }
+    void charger();
+    return () => controleur.abort();
+  }, [siteId, tentative]);
+
+  const depuis = instantValideOuNull(unreachableSince);
+
+  return (
+    <section className={styles.historiqueControles} aria-labelledby="fiche-historique-controles">
+      <h4 id="fiche-historique-controles">Historique des contrôles</h4>
+      {depuis ? (
+        <p className="muted">Injoignable depuis le {displayDate(depuis)} · {displayRelatif(depuis)}</p>
+      ) : null}
+      {chargement && !donnees ? <Squelette lignes={3} /> : null}
+      {erreur ? (
+        <div>
+          <p className="notice error" role="alert">
+            {erreur} L’historique des contrôles est indisponible pour le moment ; le reste de la fiche n’est pas affecté.
+          </p>
+          <button
+            type="button"
+            className={styles.action}
+            disabled={chargement}
+            onClick={() => setTentative((valeur) => valeur + 1)}>
+            Réessayer
+          </button>
+        </div>
+      ) : null}
+      {donnees && donnees.sondes.length === 0 ? (
+        <p className="muted">Aucun contrôle enregistré pour le moment</p>
+      ) : null}
+      {donnees && donnees.sondes.length > 0 ? (
+        <>
+          <ul className={styles.listeControles}>
+            {donnees.sondes.map((sonde, index) => {
+              const etat = etatSonde(sonde);
+              return (
+                <li key={`${sonde.probed_at}-${index}`}>
+                  <Badge ton={etat.ton}>{etat.libelle}</Badge>
+                  {sonde.http_status !== null ? <span className={styles.codeHttp}>HTTP {sonde.http_status}</span> : null}
+                  <time dateTime={sonde.probed_at} title={displayDate(sonde.probed_at)}>{displayRelatif(sonde.probed_at)}</time>
+                </li>
+              );
+            })}
+          </ul>
+          {donnees.sondes.length >= 20 ? (
+            <p className="muted">Seuls les 20 contrôles les plus récents sont affichés.</p>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
 }
 
 export function FicheSite({
@@ -668,6 +766,13 @@ export function FicheSite({
   // Une adresse fictive (.invalid, illisible) reste affichee telle quelle,
   // mais n'est jamais rendue comme un lien : seul un lien reel est cliquable.
   const urlSite = adressePubliqueInvalide(detail?.url) ? null : urlHttpExterne(detail?.url);
+  // Debut d'indisponibilite continue (champ additif de la ligne site) : relu
+  // defensivement, et seulement quand le dernier controle dit aussi le site
+  // injoignable — jamais deux verdicts contradictoires sur le meme ecran.
+  const injoignableDepuis =
+    !detail?.archived_at && detail?.health.reachable === false
+      ? instantValideOuNull(site?.unreachable_since)
+      : null;
   const statutSite = detail?.archived_at
     ? detail.public_access_disabled
       ? detail.public_access_verified
@@ -803,6 +908,9 @@ export function FicheSite({
               <p>{detail.archived_at ? statutSite : etatSante(detail.health.reachable)}</p>
               <dl>
                 <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Non actualisé pendant l’archivage" : displayDate(detail.health.probed_at)}</dd></div>
+                {injoignableDepuis ? (
+                  <div><dt>Indisponibilité continue</dt><dd>Injoignable depuis le {displayDate(injoignableDepuis)} · {displayRelatif(injoignableDepuis)}</dd></div>
+                ) : null}
                 <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
                 <div><dt>Dernier déploiement</dt><dd>{detail.development?.deployment_status ? `${libelleStatutDeploiement(detail.development.deployment_status)} · ${displayDate(detail.development.deployment_updated_at)}` : "Aucun état reçu"}</dd></div>
               </dl>
@@ -1027,7 +1135,12 @@ export function FicheSite({
               <div><dt>Dernier contrôle de disponibilité</dt><dd>{detail.archived_at ? "Non actualisé pendant l’archivage" : displayDate(detail.health.probed_at)}</dd></div>
               <div><dt>Dernier appel authentifié</dt><dd>{displayDate(detail.health.last_seen_at)}</dd></div>
             </dl>
-            <p className="muted">L’historique des sondes n’est pas conservé dans la fiche actuelle.</p>
+            {site && roleAutorisePermission(role, "sites.view") && (
+              <HistoriqueControles
+                siteId={site.id}
+                unreachableSince={injoignableDepuis}
+              />
+            )}
             {site && <PanneauSiteAnalytics siteId={site.id} />}
             {site && roleAutorisePermission(role, "sites.view") && (
               <PanneauSiteMonitoring

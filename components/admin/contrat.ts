@@ -109,6 +109,14 @@ export type Site = {
   last_seen_at: string | null;
   template_version: string;
   joignable: "joignable" | "injoignable" | "inconnu";
+  /**
+   * Dernier code HTTP vu par une sonde et debut de l'indisponibilite
+   * continue en cours. Champs ADDITIFS du backend : optionnels tant que
+   * l'ancien backend ne les renvoie pas. Absent ou null se lit en degrade
+   * propre a l'ecran, jamais en valeur inventee.
+   */
+  last_http_status?: number | null;
+  unreachable_since?: string | null;
   actif: boolean;
   /**
    * Le depot GitHub et le projet Vercel, quand ils existent.

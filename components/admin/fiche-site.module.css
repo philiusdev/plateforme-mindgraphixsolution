@@ -313,6 +313,64 @@
   line-height: 1.5;
 }
 
+/* Historique des controles (section Sante) : liste dense et sobre sous le
+   dernier controle, filets sur le jeton bord de la fiche. */
+.historiqueControles {
+  display: grid;
+  gap: var(--espace-2);
+  min-width: 0;
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--fiche-bord);
+}
+
+.historiqueControles h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+}
+
+.historiqueControles p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--ui-text-small);
+  line-height: 1.5;
+}
+
+.listeControles {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listeControles li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  padding-block: var(--espace-2);
+  border-bottom: 1px solid var(--fiche-bord);
+  color: var(--ink-doux);
+  font-size: var(--ui-text-small);
+}
+
+.listeControles li:last-child {
+  border-bottom: 0;
+}
+
+.listeControles time {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.codeHttp {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Destructif groupe en bas de l'Apercu : filet danger, fond a peine teinte. */
 .panneauDangereux {
   border-color: color-mix(in srgb, var(--danger) 35%, var(--fiche-bord));
