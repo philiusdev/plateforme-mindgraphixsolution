@@ -8,8 +8,6 @@
  * simuler une base indisponible (timeout, code d'erreur) sans toucher au
  * reseau ; sans injection, le comportement est celui de la production.
  */
-import { createClient } from "@supabase/supabase-js";
-
 export class ConfigurationSupabaseManquante extends Error {
   constructor() {
     super("Configuration Supabase manquante (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).");
@@ -29,5 +27,7 @@ export function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new ConfigurationSupabaseManquante();
-  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+  // SDK Supabase retire du depot : sans injection d'un faux client, il n'y a
+  // plus de client reel a construire dans ce double de test.
+  throw new Error("Client Supabase retire : injecter un faux client via __MGS_FAUX_SUPABASE__.");
 }

@@ -14,8 +14,6 @@ const promote = lire("../app/api/admin/sites/[siteId]/deployments/[deploymentId]
 const annulation = lire("../app/api/admin/sites/[siteId]/deployments/[deploymentId]/cancel/route.ts");
 const git = lire("../app/api/admin/sites/[siteId]/git/route.ts");
 const baseDeDonnees = lire("../app/api/admin/development/base-de-donnees/route.ts");
-const sauvegarde = lire("../.github/workflows/sauvegarde-production.yml");
-const baseDeDonneesWorkflow = lire("../.github/workflows/base-de-donnees.yml");
 
 test("le redéploiement exige le droit Vercel, le code personnel et journalise", () => {
   assert.match(redeploy, /requirePlatformPermission\(request, "vercel\.deploy"\)/);
@@ -87,22 +85,6 @@ test("les workflows de production ne partent que du dépôt maître, sous propri
   assert.doesNotMatch(baseDeDonnees, /SUPABASE_DB_PASSWORD|x-oauth-scopes|portee_workflow/);
 });
 
-test("le workflow de sauvegarde est en lecture seule et à confirmation explicite", () => {
-  assert.match(sauvegarde, /workflow_dispatch/);
-  assert.match(sauvegarde, /confirmer:/);
-  // La planification nocturne (cron 03:17 UTC) s'exécute sans confirmation ;
-  // la création manuelle exige ta validation explicite.
-  assert.match(sauvegarde, /if: github\.event_name == 'schedule' \|\| inputs\.confirmer == true/);
-  assert.match(sauvegarde, /schedule:/);
-  assert.match(sauvegarde, /17 3 \* \* \*/);
-  assert.match(sauvegarde, /pg_dump --format=custom/);
-  assert.match(sauvegarde, /actions\/upload-artifact@/);
-  assert.match(sauvegarde, /retention-days: 30/);
-  // Aucun write bascule de schema ou d’acces Supabase.
-  assert.doesNotMatch(sauvegarde, /supabase db push|db push --linked/);
-  assert.match(baseDeDonneesWorkflow, /workflow_dispatch/);
-  assert.match(baseDeDonneesWorkflow, /appliquer_migrations_production == true/);
-});
 
 test("rétablir la production exige le propriétaire, vérifie le projet et journalise", () => {
   assert.match(promote, /requirePlatformPermission\(request, "production\.deploy"\)/);

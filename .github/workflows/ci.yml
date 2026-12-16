@@ -25,10 +25,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: 2.9.8
-
       - run: npm ci
       # La chaîne d'audit globale englobe les devDependencies : l'advisory
       # picomatch marque « * » (aucune version corrective, la 4.0.7 est la
@@ -45,19 +41,6 @@ jobs:
       # Suite complete : tests/ + services/ (multi-file-commit, site-runner,
       # site-code-agent). Une seule etape pour couvrir tout le depot.
       - run: node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" "services/site-runner/*.test.mjs"
-      # Seul test:* hors de la suite ci-dessus (invocation sans --experimental-strip-types).
-      - run: npm run test:supabase-backup
-      - run: >-
-          deno check --no-npm --frozen
-          supabase/functions/auth-send-email/smtp.ts
-          supabase/functions/auth-send-email/sendgrid.ts
-          supabase/functions/auth-send-email/templates.ts
-          supabase/functions/auth-send-email/index.ts
-      - run: >-
-          deno test --no-npm --frozen
-          supabase/functions/auth-send-email/smtp_test.ts
-          supabase/functions/auth-send-email/sendgrid_test.ts
-          supabase/functions/auth-send-email/templates_test.ts
       - run: npm run build
       # E2E de structure, apres le build pour que le serveur soit pret : aucune
       # connexion reelle n'est tentee. Les placeholders ci-dessous ne sont pas

@@ -8,8 +8,8 @@ function libelleSensible(value: unknown): boolean {
 }
 
 /**
- * Retire les valeurs sensibles d'un detail d'audit. Utilisee avant ecriture
- * (lib/admin-journal.ts) et avant renvoi au client (route journal).
+ * Retire les valeurs sensibles d'un detail d'audit, avant renvoi au client
+ * (route journal).
  * Traite aussi les tableaux de variables sous la forme { name, value }.
  *
  * Note : `service[_-]?role` est vise seul (pas seulement `service_role_key`),

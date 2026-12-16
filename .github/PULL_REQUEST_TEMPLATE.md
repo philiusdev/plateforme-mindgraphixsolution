@@ -6,7 +6,7 @@
 
 - [ ] `npx tsc --noEmit` propre
 - [ ] Suite verte : `node --experimental-strip-types --test tests/*.test.mjs "services/*.test.mjs" "services/site-runner/*.test.mjs"` (962 attendus + les nouveaux)
-- [ ] Migration(s) : numérotation `2026XXXXXXXXXXXX_description.sql`, `DERNIERE_MIGRATION_ATTENDUE` mis à jour dans la même PR, workflow `base-de-donnees.yml` vert
+- [ ] Migration(s) : numérotation `2026XXXXXXXXXXXX_description.sql`, `DERNIERE_MIGRATION_ATTENDUE` mis à jour dans la même PR
 - [ ] La doc nécessaire est à jour (`docs/` ou le README concerné)
 - [ ] Aucun secret, aucun reformatage de sources ; aucun client case sensible touchée sans note ici
 
