@@ -134,8 +134,8 @@ html[data-theme="dark"] {
   --console-accent: #ff6b00;
   --console-accent-texte: #ff8c42;
   --console-bord: rgb(236 228 214/.14);
-  --console-succes: color-mix(in srgb, #177245 52%, #ece4d6);
-  --console-danger: color-mix(in srgb, #b3261e 48%, #ece4d6);
+  --console-succes: color-mix(in srgb, #177245 42%, #ece4d6);
+  --console-danger: color-mix(in srgb, #b3261e 40%, #ece4d6);
   --console-rayon: 16px;
   --console-ombre: 0 8px 20px -10px rgb(0 0 0/.55);
   --console-sur-accent: #14161c;
@@ -171,7 +171,10 @@ html[data-theme="dark"] {
 
   /* Les jetons --console-succes/danger portent directement la valeur
      eclaircie : la brute (#177245 / #b3261e) plafonnait a 3,04 / 2,77:1
-     en petit texte sur le fond sombre (audit a11y mesure). Les alias
+     en petit texte sur le fond sombre (audit a11y mesure). Les teintes
+     posees sur surface-2 (pastille succes a 18 %, danger a 14-16 % :
+     compteur d'onglet, survol de deconnexion, banniere de succes)
+     restaient sous 4,5:1 a 52 / 48 %, d'ou 42 / 40 % ici. Les alias
      historiques pointent dessus, fonce garde son mix propre. */
   --success: var(--console-succes);
   --warning: var(--console-accent-texte);

@@ -54,8 +54,8 @@ export const COULEURS: readonly JetonCouleur[] = [
   { nom: "console-accent", groupe: GROUPE_ACCENT, sombre: "#ff6b00", clair: "#ff6b00", note: "orange de la marque, inchange entre themes" },
   { nom: "console-accent-texte", groupe: GROUPE_ACCENT, sombre: "#ff8c42", clair: "#a63600", note: "accent lisible en texte et au focus" },
   { nom: "console-bord", groupe: GROUPE_FILETS, sombre: "rgb(236 228 214/.14)", clair: "rgb(20 22 28/.14)" },
-  { nom: "console-succes", groupe: GROUPE_ETATS, sombre: "#177245", clair: "#177245", note: "valeur brute ; --success sombre est eclairci" },
-  { nom: "console-danger", groupe: GROUPE_ETATS, sombre: "#b3261e", clair: "#b3261e", note: "valeur brute ; --danger sombre est eclairci" },
+  { nom: "console-succes", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, #177245 42%, #ece4d6)", clair: "#177245", note: "eclairci en sombre pour le petit texte et ses teintes sur surface-2" },
+  { nom: "console-danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, #b3261e 40%, #ece4d6)", clair: "#b3261e", note: "eclairci en sombre pour le petit texte et ses teintes sur surface-2" },
 
   // Fonds et surfaces : alias historiques des jetons --console-* ci-dessus.
   { nom: "fond", groupe: GROUPE_FONDS, sombre: "#14161c", clair: "#f5efe5" },
@@ -84,10 +84,10 @@ export const COULEURS: readonly JetonCouleur[] = [
 
   // Etats : alias historiques, eclaircis en sombre pour le petit texte.
   { nom: "info", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 70%, var(--console-fond))", note: "derive de l'encre ; le libelle porte le sens" },
-  { nom: "success", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-succes) 52%, var(--console-encre))", clair: "#177245", note: "alias --console-succes eclairci en sombre" },
+  { nom: "success", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, #177245 42%, #ece4d6)", clair: "#177245", note: "alias --console-succes eclairci en sombre" },
   { nom: "warning", groupe: GROUPE_ETATS, sombre: "#ff8c42", clair: "#a63600", note: "alias de --console-accent-texte" },
-  { nom: "danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 48%, var(--console-encre))", clair: "#b3261e", note: "alias --console-danger eclairci en sombre" },
-  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-danger) 34%, var(--console-encre))", clair: "color-mix(in srgb, var(--console-danger), var(--console-encre) 16%)", note: "survol danger" },
+  { nom: "danger", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, #b3261e 40%, #ece4d6)", clair: "#b3261e", note: "alias --console-danger eclairci en sombre" },
+  { nom: "danger-fonce", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, #b3261e 34%, #ece4d6)", clair: "color-mix(in srgb, var(--console-danger), var(--console-encre) 16%)", note: "survol danger" },
   { nom: "neutral", groupe: GROUPE_ETATS, sombre: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", clair: "color-mix(in srgb, var(--console-encre) 84%, var(--console-fond))", note: "alias de --ink-doux" },
   { nom: "sur-succes", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat succes" },
   { nom: "sur-danger", groupe: GROUPE_ETATS, sombre: "#14161c", clair: "#f5efe5", note: "texte sur aplat danger" },
