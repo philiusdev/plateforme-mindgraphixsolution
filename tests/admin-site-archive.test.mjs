@@ -16,10 +16,6 @@ const routeSuppression = readFileSync(
   new URL("../app/api/admin/sites/suppression/route.ts", import.meta.url),
   "utf8",
 );
-const migrationSuppressionSite = readFileSync(
-  new URL("../supabase/migrations/202611050001_suppression_site_archive.sql", import.meta.url),
-  "utf8",
-);
 const panneauSites = readFileSync(new URL("../components/admin/tableau-sites.tsx", import.meta.url), "utf8");
 const affichage = readFileSync(new URL("../components/admin/affichage.tsx", import.meta.url), "utf8");
 const boundary = readFileSync(new URL("../components/admin/onglet-error-boundary.tsx", import.meta.url), "utf8");
@@ -116,9 +112,6 @@ test("un site archive peut être supprimé sans supprimer les autres projets du 
   // (`conserver_projet_vercel`) partent dans le corps relaie.
   assert.match(routeSuppression, /proxyAdmin\(request, \{ chemin: "\/v1\/admin\/sites\/suppression" \}\)/);
   assert.doesNotMatch(routeSuppression, /getAdminClient|@supabase\/|supabase-admin|supprimer_site_archive_definitivement/);
-  assert.match(migrationSuppressionSite, /auth\.role\(\).*service_role/);
-  assert.match(migrationSuppressionSite, /and archived_at is not null/);
-  assert.match(migrationSuppressionSite, /on function public\.supprimer_site_archive_definitivement\(uuid\)\s+to service_role/);
   assert.match(panneauSites, /Supprimer le site définitivement/);
   assert.match(panneauSites, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);
   assert.match(ficheSite, /onSupprimerSite\(site, site\.name, lireOptionsSuppressionSite/);

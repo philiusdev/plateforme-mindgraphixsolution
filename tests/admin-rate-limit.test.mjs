@@ -4,31 +4,8 @@ import test from "node:test";
 
 const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
-test("la limitation de connexion est atomique et reservee au service", async () => {
-  const migration = await lire(
-    "../supabase/migrations/202611010001_limiter_connexions_administration.sql",
-  );
-
-  assert.match(migration, /create table if not exists public\.admin_auth_rate_limit_events/);
-  assert.match(migration, /enable row level security/);
-  assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /interval '15 minutes'/);
-  assert.match(migration, /v_email_attempts >= 5 or v_ip_attempts >= 20/);
-  assert.match(migration, /create or replace function public\.consume_admin_auth_rate_limit/);
-  assert.match(migration, /create or replace function public\.reset_admin_auth_rate_limit/);
-  assert.match(
-    migration,
-    /revoke all on function public\.consume_admin_auth_rate_limit\(text, text, text\) from public, anon, authenticated/,
-  );
-  assert.match(
-    migration,
-    /grant execute on function public\.consume_admin_auth_rate_limit\(text, text, text\) to service_role/,
-  );
-  // Aucune adresse en clair : seules des empreintes sont ecrites. Les colonnes
-  // de la table sont `email_hash` et `ip_hash`, jamais `email` ni `ip`.
-  assert.doesNotMatch(migration, /^\s*email\s+(text|varchar)/m);
-  assert.doesNotMatch(migration, /^\s*ip\s+(text|varchar)/m);
-});
+// La limitation de connexion atomique vivait dans une migration du dossier
+// `supabase/`, supprime depuis : elle est appliquee par mgs-vps.
 
 test("les routes de connexion relaient la limitation a l'API", async () => {
   // La console ne compte plus les tentatives elle-meme : `mgs-vps` applique

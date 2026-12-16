@@ -42,10 +42,6 @@ const routeSiteCallback = readFileSync(
   new URL("../app/auth/site-callback/route.ts", import.meta.url),
   "utf8",
 );
-const migrationTenantAuth = readFileSync(
-  new URL("../supabase/migrations/202611060001_tenant_metadata_auth.sql", import.meta.url),
-  "utf8",
-);
 
 test("le provisionnement déclenche l’automatisation serveur uniquement à la demande", () => {
   // L'automatisation (creation depot/projet selon les drapeaux du corps) est
@@ -205,13 +201,9 @@ test("le callback central transmet les liens d’invitation et de confirmation a
 
 test("les comptes invites sont rattaches au tenant demande, pas au tenant Faso Mode par defaut", () => {
   // Les metadonnees du compte invite (`tenant` derive du slug) sont posees
-  // par mgs-vps ; la migration du trigger reste le filet cote base.
+  // par mgs-vps ; la migration du trigger a ete supprimee avec `supabase/`.
   assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
   assert.doesNotMatch(routeProvision, /metadonneesCompte|inviteUserByEmail|getAdminClient/);
-  assert.match(migrationTenantAuth, /new\.raw_user_meta_data->>'tenant'/);
-  assert.match(migrationTenantAuth, /where slug = replace\(v_tenant, '_', '-'\)/);
-  assert.match(migrationTenantAuth, /if v_tenant in \('faso_mode', 'royal_shop'\) then/);
-  assert.match(migrationTenantAuth, /values \(v_tenant_id, new\.id, 'customer'\)/);
 });
 
 test("un responsable déjà inscrit reçoit un lien de connexion vers le site créé", () => {

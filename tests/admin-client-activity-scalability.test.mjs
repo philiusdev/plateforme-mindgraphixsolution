@@ -10,10 +10,6 @@ const composant = readFileSync(
   new URL("../components/admin-activite-clients.tsx", import.meta.url),
   "utf8",
 );
-const migration = readFileSync(
-  new URL("../supabase/migrations/202611040001_borner_stats_activite_clients.sql", import.meta.url),
-  "utf8",
-);
 
 test("les boutiques de l'activité client sont recherchées et paginées côté serveur", () => {
   // La recherche et la pagination des boutiques vivent dans `mgs-vps` ; la
@@ -22,9 +18,6 @@ test("les boutiques de l'activité client sont recherchées et paginées côté 
   assert.match(route, /search: new URL\(request\.url\)\.search/);
   assert.doesNotMatch(route, /boutiques_q|boutiques_page|\.or\(|\.range\(/);
   assert.doesNotMatch(route, /from\("tenants"\)|statistiques\.data\.boutiques/);
-  assert.match(migration, /and \(p_tenant_id is null or activite\.tenant_id = p_tenant_id\)/);
-  assert.doesNotMatch(migration, /jsonb_agg/);
-  assert.match(migration, /'boutiques_actives'/);
 });
 
 test("l'activité client n'affiche plus un menu déroulant non borné de boutiques", () => {

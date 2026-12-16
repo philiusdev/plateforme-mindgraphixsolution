@@ -10,10 +10,6 @@ const composant = readFileSync(
   new URL("../components/admin-activite-clients.tsx", import.meta.url),
   "utf8",
 );
-const migration = readFileSync(
-  new URL("../supabase/migrations/202611160006_activite_agregats_par_espace.sql", import.meta.url),
-  "utf8",
-);
 const sonde = readFileSync(
   new URL("../app/api/health/route.ts", import.meta.url),
   "utf8",
@@ -68,28 +64,6 @@ test("les montants sont des entiers dans toute la chaine", () => {
   assert.match(composant, /formaterMontant\(Math\.round\(valeur\) \* 100, "XOF"\)/);
   assert.doesNotMatch(composant, /maximumFractionDigits/);
   assert.match(composant, /Math\.round\(valeur\)/);
-});
-
-test("la migration est idempotente, reservee au service_role, et plafonne ses entrees", () => {
-  assert.match(migration, /drop function if exists public\.statistiques_activite_clients_admin\(uuid\);/);
-  assert.match(migration, /create or replace function public\.statistiques_activite_clients_admin/);
-  assert.match(migration, /create or replace function public\.agreger_activite_par_espace_admin/);
-  assert.match(migration, /security definer/);
-  assert.match(migration, /set search_path = ''/);
-  assert.match(migration, /p_periode_jours < 1 or p_periode_jours > 90/);
-  assert.match(migration, /p_limite < 1 or p_limite > 500/);
-  assert.match(migration, /'total_espaces', coalesce/);
-  assert.match(migration, /revoke all on function public\.agreger_activite_par_espace_admin/);
-  assert.match(migration, /grant execute on function public\.agreger_activite_par_espace_admin/);
-  // L'agregat ne porte aucune ligne d'acheteur, de contact ou de preuve de
-  // paiement (la fonction d'achats, historique, conserve son contrat).
-  const debutAgregat = migration.indexOf("create or replace function public.agreger_activite_par_espace_admin");
-  assert.notEqual(debutAgregat, -1);
-  const blocAgregat = migration.slice(debutAgregat);
-  assert.doesNotMatch(blocAgregat, /acheteur|contact|payment_proof/i);
-  // Une seule requete agregee : group by, aucun parcours par espace.
-  assert.match(migration, /group by activite\.tenant_id/);
-  assert.match(migration, /count\(\*\) over \(\)/);
 });
 
 test("le bloc agrege est all-or-nothing : une ligne illisible invalide la section", () => {

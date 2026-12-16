@@ -15,9 +15,12 @@
  * Depuis la bascule vers mgs-vps, la sonde `/api/health` ne lit plus la
  * base Supabase du tout : elle sonde `GET /health` de mgs, dont le champ
  * `base` dit si la base de mgs repond. Le schema de verite n'est plus ce
- * dossier de migrations, mais celui de mgs-vps. Ce script continue donc
- * d'inventorier les fichiers livres (doublons, trous), mais il n'exige
- * plus la constante dans la sonde : son absence est l'etat attendu, pas
+ * dossier de migrations, mais celui de mgs-vps. Le dossier `supabase/` a
+ * ensuite ete entierement supprime du depot : quand il est absent, ce
+ * script verifie seulement que la sonde n'attend plus aucune migration
+ * livree par ce depot, puis sort sans erreur. Si le dossier est present,
+ * il continue d'inventorier les fichiers livres (doublons, trous), sans
+ * exiger la constante dans la sonde : son absence est l'etat attendu, pas
  * une erreur. Si la constante reapparait un jour dans la sonde, elle est
  * a nouveau controlee ci-dessous.
  *
@@ -29,7 +32,7 @@
  * Usage : npm run migrations:verifier
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,6 +65,7 @@ const NUMEROTS_RESERVES = {
 };
 
 function lireVersions() {
+  if (!existsSync(dossierMigrations)) return { versions: [], doublons: [] };
   const fichiers = readdirSync(dossierMigrations).filter((nom) => nom.endsWith(".sql"));
   const versions = fichiers
     .map((nom) => ({ version: nom.slice(0, 12), fichier: nom }))
@@ -100,6 +104,20 @@ function trouverTrous(versions) {
 const { versions, doublons } = lireVersions();
 
 if (versions.length === 0) {
+  if (!existsSync(dossierMigrations)) {
+    // Etat attendu apres la suppression du dossier `supabase/` : la sonde
+    // ne doit plus attendre de migration livree par ce depot.
+    if (ATTENDUE.test(readFileSync(fichierSonde, "utf8"))) {
+      console.error(
+        "La sonde attend une migration, mais le dossier supabase/migrations/ a ete supprime.",
+      );
+      process.exit(1);
+    }
+    console.log(
+      "Dossier supabase/migrations/ absent (sortie de Supabase) : aucune migration a verifier, sonde mgs-vps seule fait foi.",
+    );
+    process.exit(0);
+  }
   console.error("Aucune migration lue dans supabase/migrations/.");
   process.exit(1);
 }

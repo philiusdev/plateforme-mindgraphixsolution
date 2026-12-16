@@ -155,7 +155,6 @@ test("un nouveau projet suit les comptes personnels de son administrateur", () =
 test("le mode compte unique sert pour les nouvelles creations et laisse les comptes personnels actifs", () => {
   const mode = lireSource("../app/api/admin/development/comptes/mode/route.ts");
   const comptes = lireSource("../app/api/admin/development/comptes/route.ts");
-  const migration = lireSource("../supabase/migrations/202611070001_comptes_fournisseurs_admin.sql");
 
   // Le compte unique de l'entreprise sert pour les NOUVEAUTES et les comptes
   // personnels restent actifs pour leurs propres sites : la resolution vit
@@ -165,6 +164,4 @@ test("le mode compte unique sert pour les nouvelles creations et laisse les comp
   assert.match(mode, /requirePlatformPermission\(request, "platform_admins\.manage"\)/);
   assert.match(mode, /"\/v1\/admin\/development\/comptes\/mode"/);
   assert.match(comptes, /requirePlatformPermission\(request, "development\.edit"\)/);
-  assert.match(migration, /create table if not exists public\.admin_provider_mode/);
-  assert.match(migration, /revoke all on public\.admin_provider_mode from public, anon, authenticated;/);
 });

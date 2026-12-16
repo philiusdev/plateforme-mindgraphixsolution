@@ -14,10 +14,6 @@ const panneauDemandes = readFileSync(
   new URL("../components/admin/panneau-demandes.tsx", import.meta.url),
   "utf8",
 );
-const migrationTransfert = readFileSync(
-  new URL("../supabase/migrations/202610170001_suivi_dossiers_et_transfert_leads.sql", import.meta.url),
-  "utf8",
-);
 const routeConversion = readFileSync(
   new URL("../app/api/admin/leads/convert/route.ts", import.meta.url),
   "utf8",
@@ -186,9 +182,6 @@ test("les demandes ne creent pas de lien d'espaces : le transfert exige un espac
   // appeler la RPC Supabase ni rattacher la demande elle-meme.
   assert.match(routeConversion, /chemin: "\/v1\/admin\/leads\/convert"/);
   assert.doesNotMatch(routeConversion, /rpc\(|23514|supabase/i);
-  // L'historique garde la preuve que la base n'acceptait qu'un espace ACTIF.
-  assert.match(migrationTransfert, /where id = p_tenant_id and status = 'active'/);
-  assert.match(migrationTransfert, /grant execute on function public\.transferer_lead_vers_agence\(uuid, uuid, text\) to service_role/);
   // Le suivi agence reste borne par le service : `mgs-vps` verifie la
   // permission et la portee avant de lire. La console ne peut plus elargir la
   // file avec un filtre qu'elle aurait oublie de transmettre.

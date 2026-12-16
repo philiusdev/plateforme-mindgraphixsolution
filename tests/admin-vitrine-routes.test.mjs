@@ -31,29 +31,11 @@ test("la route publique n'expose que le contenu publie, jamais le brouillon", as
   assert.doesNotMatch(corps, /draft_updated/);
 });
 
-test("les migrations de la vitrine creent le brouillon et la table des versions, idempotemment", async () => {
-  const migration = await lire("../supabase/migrations/202611160008_vitrine_brouillon_et_versions.sql");
-
-  assert.match(migration, /add column if not exists draft_content/i);
-  assert.match(migration, /create table if not exists public\.agency_site_content_versions/i);
-  assert.match(migration, /agency_site_content_versions \(published_at desc/i);
-  assert.match(migration, /revoke all on public\.agency_site_content_versions from anon, authenticated/i);
-  assert.match(migration, /agency_site_content_draft_object/);
-  // La sonde ne compare plus les migrations Supabase depuis la bascule mgs :
-  // la table n'a plus a figurer dans sa liste de tables attendues.
+test("la sonde ne compare plus les migrations de la vitrine (sonde mgs)", async () => {
+  // La sonde ne compare plus les migrations depuis la bascule mgs.
   const sonde = await lire("../app/api/health/route.ts");
   assert.doesNotMatch(sonde, /DERNIERE_MIGRATION_ATTENDUE|"agency_site_content_versions"/);
   assert.match(sonde, /sonderMgs\(\)/);
-});
-
-test("la derniere migration livree reste la derniere du dossier", async () => {
-  const { readdirSync } = await import("node:fs");
-  const versions = readdirSync(new URL("../supabase/migrations", import.meta.url))
-    .filter((nom) => nom.endsWith(".sql"))
-    .map((nom) => nom.slice(0, 12))
-    .sort();
-
-  assert.equal(versions[versions.length - 1], "202611200001");
 });
 
 test("les operations d'ecriture exigent le role agency.manage ; la lecture agency.view", async () => {

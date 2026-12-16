@@ -18,10 +18,6 @@ const exportMembres = readFileSync(
   new URL("../app/api/admin/membres/export/route.ts", import.meta.url),
   "utf8",
 );
-const migrationMembres = readFileSync(
-  new URL("../supabase/migrations/202611030002_recherche_membres_tenant_admin.sql", import.meta.url),
-  "utf8",
-);
 const styles = readFileSync(
   new URL("../components/admin-dashboard.module.css", import.meta.url),
   "utf8",
@@ -59,13 +55,9 @@ test("la recherche des membres est globale, paginée côté serveur et sans chan
   assert.match(apiMembres, /chemin: "\/v1\/admin\/membres"/);
   assert.match(apiMembres, /search: new URL\(request\.url\)\.search/);
   assert.doesNotMatch(apiMembres, /supabase\.rpc|lirePage|\.from\("tenants"\)/);
-  assert.match(migrationMembres, /strpos\([\s\S]*v_recherche[\s\S]*\) > 0/);
-  assert.match(migrationMembres, /tenant_memberships_tenant_role_created_user_idx/);
   // Droit via la seule map de role partagee, suffixe d'espace conserve.
   assert.match(panneau, /libelleRoleEspace\(membre\.role\)/);
   assert.match(panneau, /Droit non lu/);
-  assert.match(migrationMembres, /revoke all on function public\.rechercher_membres_tenant_admin[\s\S]*from public, anon, authenticated/);
-  assert.match(migrationMembres, /grant execute on function public\.rechercher_membres_tenant_admin[\s\S]*to service_role/);
   assert.match(panneau, /aria-live="polite"/);
   assert.match(panneau, /<div className=\{styles\.suiviMembre\}>/);
   assert.match(panneau, /Nommer une personne/);

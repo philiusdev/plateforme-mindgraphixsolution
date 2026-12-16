@@ -118,18 +118,8 @@ test("l’inscription est unique et la récupération exige un autre administrat
   assert.match(registre, /Nouveau code personnel/);
   assert.match(registre, /Confirmer le nouveau code/);
   assert.match(registre, /fetchAvecReauthentification/);
-
-  const migration = await lire("../supabase/migrations/202611020003_code_securite_admin.sql");
-  assert.match(migration, /credential_version smallint not null default 1/);
-  assert.match(migration, /check \(credential_version in \(1, 2\)\)/);
-
-  const migrationMaitre = await lire("../supabase/migrations/202611020004_proprietaire_et_code_maitre_admin.sql");
-  assert.match(migrationMaitre, /admin_security_attempts/);
-  assert.match(migrationMaitre, /noter_echec_code_securite_admin/);
-  assert.match(migrationMaitre, /admin_security_attempts.*?for update/s);
-  assert.match(migrationMaitre, /philippefaizsanon@gmail\.com/);
-  assert.match(migrationMaitre, /platform_admins_proteger_proprietaire_fondateur/);
-  assert.match(migrationMaitre, /new\.role is distinct from 'owner'/);
+  // Les garanties SQL de ces migrations vivent dans mgs-vps depuis la
+  // suppression du dossier `supabase/`.
 });
 
 test("le code personnel remplace TOTP pour les actions sensibles", async () => {
@@ -156,8 +146,6 @@ test("le propriétaire fondateur ne peut être retiré ni rétrogradé", async (
   const ui = await lire("../components/admin-registre.tsx");
   assert.match(ui, /philippefaizsanon@gmail\.com/);
   assert.match(ui, /Propriétaire fondateur protégé/);
-  const migration = await lire("../supabase/migrations/202611020004_proprietaire_et_code_maitre_admin.sql");
-  assert.match(migration, /before update or delete on public\.platform_admins/);
 });
 
 test("les mutations critiques passent toutes par la garde du code personnel", async () => {

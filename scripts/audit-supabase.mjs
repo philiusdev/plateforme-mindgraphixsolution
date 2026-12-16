@@ -12,7 +12,9 @@
  *   2. quelles routes de `app/api/` sont encore couplees, directement ou par un
  *      helper local (`platform-admin-auth`, `site-auth`, etc.) ;
  *   3. combien d'appels `.from("table")`, `.rpc("fonction")` et
- *      `.storage.from("bucket")` ces fichiers portent.
+ *      `.storage.from("bucket")` ces fichiers portent ;
+ *   4. si un dossier `supabase/` est revenu a la racine du depot — il a ete
+ *      supprime apres la sortie totale de Supabase et ne doit pas revenir.
  *
  * Le script ne lit JAMAIS `.env.local` ni aucun fichier d'environnement : il ne
  * parcourt que les sources `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`, `.jsx`,
@@ -26,8 +28,10 @@
  *   node scripts/audit-supabase.mjs --root /chemin/vers/un/depot
  *
  * Codes de sortie :
- *   0  aucune route de `app/api/` n'importe Supabase directement
- *   1  au moins une route de `app/api/` importe Supabase directement
+ *   0  aucune route de `app/api/` n'importe Supabase directement et aucun
+ *      dossier `supabase/` n'est present a la racine
+ *   1  au moins une route de `app/api/` importe Supabase directement, ou un
+ *      dossier `supabase/` est present a la racine
  *   2  option ou racine invalide
  *
  * `--strict` porte le code 1 a toute route couplee, meme indirectement par un
@@ -606,7 +610,11 @@ function construireRapport(donnees, options) {
   });
 
   const codeSortie =
-    routesDirectes.length > 0 || (options.strict && routesCouplees.length > 0) ? 1 : 0;
+    routesDirectes.length > 0 ||
+    (options.strict && routesCouplees.length > 0) ||
+    options.dossierSupabasePresent
+      ? 1
+      : 0;
 
   return {
     version: 1,
@@ -624,6 +632,7 @@ function construireRapport(donnees, options) {
       routesDirectes: routesDirectes.length,
       routesCoupleesIndirectement: routesIndirectes.length,
       routesCouplees: routesCouplees.length,
+      dossierSupabasePresent: Boolean(options.dossierSupabasePresent),
       codeSortie,
     },
     fonctionnalites,
@@ -704,6 +713,7 @@ function sortieLisible(rapport) {
       `${rapport.resume.routesDirectes}/${rapport.resume.routesAnalysees} routes API couplees directement, ` +
       `${rapport.resume.routesCoupleesIndirectement} indirectement.`,
   );
+  lignes.push(`Dossier supabase/ a la racine : ${rapport.resume.dossierSupabasePresent ? "PRESENT (retour interdit)" : "absent"}.`);
   lignes.push(
     `${rapport.resume.appelsFrom} appels .from(), ` +
       `${rapport.resume.appelsRpc} appels .rpc(), ` +
@@ -745,10 +755,12 @@ function sortieLisible(rapport) {
   lignes.push("");
   lignes.push(
     rapport.resume.codeSortie === 0
-      ? "Code de sortie 0 : aucune route API n'importe Supabase directement."
+      ? "Code de sortie 0 : aucune route API n'importe Supabase directement, dossier supabase/ absent."
       : rapport.resume.routesDirectes > 0
         ? "Code de sortie 1 : des routes API importent encore Supabase."
-        : "Code de sortie 1 (--strict) : des routes API restent couplees par un helper local.",
+        : rapport.resume.dossierSupabasePresent
+          ? "Code de sortie 1 : le dossier supabase/ est revenu a la racine."
+          : "Code de sortie 1 (--strict) : des routes API restent couplees par un helper local.",
   );
 
   return lignes.join("\n");
@@ -786,8 +798,15 @@ async function principal() {
     return;
   }
 
+  let dossierSupabasePresent = false;
+  try {
+    dossierSupabasePresent = (await stat(join(racine, "supabase"))).isDirectory();
+  } catch {
+    dossierSupabasePresent = false;
+  }
+
   const donnees = await construireGraphe(fichiers, racine);
-  const rapport = construireRapport(donnees, { ...options, racine });
+  const rapport = construireRapport(donnees, { ...options, racine, dossierSupabasePresent });
 
   if (options.json) console.log(JSON.stringify(rapport, null, 2));
   else console.log(sortieLisible(rapport));

@@ -21,7 +21,6 @@ const comptes = lire("../app/api/admin/development/comptes/route.ts");
 const comptesUi = lire("../components/admin/comptes-fournisseurs.tsx");
 const mode = lire("../app/api/admin/development/comptes/mode/route.ts");
 const fichiers = lire("../app/api/admin/development/comptes/fichiers/route.ts");
-const migration = lire("../supabase/migrations/202611070002_limiter_acces_fournisseurs_admin.sql");
 
 test("l'inventaire des fournisseurs est garde puis relaye au VPS", () => {
   assert.match(inventaire, /requirePlatformPermission\(request, "development\.view"\)/);
@@ -92,16 +91,7 @@ test("les ecritures GitHub gardent la permission et relaient au VPS", () => {
   assert.match(fichiers, /proxyAdmin\(request, \{ chemin: CHEMIN \}\)/);
 });
 
-test("la migration de limitation fournisseur reste dans l'archive des migrations", () => {
-  // Le compteur fournisseur est applique par mgs-vps
-  // (`domain/admin-provider-rate-limit`) ; la console ne compte plus rien.
-  // La migration Supabase historique reste lue comme preuve d'origine.
-  assert.match(migration, /enable row level security/);
-  assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /interval '15 minutes'/);
-  assert.match(migration, /provider_repository_write/);
-  assert.match(migration, /provider_account_mutation/);
-  assert.match(migration, /grant execute on function public\.consume_admin_provider_rate_limit\(text, text, text\)\s+to service_role/);
-  assert.doesNotMatch(migration, /^\s*(?:email|ip)\s+(?:text|varchar)/m);
-});
+// La limitation fournisseur est appliquee par mgs-vps
+// (`domain/admin-provider-rate-limit`) ; sa migration historique a ete
+// supprimee avec le dossier `supabase/`.
 

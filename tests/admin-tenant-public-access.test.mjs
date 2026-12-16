@@ -14,10 +14,6 @@ const interfaceEspaces = await readFile(
   new URL("../components/admin/liste-espaces.tsx", import.meta.url),
   "utf8",
 );
-const migration = await readFile(
-  new URL("../supabase/migrations/202611090003_proteger_liens_publics_suspendus.sql", import.meta.url),
-  "utf8",
-);
 
 test("les lots continuent après un échec et ne dépassent jamais la limite", async () => {
   let actifs = 0;

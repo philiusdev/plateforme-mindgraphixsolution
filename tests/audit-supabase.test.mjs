@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -149,6 +150,7 @@ test("ignore un fichier propre, les commentaires et les dossiers exclus", async 
   assert.equal(rapport.resume.routesCouplees, 0);
   assert.ok(!resultat.stdout.includes(MARQUEUR_ENV));
   assert.ok(!resultat.stdout.includes("SUPABASE_SERVICE_ROLE_KEY"));
+  assert.equal(rapport.resume.dossierSupabasePresent, false);
 });
 
 test("signale une route couplee indirectement par un helper local", async (t) => {
@@ -266,4 +268,30 @@ test("detecte un module local supabase/server et un appel createServerClient nu"
   assert.ok(parCreateServerClient, "l'appel createServerClient nu doit etre detecte");
   assert.ok(parCreateServerClient.createServerClient >= 1);
   assert.ok(parCreateServerClient.from.includes("sites"));
+});
+
+test("signale un dossier supabase/ revenu a la racine du depot audite", async (t) => {
+  const racine = await creerDepot(t);
+
+  await ecrire(
+    racine,
+    "app/api/propre/route.ts",
+    "export async function GET() { return Response.json({ ok: true }); }\n",
+  );
+  await ecrire(racine, "supabase/config.toml", 'project_id = "retour-interdit"\n');
+
+  const resultat = lancerAudit(racine);
+  assert.equal(resultat.status, 1, resultat.stderr);
+
+  const rapport = lireRapport(resultat);
+  assert.equal(rapport.resume.dossierSupabasePresent, true);
+  assert.equal(rapport.resume.routesDirectes, 0);
+});
+
+test("le depot reel ne contient plus de dossier supabase/", () => {
+  assert.equal(
+    existsSync(join(RACINE_TEST, "supabase")),
+    false,
+    "le dossier supabase/ ne doit pas revenir dans le depot",
+  );
 });

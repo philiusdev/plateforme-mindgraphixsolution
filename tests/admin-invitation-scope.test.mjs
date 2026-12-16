@@ -6,7 +6,7 @@
  * pure (lib/client-invitation.ts) et le contrat des routes par leur source.
  */
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -29,7 +29,6 @@ const retirer = lire("../app/api/admin/membres/retirer/route.ts");
 const acceptation = lire("../app/auth/invitation/[token]/route.ts");
 const panneau = lire("../components/admin/registre-admins.tsx");
 const tableauDeBord = lire("../components/admin-dashboard.tsx");
-const migration = lire("../supabase/migrations/202611160005_invitations_clients.sql");
 const sante = lire("../app/api/health/route.ts");
 const siteCallback = lire("../app/auth/site-callback/route.ts");
 
@@ -99,20 +98,9 @@ test("la liste fermee des droits invitables ne contient que des droits d'espace"
   }
   assert.equal(estRoleInvitableClient("admin"), true);
   assert.equal(estRoleInvitableClient("customer"), true);
-  // La base n'accepte que ces deux droits pour ce parcours.
-  assert.match(migration, /check \(role in \('admin', 'customer'\)\)/);
 });
 
-test("la migration est idempotente, unique sur le hash, et documente son retour arriere", () => {
-  assert.match(migration, /create table if not exists public\.client_invitations/);
-  assert.match(migration, /token_hash text not null unique/);
-  assert.match(migration, /enable row level security/);
-  assert.match(migration, /revoke all on public\.client_invitations from anon, authenticated/);
-  assert.match(migration, /RETOUR ARRIERE/);
-  assert.match(migration, /drop table if exists public\.client_invitations/);
-  assert.match(migration, /DERNIERE_MIGRATION_ATTENDUE/);
-  assert.equal(existsSync(new URL("../supabase/migrations/202611160005_invitations_clients.sql", import.meta.url)), true);
-  // La sonde ne compare plus les migrations Supabase depuis la bascule mgs.
+test("la sonde ne compare plus les migrations depuis la bascule mgs", () => {
   assert.doesNotMatch(sante, /DERNIERE_MIGRATION_ATTENDUE/);
 });
 
@@ -191,7 +179,6 @@ test("le panneau propose l'invitation et le tableau de bord cable les deux route
 test("les adresses e-mail sont normalisees avant stockage et envoi", () => {
   assert.equal(normaliserEmailInvitation("  Prenom.Nom@Exemple.FR "), "prenom.nom@exemple.fr");
   // La console n'a plus à normaliser : `mgs-vps` le fait avant l'écriture et
-  // l'envoi. La migration historique garde sa contrainte.
+  // l'envoi.
   assert.doesNotMatch(inviter, /normaliserEmailInvitation/);
-  assert.match(migration, /email = lower\(email\)/);
 });
