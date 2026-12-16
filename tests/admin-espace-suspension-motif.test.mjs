@@ -33,3 +33,21 @@ test("un echec partiel de suspension rafraichit la liste : l'etat affiche suit l
   );
   assert.match(dashboard, /if \(!ok\) void lire\(sectionsDe\(\{ kind: "tenant" \}\)\);/);
 });
+
+test("un espace suspendu ne propose que Securiser les liens et Reactiver", () => {
+  const blocAction = liste.slice(
+    liste.indexOf('cle: "action"'),
+    liste.indexOf("return (", liste.indexOf('cle: "action"')),
+  );
+  // Actif : seul Suspendre. Suspendu : jamais Suspendre, seulement les deux
+  // gestes qui respectent l'etat persiste.
+  assert.match(
+    blocAction,
+    /espaceEstActif\(espace\.status\) \? \([\s\S]*?confirmer\(suspendre\(espace, onStatut\)\)[\s\S]*?\) : \(\s*<>[\s\S]*?confirmer\(securiserLiensPublics\(espace, onStatut\)\)[\s\S]*?confirmer\(reactiver\(espace, onStatut\)\)/,
+  );
+});
+
+test("confirmer une suspension reste impossible sans motif choisi", () => {
+  const confirmation = readFileSync(new URL("../components/ui/confirmation.tsx", import.meta.url), "utf8");
+  assert.match(confirmation, /selectMotif !== undefined && motif === ""/);
+});
