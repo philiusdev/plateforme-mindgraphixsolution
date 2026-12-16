@@ -158,6 +158,17 @@
   display: none;
 }
 
+/* Meme garde que cote vitrine (html[data-theme] .logo-marque-sombre) : une
+   regle img en display block chargee apres celle-ci, a specificite egale,
+   ressuscitait la variante claire en theme clair (deux monogrammes
+   visibles dans la sidebar). Le garde-fou html[data-theme] porte la
+   specificite au-dessus d'une classe seule ; il est place AVANT les
+   regles sombres, a specificite egale avec elles, pour que le theme
+   sombre garde le dernier mot. */
+:global(html[data-theme]) .logoConsoleClair {
+  display: none;
+}
+
 :global(html[data-theme="dark"]) .logoConsoleClair,
 :global(html[data-theme="sombre"]) .logoConsoleClair {
   display: block;

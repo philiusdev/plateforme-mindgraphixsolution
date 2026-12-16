@@ -305,6 +305,14 @@ test("12 : logo console — variante claire en theme sombre seulement (correctif
   assert.match(dashboard, /className=\{styles\.logoConsoleClair\}/);
   const moduleCss = lire("../components/admin-dashboard.module.css");
   assert.match(moduleCss, /\.logoConsoleClair\s*\{\s*\n\s*display: none;/s);
+  // Garde-fou theme clair (meme patron que la vitrine) : html[data-theme]
+  // masque la variante claire au-dessus de la specificite d'une classe
+  // seule, AVANT les regles sombres qui doivent garder le dernier mot.
+  const gardeTheme = moduleCss.indexOf(':global(html[data-theme]) .logoConsoleClair');
+  const regleSombre = moduleCss.indexOf(':global(html[data-theme="dark"]) .logoConsoleClair');
+  assert.ok(gardeTheme > 0, "garde html[data-theme] presente pour le theme clair");
+  assert.ok(regleSombre > gardeTheme, "la regle sombre reste apres la garde clair");
+  assert.match(moduleCss, /:global\(html\[data-theme\]\) \.logoConsoleClair\s*\{\s*\n\s*display: none;/s);
   assert.match(moduleCss, /:global\(html\[data-theme="dark"\]\) \.logoConsoleClair,\s*\n:global\(html\[data-theme="sombre"\]\) \.logoConsoleClair\s*\{\s*\n\s*display: block;/s);
   assert.match(dashboard, /title=\{feuilleSections \? "Fermer la liste des sections" : "Toutes les sections"\}/);
 });
