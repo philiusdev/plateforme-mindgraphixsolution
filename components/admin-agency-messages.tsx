@@ -282,6 +282,14 @@ export function MessagesDemandeAdmin({
                   <p className={styles.messageAuteur}>
                     {message.auteur === "client" ? "Client" : message.auteur === "agent" ? "Agence" : "Système"}
                     {" · "}<time dateTime={message.created_at}>{heure(message.created_at)}</time>
+                    {message.auteur === "agent" ? (
+                      <span className={`${styles.messageCoche} ${message.lu ? styles.messageCocheLu : ""}`} aria-hidden="true">
+                        <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                          <path d="M1 6.5 4 9.5 11 1.5" />
+                          {message.lu ? <path d="M7 6.5 10 9.5 17 1.5" /> : null}
+                        </svg>
+                      </span>
+                    ) : null}
                     {message.auteur === "agent" && message.lu ? <span className={styles.messageLu}>{" · Lu par le client"}</span> : ""}
                     {message.auteur === "client" && message.lu ? <span className={styles.messageLu}>{" · Lu par l’agence"}</span> : ""}
                   </p>
@@ -336,6 +344,10 @@ export function MessagesDemandeAdmin({
                 </Bouton>
               </p>
             ) : null}
+            {/* Saisie en pilule facon messagerie : le champ et l'envoi vivent
+                dans la meme barre arrondie ; le pied dessous ne porte plus
+                que le compteur et l'aide. Aucun handler ne change. */}
+            <div className={styles.composerSaisie}>
             <textarea
               ref={champRef}
               id={idChamp}
@@ -344,6 +356,7 @@ export function MessagesDemandeAdmin({
               required
               disabled={!peutGerer}
               title={titreLectureSeule}
+              placeholder="Écrire un message…"
               value={contenu}
               onChange={(event) => setContenu(event.target.value)}
               onKeyDown={(event) => {
@@ -357,6 +370,10 @@ export function MessagesDemandeAdmin({
               aria-invalid={erreur !== null}
               aria-describedby={erreur ? idErreur : undefined}
             />
+            <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
+              {envoi ? "Envoi…" : "Envoyer"}
+            </Bouton>
+            </div>
             <div className={styles.composerPied}>
               {/* Zone d'actions du composer, reservee aux reponses rapides
                   (lot separe) : vide aujourd'hui, elle ne prend aucune place
@@ -365,9 +382,6 @@ export function MessagesDemandeAdmin({
               <div className={styles.composerActions} />
               <small className={styles.composerCompteur}>{contenu.length}/2000</small>
               <small className={`muted ${styles.composerAide}`}>Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne</small>
-              <Bouton type="submit" disabled={envoi || !peutGerer || contenu.trim() === ""} title={titreLectureSeule}>
-                {envoi ? "Envoi…" : "Envoyer"}
-              </Bouton>
             </div>
           </form>
         </>

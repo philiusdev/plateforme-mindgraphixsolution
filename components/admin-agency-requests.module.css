@@ -454,22 +454,28 @@
   border-radius: 999px;
 }
 
-/* Puits sobre dans le creme vitrine : `surface-2` vaut le fond clair de la
-   vitrine (#f5efe5) et son equivalent sombre. En mobile, hauteur bornee
-   pour que le composer reste atteignable sans grand deroulement ; en grand
-   ecran, la colonne bornee fixe la hauteur et le puits prend le reste. */
+/* Puits clair facon messagerie : le fond le plus clair des jetons console,
+   les bulles en surface se lisent dessus et le composer en surface reste
+   distinct du puits. En mobile, hauteur bornee pour que le composer reste
+   atteignable sans grand deroulement ; en grand ecran, la colonne bornee
+   fixe la hauteur et le puits prend le reste. */
 .messagesListe {
   display: grid;
   align-content: start;
   flex: 1 1 auto;
   min-height: 120px;
   max-height: min(58dvh, 560px);
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  padding: 14px 12px;
+  padding: 12px;
   border: 1px solid var(--console-bord);
   border-radius: 20px;
-  background: var(--console-surface-2);
+  /* Fond doux facon messagerie : le creme des jetons console par-dessus un
+     semis de points tres discrets (encre a 7 %), meme grammaire dans les
+     deux themes — les bulles en surface se lisent toujours dessus. */
+  background-color: var(--console-fond);
+  background-image: radial-gradient(color-mix(in srgb, var(--console-encre) 7%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -485,12 +491,12 @@
 
 .message {
   max-width: min(85%, 560px);
-  padding: 11px 13px;
+  padding: 9px 12px;
   border: 1px solid var(--console-bord);
-  border-radius: 18px 18px 18px 6px;
+  border-radius: 18px 18px 18px 5px;
   background: var(--console-surface);
   color: var(--console-encre);
-  box-shadow: 0 6px 16px -10px rgb(21 22 27 / 0.35);
+  box-shadow: var(--console-ombre);
   animation: console-bulle-entree 240ms ease both;
 }
 
@@ -519,6 +525,22 @@
   font-weight: 500;
 }
 
+/* Coche de lecture des bulles sortantes : une coche en encre attenuee tant
+   que le client n'a pas lu, deux coches en accent-texte ensuite. Purement
+   decorative (`aria-hidden`) : la mention « Lu par le client » reste le
+   texte porte par les lecteurs d'ecran. */
+.messageCoche {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  color: color-mix(in srgb, var(--console-encre) 45%, transparent);
+  vertical-align: -1px;
+}
+
+.messageCocheLu {
+  color: var(--console-accent-texte);
+}
+
 :global(html:not([data-theme="light"])) .messageAuteur {
   color: var(--console-accent-texte, #ff8a2a);
 }
@@ -534,8 +556,8 @@
 
 .messageTexte {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14.5px;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -543,9 +565,9 @@
 .message_client { justify-self: start; }
 .message_agent {
   justify-self: end;
-  border-color: color-mix(in srgb, var(--console-accent) 38%, transparent);
-  border-radius: 18px 18px 6px 18px;
-  background: color-mix(in srgb, var(--console-accent) 10%, var(--console-surface));
+  border-color: color-mix(in srgb, var(--console-accent) 45%, transparent);
+  border-radius: 18px 18px 5px 18px;
+  background: color-mix(in srgb, var(--console-accent) 20%, var(--console-surface));
 }
 .message_system {
   justify-self: center;
@@ -560,35 +582,64 @@
 }
 
 .message_agent + .message_agent {
-  margin-top: -4px;
+  margin-top: -3px;
   border-top-right-radius: 8px;
 }
 
 .message_client + .message_client {
-  margin-top: -4px;
+  margin-top: -3px;
   border-top-left-radius: 8px;
 }
 
+/* Le formulaire n'est plus une carte : il laisse la barre de saisie pilule
+   (`.composerSaisie`) porter le cadre, colle en bas du fil comme le
+   composer d'une messagerie. */
 .messagesFormulaire {
   position: sticky;
   bottom: 0;
   flex: none;
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--console-bord);
-  border-radius: 24px;
-  background: var(--console-surface-2);
-  box-shadow: 0 -6px 16px -12px rgb(21 22 27 / 0.35);
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding: 10px 2px 0;
+  padding-bottom: calc(2px + env(safe-area-inset-bottom));
 }
 
-/* Pied du composer : compteur et aide Entrée a gauche, Envoyer pilule a
-   droite — le bouton qui se démarque, cible 48 px. */
+/* Barre de saisie pilule : champ et Envoyer dans le meme cadre arrondi,
+   surface des jetons console sur le fond doux du fil. Le focus se lit sur
+   la barre entiere (`:focus-within`), l'erreur liee au champ borde la
+   barre en danger sans toucher au brouillon. */
+.composerSaisie {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--console-bord);
+  border-radius: 32px;
+  background: var(--console-surface);
+  box-shadow: var(--console-ombre);
+  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
+}
+
+.composerSaisie:hover {
+  border-color: var(--line-fort);
+}
+
+.composerSaisie:focus-within {
+  border-color: var(--console-accent-texte);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--console-accent) 28%, transparent);
+}
+
+.messagesFormulaire:has(textarea[aria-invalid="true"]) .composerSaisie {
+  border-color: var(--console-danger);
+}
+
+/* Pied du composer : compteur et aide sous la pilule, zone d'actions
+   reservee a gauche (voir `.composerActions`). */
 .composerPied {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding-inline: 6px;
 }
 
 /* Zone d'actions du composer (reponses rapides, lot separe) : rangee a
@@ -663,7 +714,7 @@
   padding: 0 14px;
   border: 1px solid var(--console-bord);
   border-radius: 999px;
-  background: var(--console-surface);
+  background: var(--console-fond);
   color: var(--console-encre);
   font: inherit;
   font-size: 13.5px;
@@ -686,28 +737,21 @@
   outline-offset: 2px;
 }
 
+/* Le champ vit dans la pilule : sans cadre propre, fond transparent, il
+   prend la largeur restante entre le bord de la barre et Envoyer. Le
+   halo de focus et la bordure danger se portent sur `.composerSaisie`. */
 .messagesFormulaire textarea {
+  flex: 1 1 auto;
   width: 100%;
-  min-height: 56px;
-  padding: 10px 12px;
-  border: 1px solid var(--console-bord);
-  border-radius: 14px;
-  background: var(--console-fond);
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
   color: var(--console-encre);
   font: inherit;
   font-size: 16px;
   resize: vertical;
-  transition: border-color var(--transition) var(--ease), box-shadow var(--transition) var(--ease);
-}
-
-.messagesFormulaire textarea:hover:not(:disabled) {
-  border-color: var(--line-fort);
-}
-
-/* Erreur liee au champ : bordure danger quand le serveur a refuse l'envoi,
-   le brouillon reste dans le champ, editable, sous l'alerte visible. */
-.messagesFormulaire textarea[aria-invalid="true"] {
-  border-color: var(--console-danger);
 }
 
 /* Fil vide : le puits garde sa hauteur et son cadre au lieu de s'effondrer
@@ -773,22 +817,43 @@
   50% { opacity: 1; }
 }
 
+/* Focus du champ : pas de cadre dans la pilule — c'est la barre entiere
+   qui porte le halo (`.composerSaisie:focus-within` ci-dessus). */
 .messagesFormulaire textarea:focus-visible {
-  outline: 3px solid var(--console-accent);
-  outline-offset: 2px;
-  border-color: var(--console-accent);
-  box-shadow: 0 0 0 5px rgb(255 107 0 / 0.18);
+  outline: none;
 }
 
+/* Envoyer en pilule accent dans la barre de saisie : encre toujours
+   sombre sur l'accent (`--console-sur-accent`, mesure 6,33:1 par le lot
+   de jetons), cible de 44 px, desactive en surface-2 attenuee. */
 .messagesFormulaire button[type="submit"] {
-  min-width: 132px;
-  min-height: 48px;
+  flex: none;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
   border-radius: 999px;
+  background: var(--console-accent);
+  color: var(--console-sur-accent);
+  font-weight: 700;
   touch-action: manipulation;
+  transition: filter var(--transition) var(--ease), background-color var(--transition) var(--ease), color var(--transition) var(--ease);
+}
+
+.messagesFormulaire button[type="submit"]:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.messagesFormulaire button[type="submit"]:disabled {
+  border-color: var(--console-bord);
+  background: var(--console-surface-2);
+  color: var(--console-doux);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .messagesFormulaire textarea {
+  .messagesFormulaire textarea,
+  .composerSaisie,
+  .messagesFormulaire button[type="submit"] {
     transition: none;
   }
 
