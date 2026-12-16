@@ -156,13 +156,18 @@ test("5 : dates natives FR (lang=fr) et bouton fichier preuves aux jetons", () =
   assert.doesNotMatch(vitrine, /type="file"(?! lang="fr")/);
 });
 
-test("6 : Sites — grille de cartes responsive, onglets fiche site en flex-wrap", () => {
+test("6 : Sites — cartes compactes sur une colonne comme Argent, onglets fiche site en flex-wrap", () => {
   const css = lire("../components/admin/panneau-sites.module.css");
-  // La grille remplace le tableau a toutes les largeurs : 1 colonne sous
-  // 720 px, 2 colonnes ensuite, 3 colonnes sur les ecrans larges.
+  // Meme affichage que l'onglet Argent (admin-billing.module.css) : une
+  // seule colonne a toutes les largeurs, ecart de 8 px, carte en rangee
+  // souple (flex-wrap) ou les champs s'enchainent au lieu de s'empiler.
   assert.match(css, /\.grilleCartes\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/s);
-  assert.match(css, /@media \(min-width: 720px\) \{[\s\S]*?\.grilleCartes\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
-  assert.match(css, /@media \(min-width: 1180px\) \{[\s\S]*?\.grilleCartes\s*\{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
+  assert.match(css, /\.grilleCartes\s*\{[^}]*gap: 8px;/s);
+  assert.doesNotMatch(css, /\.grilleCartes\s*\{[^}]*repeat\(2,/s);
+  assert.doesNotMatch(css, /\.grilleCartes\s*\{[^}]*repeat\(3,/s);
+  assert.match(css, /\.carteSite\s*\{[^}]*flex-wrap: wrap;/s);
+  assert.match(css, /\.carteSite\s*\{[^}]*padding: 10px 14px;/s);
+  assert.match(css, /\.cartePied\s*\{[^}]*margin-left: auto;/s);
   assert.doesNotMatch(css, /@media \(max-width: 900px\)/);
   const tableau = lire("../components/admin/tableau-sites.tsx");
   assert.match(tableau, /Dernier appel\s*<span className=\{styles\.flecheTri\}/);

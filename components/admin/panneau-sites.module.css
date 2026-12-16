@@ -470,25 +470,16 @@
   line-height: 1;
 }
 
+/* Meme affichage que l'onglet Argent (admin-billing.module.css, cartes
+   resserrees) : une seule colonne a toutes les largeurs, ecart de 8 px,
+   champs enchaines sur la ligne au lieu de cartes empilees par etages. */
 .grilleCartes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media (min-width: 720px) {
-  .grilleCartes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1180px) {
-  .grilleCartes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .carteEmplacement {
@@ -507,12 +498,16 @@
   --carte-danger: var(--console-danger, var(--danger));
   --carte-warning: var(--warning);
 
+  /* Carte en ligne comme Argent : les blocs s'enchainent sur la ligne et
+     passent a la suivante au besoin (ordre ci-dessous), jamais empiles en
+     colonne avec des separateurs internes. */
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
   min-width: 0;
-  padding: 16px 18px;
+  padding: 10px 14px;
   border: 1px solid var(--carte-bord);
   border-radius: 16px;
   background: var(--carte-fond);
@@ -526,15 +521,16 @@
 
 .carteEntete {
   display: flex;
-  align-items: flex-start;
+  order: 1;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 11px;
+  flex: 0 1 auto;
+  gap: 8px;
   min-width: 0;
 }
 
 .carteBadge {
   flex: 0 0 auto;
-  margin-left: auto;
   min-width: 0;
 }
 
@@ -577,8 +573,7 @@
 }
 
 .ligneDeploiement {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  order: 4;
 }
 
 /* ---------- Identite du site dans la carte ---------- */
@@ -598,11 +593,15 @@
   letter-spacing: 0.02em;
 }
 
+/* Nom, client et meta sur la meme ligne, comme le titre et l'espace dans
+   les cartes Argent : retour a la ligne seulement si la place manque. */
 .siteIdentite {
   display: flex;
-  flex: 1 1 140px;
-  flex-direction: column;
-  gap: 1px;
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
   min-width: 0;
 }
 
@@ -612,7 +611,7 @@
 .nomSite {
   margin: 0;
   color: var(--carte-encre, var(--ink));
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -636,6 +635,7 @@
 
 .liaisonLigne {
   display: flex;
+  order: 5;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 14px;
@@ -673,7 +673,10 @@
 
 .urlBloc {
   display: flex;
-  flex-direction: column;
+  order: 2;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   min-width: 0;
 }
@@ -731,6 +734,7 @@
 
 .activite {
   display: flex;
+  order: 6;
   align-items: center;
   gap: 8px;
 }
@@ -795,13 +799,17 @@
 
 /* ---------- Pied de carte : proposition et actions ---------- */
 
+/* Actions a droite sur la ligne, comme Argent : la proposition corrective
+   et la fiche restent sur la meme rangee que l'information. En mobile
+   (bloc plus bas), toute la rangee passe en pleine largeur. */
 .cartePied {
   display: flex;
-  flex-direction: column;
+  order: 3;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  margin-left: auto;
 }
 
 .carteActionsSecondaires {
@@ -811,14 +819,14 @@
   gap: var(--espace-2);
 }
 
-/* L'action corrective proposee : pleine largeur en bas de carte, en accent.
-   C'est le geste a faire en premier sur ce site, pas un bouton de plus. */
+/* L'action corrective proposee : en accent, dans la rangee d'actions a
+   droite comme Argent. C'est le geste a faire en premier sur ce site. */
 .boutonProposition {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--espace-1);
-  width: 100%;
+  width: auto;
   min-height: var(--cible-tactile);
   padding: 0 var(--espace-3);
   border: 1px solid var(--carte-accent, var(--primary));
@@ -1359,6 +1367,19 @@
     min-width: var(--cible-tactile);
   }
 
+  /* Cartes compactes comme Argent en mobile : titre et adresse en haut,
+     actions en rangee propre pleine largeur sous l'information. */
+  .carteSite {
+    gap: 4px 12px;
+    padding: 10px 12px;
+  }
+
+  .cartePied {
+    order: 20;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
   .barreNavigationDroite {
     width: 100%;
     justify-content: space-between;
@@ -1466,7 +1487,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin-top: 5px;
 }
 
 /* Le dialogue d'edition est un portail hors main.dashboard : ses champs

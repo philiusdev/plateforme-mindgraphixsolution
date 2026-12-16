@@ -53,7 +53,8 @@ test("la grille de cartes garde les actions dans la carte, hors de l'identite", 
   // colonne de grille autonome, l'action corrective y est en pleine largeur.
   assert.match(styles, /\.grilleCartes\s*\{[^}]*display:\s*grid;/s);
   assert.match(styles, /\.carteSite\s*\{[^}]*display:\s*flex;/s);
-  assert.match(styles, /\.boutonProposition\s*\{[^}]*width:\s*100%;/s);
+  // Rangee d'actions a droite comme Argent : plus de pleine largeur.
+  assert.match(styles, /\.boutonProposition\s*\{[^}]*width:\s*auto;/s);
   assert.doesNotMatch(styles, /position:\s*sticky/s);
 });
 
