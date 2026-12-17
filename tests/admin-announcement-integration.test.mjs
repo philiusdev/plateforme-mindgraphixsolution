@@ -151,11 +151,19 @@ test("admin : toutes les reponses sont no-store", () => {
   assert.match(routeAdmin, /proxyAdmin/);
 });
 
-test("admin : la criticite et la fraicheur de session sont decidees par le service", () => {
-  // Une annonce critique exige une session de moins de dix minutes. La regle
-  // est dans `mgs-vps` ; la console ne demande plus la phrase de securite
-  // legacy et ne peut pas contourner le refus.
-  assert.doesNotMatch(routeAdmin, /exigerReauthentification|exigerCodePersonnel|diagnostiquerActionDestructrice/);
+test("admin : les ecritures exigent le code personnel avant le relais", () => {
+  // Toute ecriture d'annonce (creation, edition, suppression) exige la
+  // session fraiche ET le code personnel : la console pre-verifie le code via
+  // exigerReauthentification, puis mgs-vps reapplique fraicheur puis code
+  // avant toute ecriture. La lecture ne demande aucun code.
+  for (const methode of ["POST", "PATCH", "DELETE"]) {
+    assert.match(
+      routeAdmin,
+      new RegExp(`export async function ${methode}[\\s\\S]*?exigerReauthentification\\(request, authorization\\.email\\)`),
+      methode,
+    );
+  }
+  assert.doesNotMatch(routeAdmin, /diagnostiquerActionDestructrice/);
   assert.match(routeAdmin, /proxyAdmin/);
 });
 

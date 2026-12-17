@@ -189,19 +189,19 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
   // sauf pour les actions destructrices ») : un message a un client et le
   // transfert d'une demande a l'agence sont des gestes courants — un clic,
   // sans code. Les gestes critiques (config agence, restauration d'une
-  // version publiee, publication de medias officiels) gardent le code.
-  // La publication de la vitrine a rejoint ce groupe : `mgs-vps` l'exige
-  // (428 sans code), la console pre-verifie donc avant le relais ; le
-  // brouillon et son abandon restent sans code, comme l'API (session
-  // fraiche seule pour l'abandon). L'envoi d'une image a rejoint ce
-  // dernier groupe cote console : la route pre-verifie le code avant le
-  // relais, comme la suppression, au lieu de laisser l'API repondre 428
-  // apres le televersement des octets (le rejeu client est inchange).
+  // version publiee, publication de medias officiels, les ecritures de la
+  // vitrine brouillon/publication/abandon et les ecritures d'annonces)
+  // gardent le code. L'envoi d'une image a rejoint ce dernier groupe cote
+  // console : la route pre-verifie le code avant le relais, comme la
+  // suppression, au lieu de laisser l'API repondre 428 apres le
+  // televersement des octets (le rejeu client est inchange).
   const attentes = new Map([
     ["../app/api/admin/agency/config/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
     ["../app/api/admin/agency/vitrine/historique/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
     ["../app/api/admin/agency/vitrine/medias/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
     ["../app/api/admin/agency/vitrine/media/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/agency/vitrine/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
+    ["../app/api/admin/annonces/route.ts", /exigerReauthentification\(request, authorization\.email\)/],
   ]);
   for (const [chemin, garde] of attentes) {
     assert.match(await lire(chemin), garde, chemin);
@@ -212,8 +212,8 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
   ]) {
     assert.doesNotMatch(await lire(chemin), /exig\w*CodePersonnel|exigerReauthentification/, chemin);
   }
-  // Vitrine : seule la publication (POST) est gardee ; le brouillon
-  // (PATCH), l'abandon (DELETE) et la lecture restent sans code.
+  // Vitrine : brouillon (PATCH), publication (POST) et abandon (DELETE)
+  // sont gardes ; seule la lecture reste sans code.
   const routeVitrine = await lire("../app/api/admin/agency/vitrine/route.ts");
   const segmentVitrine = (methode) => {
     const debut = routeVitrine.indexOf(`export async function ${methode}(`);
@@ -223,8 +223,8 @@ test("les gestes critiques agence et vitrine gardent le step-up ; les gestes cou
     return routeVitrine.slice(debut, suivantes.length > 0 ? Math.min(...suivantes) : routeVitrine.length);
   };
   assert.match(segmentVitrine("POST"), /await exigerReauthentification\(request, authorization\.email\)/);
-  assert.doesNotMatch(segmentVitrine("PATCH"), /exigerReauthentification/);
-  assert.doesNotMatch(segmentVitrine("DELETE"), /exigerReauthentification/);
+  assert.match(segmentVitrine("PATCH"), /await exigerReauthentification\(request, authorization\.email\)/);
+  assert.match(segmentVitrine("DELETE"), /await exigerReauthentification\(request, authorization\.email\)/);
   assert.doesNotMatch(segmentVitrine("GET"), /exigerReauthentification/);
 
   const configuration = await lire("../components/admin-agency-config.tsx");

@@ -12,8 +12,9 @@ const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
  * `requirePlatformPermission` et AVANT le relais (`proxyAdmin`), pour que le
  * refus 428 plat atteigne le dialogue de confirmation du navigateur avant
  * tout appel au endpoint metier. Quand mgs ne demande pas de code (lectures,
- * brouillon de vitrine, abandon, reverification de compte fournisseur), la
- * console ne garde pas davantage : aucun dialogue parasite.
+ * reverification de compte fournisseur), la console ne garde pas davantage :
+ * aucun dialogue parasite. Les ecritures de vitrine (brouillon, publication,
+ * abandon) et d'annonces sont gardees avant le relais.
  *
  * Les permissions et les corps relayes ne changent pas : seuls l'import de
  * la garde et son appel dans les handlers listes sont attendus.
@@ -155,10 +156,16 @@ test("relais reinitialisations TOTP et code personnel : garde apres la permissio
   assertGardeAvantRelais(extraireFonction(resetCode, "POST"), "security-phrase reset POST");
 });
 
-test("relais vitrine : seule la publication (POST) est gardee ; brouillon, abandon et lecture restent sans code, comme mgs", async () => {
+test("relais vitrine : brouillon, publication et abandon gardes avant relais ; lecture sans code", async () => {
   const vitrine = await lire("../app/api/admin/agency/vitrine/route.ts");
+  assertGardeAvantRelais(extraireFonction(vitrine, "PATCH"), "vitrine PATCH (brouillon)");
   assertGardeAvantRelais(extraireFonction(vitrine, "POST"), "vitrine POST (publication)");
-  assert.doesNotMatch(extraireFonction(vitrine, "PATCH"), /exigerReauthentification/, "vitrine PATCH brouillon sans code");
-  assert.doesNotMatch(extraireFonction(vitrine, "DELETE"), /exigerReauthentification/, "vitrine DELETE abandon sans code (mgs : session fraiche seule)");
+  assertGardeAvantRelais(extraireFonction(vitrine, "DELETE"), "vitrine DELETE (abandon)");
   assert.doesNotMatch(extraireFonction(vitrine, "GET"), /exigerReauthentification/, "vitrine GET sans code");
+
+  const annonces = await lire("../app/api/admin/annonces/route.ts");
+  for (const methode of ["POST", "PATCH", "DELETE"]) {
+    assertGardeAvantRelais(extraireFonction(annonces, methode), `annonces ${methode}`);
+  }
+  assert.doesNotMatch(extraireFonction(annonces, "GET"), /exigerReauthentification/, "annonces GET sans code");
 });

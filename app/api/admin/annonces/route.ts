@@ -1,3 +1,4 @@
+import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -6,8 +7,10 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  *
  * Le filtrage, la pagination, la sanitation HTML, le ciblage des sites et le
  * journal sont faits par `mgs-vps`. La console ne lit plus `announcements`.
- * Une annonce critique exige une session ouverte depuis moins de dix minutes :
- * `mgs-vps` applique cette règle et répond `SESSION_NON_FRAICHE`.
+ * Toute ecriture exige une session ouverte depuis moins de dix minutes puis
+ * le code personnel : `mgs-vps` reapplique les deux et repond
+ * `SESSION_NON_FRAICHE` ou le refus du code ; la console pre-verifie le code
+ * avant le relais, sans pouvoir contourner le refus.
  */
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "announcements.view");
@@ -23,6 +26,9 @@ export async function POST(request: Request) {
   const authorization = await requirePlatformPermission(request, "announcements.manage");
   if ("response" in authorization) return authorization.response;
 
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
+
   return proxyAdmin(request, { chemin: "/v1/admin/announcements" });
 }
 
@@ -30,12 +36,18 @@ export async function PATCH(request: Request) {
   const authorization = await requirePlatformPermission(request, "announcements.manage");
   if ("response" in authorization) return authorization.response;
 
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
+
   return proxyAdmin(request, { chemin: "/v1/admin/announcements" });
 }
 
 export async function DELETE(request: Request) {
   const authorization = await requirePlatformPermission(request, "announcements.manage");
   if ("response" in authorization) return authorization.response;
+
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   return proxyAdmin(request, { chemin: "/v1/admin/announcements" });
 }

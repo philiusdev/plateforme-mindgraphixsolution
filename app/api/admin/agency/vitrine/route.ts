@@ -7,7 +7,10 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  *
  * L'assainissement, les versions et la fusion du brouillon vivent dans
  * `mgs-vps`. La console ne lit plus la table de contenu ni ne publie un
- * document qu'elle aurait elle-même écrit.
+ * document qu'elle aurait elle-même écrit. Toute ecriture pre-verifie le
+ * code personnel avant le relais ; l'API reapplique session fraiche puis
+ * code. Le brouillon n'est pas un autosave : « Enregistrer brouillon » est
+ * un clic explicite de l'editeur, deja derriere le rejeu client.
  */
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "agency.view");
@@ -23,8 +26,9 @@ export async function PATCH(request: Request) {
   const authorization = await requirePlatformPermission(request, "agency.manage");
   if ("response" in authorization) return authorization.response;
 
-  // Enregistrer un brouillon n'exige pas le code personnel : seul un geste qui
-  // engage le public le demande.
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
+
   return proxyAdmin(request, { chemin: "/v1/admin/agency/vitrine" });
 }
 
@@ -41,6 +45,9 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const authorization = await requirePlatformPermission(request, "agency.manage");
   if ("response" in authorization) return authorization.response;
+
+  const reauthentification = await exigerReauthentification(request, authorization.email);
+  if (reauthentification) return reauthentification;
 
   return proxyAdmin(request, { chemin: "/v1/admin/agency/vitrine" });
 }

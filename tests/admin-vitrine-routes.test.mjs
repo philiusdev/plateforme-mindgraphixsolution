@@ -69,6 +69,23 @@ test("la vitrine est lue et écrite via mgs-vps, jamais dans Supabase", async ()
   assert.doesNotMatch(route, /agency_site_content|draft_content|content:|NOMBRE_VERSIONS_CONSERVEES/);
 });
 
+test("le brouillon, la publication et l'abandon exigent le code personnel avant le relais", async () => {
+  // Aucun autosave : « Enregistrer brouillon » est un clic explicite de
+  // l'editeur, deja derriere fetchAvecReauthentification. PATCH (brouillon),
+  // POST (publication) et DELETE (abandon) pre-verifient donc le code comme
+  // la restauration ; la lecture n'en demande pas.
+  const route = await lire("../app/api/admin/agency/vitrine/route.ts");
+
+  for (const methode of ["PATCH", "POST", "DELETE"]) {
+    assert.match(
+      extraireFonction(route, methode),
+      /exigerReauthentification\(request, authorization\.email\)/,
+      methode,
+    );
+  }
+  assert.doesNotMatch(extraireFonction(route, "GET"), /exigerReauthentification/);
+});
+
 test("la restauration exige le code personnel puis relaie à mgs-vps", async () => {
   const historique = await lire("../app/api/admin/agency/vitrine/historique/route.ts");
   const post = extraireFonction(historique, "POST");
