@@ -1,5 +1,5 @@
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
-import { actionEngageUnMontant } from "@/lib/agency-validation";
+import { actionExigeCodePersonnel } from "@/lib/agency-validation";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -7,9 +7,9 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  * File des demandes d'agence.
  *
  * Les filtres, la pagination et les transitions sont exécutés par `mgs-vps`.
- * Une action qui engage un montant (chiffrer, accepter, marquer payée) garde la
- * confirmation par code personnel avant le relais ; les autres gestes
- * (démarrer, livrer, refuser, noter, archiver) restent en un clic.
+ * Une action qui engage un montant (chiffrer, accepter, marquer payée) ou un
+ * geste terminal (refuser, annuler, livrer, archiver) garde la confirmation
+ * par code personnel avant le relais ; démarrer et noter restent en un clic.
  */
 export async function GET(request: Request) {
   const authorization = await requirePlatformPermission(request, "agency.view");
@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
   } catch {
     action = null;
   }
-  if (typeof action === "string" && actionEngageUnMontant(action)) {
+  if (typeof action === "string" && actionExigeCodePersonnel(action)) {
     const reauthentification = await exigerReauthentification(request, authorization.email);
     if (reauthentification) return reauthentification;
   }

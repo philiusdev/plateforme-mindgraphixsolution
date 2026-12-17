@@ -258,11 +258,23 @@ export type Filtres = z.infer<typeof schemaFiltres>;
  *
  * `chiffrer` fixe le prix, `accepter` engage le client sur ce prix, et
  * `marquer_payee` atteste d'un encaissement. Les autres transitions changent
- * l'avancement du dossier, pas l'argent : les soumettre au meme code
- * ralentirait le suivi sans rien proteger de plus.
+ * l'avancement du dossier, pas l'argent.
  */
 export const ACTIONS_ENGAGEANT_UN_MONTANT = ["chiffrer", "accepter", "marquer_payee"] as const;
 
 export function actionEngageUnMontant(action: string): boolean {
   return (ACTIONS_ENGAGEANT_UN_MONTANT as readonly string[]).includes(action);
+}
+
+/**
+ * Actions qui exigent le code personnel avant le relais vers `mgs-vps` :
+ * celles qui engagent un montant, plus les gestes terminaux irreversibles
+ * (refuser, annuler, livrer, archiver), que le serveur garde deja par
+ * session fraiche. Un geste terminal ne se joue jamais sans code, meme sans
+ * montant ; `mettre_en_cours` et `note` restent en un clic.
+ */
+export const ACTIONS_EXIGEANT_CODE_PERSONNEL = [...ACTIONS_ENGAGEANT_UN_MONTANT, "refuser", "annuler", "livrer", "archiver"] as const;
+
+export function actionExigeCodePersonnel(action: string): boolean {
+  return (ACTIONS_EXIGEANT_CODE_PERSONNEL as readonly string[]).includes(action);
 }

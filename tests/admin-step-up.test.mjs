@@ -331,7 +331,7 @@ test("les ecrans d'argent utilisent le rejeu", async () => {
   assert.doesNotMatch(routePreuves, /getAdminClient|journaliserAction|encaisserFacture/);
 });
 
-test("les devis et les actions de demande qui engagent un montant sont couverts", async () => {
+test("les devis, les actions a montant et les gestes terminaux des demandes sont couverts", async () => {
   const devis = await lire("../app/api/admin/agency/devis/route.ts");
   assert.match(devis, /proxyAdmin/);
   assert.match(devis, /await exigerReauthentification\(request, authorization\.email\)/);
@@ -356,10 +356,10 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
     "../app/api/admin/agency/requests/[id]/route.ts",
   ]) {
     const code = await lire(chemin);
-    assert.match(code, /actionEngageUnMontant\(action\)/, chemin);
+    assert.match(code, /actionExigeCodePersonnel\(action\)/, chemin);
     assert.match(code, /await exigerReauthentification\(request, authorization\.email\)/, chemin);
-    // Rupture assumee (objectif 2026-11) : hors engagement de montant
-    // (chiffrer, accepter, marquer payee), le geste agit en un clic.
+    // Hors actions a montant et gestes terminaux (refuser, annuler, livrer,
+    // archiver), le geste agit en un clic : mettre_en_cours et note.
     assert.doesNotMatch(code, /exig\w*CodePersonnel\(request, authorization\.email\)/, chemin);
   }
 
@@ -377,6 +377,10 @@ test("les devis et les actions de demande qui engagent un montant sont couverts"
   assert.match(
     validation,
     /ACTIONS_ENGAGEANT_UN_MONTANT = \["chiffrer", "accepter", "marquer_payee"\]/,
+  );
+  assert.match(
+    validation,
+    /ACTIONS_EXIGEANT_CODE_PERSONNEL = \[\.\.\.ACTIONS_ENGAGEANT_UN_MONTANT, "refuser", "annuler", "livrer", "archiver"\]/,
   );
 
   const demandes = await lire("../components/admin-agency-requests.tsx");

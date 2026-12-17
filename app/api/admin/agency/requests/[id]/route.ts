@@ -1,5 +1,5 @@
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
-import { actionEngageUnMontant } from "@/lib/agency-validation";
+import { actionExigeCodePersonnel } from "@/lib/agency-validation";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -7,8 +7,8 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  * Une demande d'agence : détail et transition.
  *
  * La lecture, les événements et les règles de transition vivent dans
- * `mgs-vps`. Une transition qui engage un montant garde le code personnel
- * avant le relais.
+ * `mgs-vps`. Une transition qui engage un montant ou un geste terminal
+ * (refuser, annuler, livrer) garde le code personnel avant le relais.
  */
 export async function GET(
   request: Request,
@@ -37,7 +37,7 @@ export async function PATCH(
   } catch {
     action = null;
   }
-  if (typeof action === "string" && actionEngageUnMontant(action)) {
+  if (typeof action === "string" && actionExigeCodePersonnel(action)) {
     const reauthentification = await exigerReauthentification(request, authorization.email);
     if (reauthentification) return reauthentification;
   }

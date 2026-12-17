@@ -19,16 +19,19 @@ test("matrice des routes agence : permission exigee par geste, relue dans les ga
   assert.match(trancheMethode(requests, "GET"), /requirePlatformPermission\(request, "agency\.view"\)/);
   const patchRequests = trancheMethode(requests, "PATCH");
   assert.match(patchRequests, /requirePlatformPermission\(request, "agency\.manage"\)/);
-  // Step-up console seulement pour les actions qui engagent un montant.
-  assert.match(patchRequests, /actionEngageUnMontant\(action\)/);
+  // Step-up console pour les actions a montant et les gestes terminaux
+  // (refuser, annuler, livrer, archiver) ; mettre_en_cours et note restent
+  // en un clic, comme cote mgs-vps.
+  assert.match(patchRequests, /actionExigeCodePersonnel\(action\)/);
   assert.match(patchRequests, /exigerReauthentification\(request, authorization\.email\)/);
   const validation = lire("../lib/agency-validation.ts");
   assert.match(validation, /ACTIONS_ENGAGEANT_UN_MONTANT = \["chiffrer", "accepter", "marquer_payee"\]/);
+  assert.match(validation, /ACTIONS_EXIGEANT_CODE_PERSONNEL = \[\.\.\.ACTIONS_ENGAGEANT_UN_MONTANT, "refuser", "annuler", "livrer", "archiver"\]/);
 
   const requestParId = lire("../app/api/admin/agency/requests/[id]/route.ts");
   assert.match(trancheMethode(requestParId, "GET"), /requirePlatformPermission\(request, "agency\.view"\)/);
   assert.match(trancheMethode(requestParId, "PATCH"), /requirePlatformPermission\(request, "agency\.manage"\)/);
-  assert.match(trancheMethode(requestParId, "PATCH"), /actionEngageUnMontant\(action\)/);
+  assert.match(trancheMethode(requestParId, "PATCH"), /actionExigeCodePersonnel\(action\)/);
 
   const messages = lire("../app/api/admin/agency/demandes/[id]/messages/route.ts");
   assert.match(trancheMethode(messages, "GET"), /requirePlatformPermission\(request, "agency\.view"\)/);

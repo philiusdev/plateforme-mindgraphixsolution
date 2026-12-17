@@ -21,9 +21,10 @@ test("archiver ou restaurer exige agency.manage et laisse le service ecrire", ()
   const patch = route.slice(route.indexOf("export async function PATCH"));
   assert.match(patch, /requirePlatformPermission\(request, "agency\.manage"\)/);
   assert.match(patch, /proxyAdmin\(request, \{[\s\S]*?chemin: "\/v1\/admin\/agency\/requests"/);
-  // L'archivage ne vise pas un montant : il part en un clic, le service
-  // verifie la permission et l'existence de chaque demande avant d'ecrire.
-  assert.match(patch, /actionEngageUnMontant\(action\)/);
+  // L'archivage est un geste terminal : le relais exige le code personnel
+  // (meme liste que les actions a montant), puis le service verifie la
+  // permission et l'existence de chaque demande avant d'ecrire.
+  assert.match(patch, /actionExigeCodePersonnel\(action\)/);
   assert.doesNotMatch(patch, /\.update\(|\.from\("agency_requests"\)|tenant_id|agent\.portee/);
   assert.match(composant, /action: "archiver", ids: \[demande\.id\], archived/);
   assert.match(composant, /demande\.archived_at \? "Restaurer dans la file active" : "Archiver la demande"/);
