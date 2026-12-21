@@ -8,7 +8,10 @@ import {
   formaterMontant,
   formaterTarif,
   LIBELLES_TYPES_SITE,
+  MODULES_CMS,
   TYPES_SITE,
+  type EntitlementsCms,
+  type ModuleCms,
   type LignePlan,
   type TypeSite,
 } from "@/lib/agency-shared-contract";
@@ -17,6 +20,15 @@ import { PanneauConsole } from "./admin/console-ui";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
 
 const TYPES_SITE_SET = new Set<string>(TYPES_SITE);
+const LIBELLES_MODULES_CMS: Record<ModuleCms, string> = {
+  pages: "Pages",
+  seo: "SEO",
+  medias: "Medias",
+  catalogue: "Catalogue",
+  commandes: "Commandes",
+  reglages_boutique: "Réglages boutique",
+  reglages_application: "Réglages application",
+};
 
 /**
  * Une formule et ce que l'agent doit savoir avant de la toucher.
@@ -54,6 +66,7 @@ type Formulaire = {
   jours_essai: string;
   caracteristiques: string;
   compatible_site_types: TypeSite[];
+  cms_entitlements: EntitlementsCms;
 };
 
 const VIDE: Formulaire = {
@@ -67,6 +80,7 @@ const VIDE: Formulaire = {
   jours_essai: "5",
   caracteristiques: "",
   compatible_site_types: [...TYPES_SITE],
+  cms_entitlements: { modules: [], limits: {} },
 };
 
 function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | null {
@@ -115,6 +129,21 @@ function lireFormules(brut: unknown): { lignes: Formule[]; tronque: boolean } | 
       compatible_site_types: Array.isArray(ligne.compatible_site_types)
         ? ligne.compatible_site_types.filter((value): value is TypeSite => TYPES_SITE_SET.has(value as TypeSite))
         : [...TYPES_SITE],
+      cms_entitlements: (() => {
+        const brut = ligne.cms_entitlements;
+        if (!brut || typeof brut !== "object") return { modules: [], limits: {} };
+        const valeur = brut as Record<string, unknown>;
+        const modules = Array.isArray(valeur.modules)
+          ? valeur.modules.filter((module): module is ModuleCms => typeof module === "string" && (MODULES_CMS as readonly string[]).includes(module))
+          : [];
+        const limitesBrutes = valeur.limits && typeof valeur.limits === "object" ? valeur.limits as Record<string, unknown> : {};
+        const limits: EntitlementsCms["limits"] = {};
+        for (const cle of ["pages", "produits", "medias_mo"] as const) {
+          const limite = limitesBrutes[cle];
+          if (typeof limite === "number" && Number.isFinite(limite) && limite >= 0) limits[cle] = limite;
+        }
+        return { modules, limits };
+      })(),
     };
     const parStatut = Object.fromEntries(
       Object.entries(
@@ -164,6 +193,10 @@ function brouillonDepuis(formule: Formule): Formulaire {
     jours_essai: String(formule.trial_days),
     caracteristiques: formule.features.join("\n"),
     compatible_site_types: formule.compatible_site_types ?? [...TYPES_SITE],
+    cms_entitlements: {
+      modules: [...(formule.cms_entitlements?.modules ?? [])],
+      limits: { ...(formule.cms_entitlements?.limits ?? {}) },
+    },
   };
 }
 
@@ -239,6 +272,13 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       setEcriture(false);
       return;
     }
+    for (const [cle, limite] of Object.entries(formulaire.cms_entitlements.limits)) {
+      if (typeof limite !== "number" || !Number.isFinite(limite) || limite < 0) {
+        setErreur("Les limites CMS doivent être des nombres positifs.");
+        setEcriture(false);
+        return;
+      }
+    }
 
     const corps: Record<string, unknown> = {
       kind: formulaire.id ? "formule_modifier" : "formule_creer",
@@ -251,6 +291,7 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
       trial_days: jours,
       caracteristiques,
       compatible_site_types: formulaire.compatible_site_types,
+      cms_entitlements: formulaire.cms_entitlements,
     };
     if (formulaire.id) corps.id = formulaire.id;
 
@@ -470,6 +511,59 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                 </label>
               ))}
             </fieldset>
+            <fieldset className={styles.large}>
+              <legend>Modules CMS accordés</legend>
+              {MODULES_CMS.map((module) => (
+                <label key={module}>
+                  <input
+                    type="checkbox"
+                    checked={formulaire.cms_entitlements.modules.includes(module)}
+                    disabled={ecriture}
+                    onChange={(event) => setFormulaire({
+                      ...formulaire,
+                      cms_entitlements: {
+                        ...formulaire.cms_entitlements,
+                        modules: event.target.checked
+                          ? [...formulaire.cms_entitlements.modules, module]
+                          : formulaire.cms_entitlements.modules.filter((item) => item !== module),
+                      },
+                    })}
+                  />
+                  {LIBELLES_MODULES_CMS[module]}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className={styles.large}>
+              <legend>Limites CMS</legend>
+              {([
+                ["pages", "Pages"],
+                ["produits", "Produits"],
+                ["medias_mo", "Medias (Mo)"],
+              ] as const).map(([cle, libelle]) => (
+                <label key={cle}>
+                  {libelle}
+                  <input
+                    id={`formule-limite-${cle}`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step={1}
+                    value={formulaire.cms_entitlements.limits[cle] ?? ""}
+                    disabled={ecriture}
+                    onChange={(event) => {
+                      const valeur = event.target.value.trim();
+                      const limits = { ...formulaire.cms_entitlements.limits };
+                      if (valeur === "") delete limits[cle];
+                      else limits[cle] = Number(valeur);
+                      setFormulaire({
+                        ...formulaire,
+                        cms_entitlements: { ...formulaire.cms_entitlements, limits },
+                      });
+                    }}
+                  />
+                </label>
+              ))}
+            </fieldset>
           </div>
           <div className="actions">
             <Bouton type="submit" chargement={ecriture}>{ecriture ? "Enregistrement…" : "Enregistrer le forfait"}</Bouton>
@@ -527,6 +621,11 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                   </p>
                   {formule.features.length > 0 ? <ul className={styles.caracteristiques}>{formule.features.map((feature) => <li key={feature}>{feature}</li>)}</ul> : null}
                   <p className="muted">Sites compatibles : {(formule.compatible_site_types ?? TYPES_SITE).map((type) => LIBELLES_TYPES_SITE[type]).join(", ")}</p>
+                  <p className="muted">
+                    Modules CMS : {formule.cms_entitlements?.modules.length
+                      ? formule.cms_entitlements.modules.map((module) => LIBELLES_MODULES_CMS[module]).join(", ")
+                      : "aucun"}
+                  </p>
                   <p className="muted">
                     {formule.abonnements_tronque
                       ? `Au moins ${formule.abonnements_plafond} abonnements; compte tronqué.`

@@ -70,6 +70,20 @@ export const DEVISE_PAR_DEFAUT = "XOF";
 
 export const TYPES_SITE = ["boutique", "vitrine", "application", "custom"] as const;
 export type TypeSite = (typeof TYPES_SITE)[number];
+export const MODULES_CMS = [
+  "pages",
+  "seo",
+  "medias",
+  "catalogue",
+  "commandes",
+  "reglages_boutique",
+  "reglages_application",
+] as const;
+export type ModuleCms = (typeof MODULES_CMS)[number];
+export type EntitlementsCms = {
+  modules: ModuleCms[];
+  limits: Partial<Record<"pages" | "produits" | "medias_mo", number>>;
+};
 export const LIBELLES_TYPES_SITE: Record<TypeSite, string> = {
   boutique: "Boutique e-commerce",
   vitrine: "Site vitrine",
@@ -321,7 +335,7 @@ export const COLONNES_ABONNEMENT =
 /** `billing_plans`, colonne par colonne (migration 202609290010). */
 export const COLONNES_PLAN =
   "id,code,name,description,setup_price_cents,price_cents,currency,billing_interval,features," +
-  "trial_days,is_active,sort_order,created_at,compatible_site_types";
+  "trial_days,is_active,sort_order,created_at,compatible_site_types,cms_entitlements";
 
 /**
  * L'abonnement et sa formule, en une seule selection.
@@ -509,6 +523,7 @@ export type LignePlan = {
   sort_order: number;
   created_at: string;
   compatible_site_types?: TypeSite[];
+  cms_entitlements?: EntitlementsCms;
 };
 
 /** `billing_subscriptions` : au plus une ligne par espace. */
