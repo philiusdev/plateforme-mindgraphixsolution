@@ -105,7 +105,7 @@ const JournauxDeploiement = dynamic(
   { ssr: false, loading: chargementPanneauFiche },
 );
 
-type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "boutique" | "technical" | "development";
+type Section = "overview" | "health" | "domain" | "billing" | "tickets" | "paiements" | "synthese" | "boutique" | "cms" | "technical" | "development";
 /** La section dans laquelle la liste demande l'ouverture de la fiche (operations, liaison…). */
 export type SectionFicheSite = Section;
 type DonneesFiche = {
@@ -155,7 +155,7 @@ type DonneesFiche = {
   compteurs?: CompteursFicheSite | null;
 };
 
-const SECTIONS: { id: Section; label: string }[] = [
+const SECTIONS: { id: Exclude<Section, "cms">; label: string }[] = [
   { id: "overview", label: "Aperçu" },
   { id: "health", label: "Santé" },
   { id: "domain", label: "Domaine" },
@@ -172,6 +172,11 @@ const ONGLETS: Partial<Record<Section, Tab>> = {
   billing: "billing",
   tickets: "support",
 };
+
+const AdminSiteCms = dynamic(
+  () => import("../admin-site-cms").then((module) => module.AdminSiteCms),
+  { ssr: false, loading: chargementPanneauFiche },
+);
 
 function etatSante(value: boolean | null): string {
   if (value === true) return "Joignable au dernier contrôle";
@@ -734,15 +739,24 @@ export function FicheSite({
      la navigation principale suivent le role : une section cachee ne mene
      plus a un refus apres coup, et son compteur disparait avec elle. Tant que
      l'overview n'a pas repondu, tout reste visible (voir sections-fiche-site). */
-  const sectionsVisibles = sectionsFicheVisibles(SECTIONS, {
+  const sectionsVisibles: { id: Section; label: string }[] = sectionsFicheVisibles(SECTIONS, {
     permissions,
     role,
     siteType: detail?.site_type,
   });
+  if (roleAutorisePermission(role, "sites.view")) {
+    sectionsVisibles.push({ id: "cms", label: "CMS" });
+  }
   // Repli pendant le rendu, comme `sectionDemandeeAppliquee` plus haut : une
   // section demandee mais desormais invisible (permissions relues, type relu)
   // retombe sur l'Apercu au lieu d'afficher un refus apres coup.
-  if (permissions && detail && !estSectionFicheVisible(section, { permissions, role, siteType: detail.site_type })) {
+  if (
+    permissions &&
+    detail &&
+    !(section === "cms"
+      ? roleAutorisePermission(role, "sites.view")
+      : estSectionFicheVisible(section, { permissions, role, siteType: detail.site_type }))
+  ) {
     setSection("overview");
   }
   /* Compteurs discrets des onglets Facturation et Tickets : `compteurs` de
@@ -1299,6 +1313,16 @@ export function FicheSite({
           ) : (
             <p className="notice warning">Ce site n’est pas de type boutique : aucune opération de boutique n’est disponible dans sa fiche.</p>
           )
+        )}
+
+        {!chargement && !erreur && detail && site && section === "cms" && roleAutorisePermission(role, "sites.view") && (
+          <AdminSiteCms
+            key={`${site.id}:${detail.site_type}`}
+            siteId={site.id}
+            siteType={detail.site_type}
+            capabilities={null}
+            canManage={roleAutorisePermission(role, "sites.manage")}
+          />
         )}
 
         {!chargement && !erreur && detail && section === "technical" && (

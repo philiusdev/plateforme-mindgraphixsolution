@@ -83,3 +83,11 @@ test("la fiche site distingue un espace suspendu d’un site actif ou archivé",
   assert.match(fiche, /libelleStatutEspace\(detail\.tenant\?\.status\)/);
   assert.match(fiche, /<dt>État de l’espace<\/dt>/);
 });
+
+test("le CMS éditorial reste distinct de l’éditeur de code lié au flux de pull request", () => {
+  assert.ok(/id: "cms", label: "CMS"/.test(fiche), "La fiche contient la section CMS.");
+  assert.ok(/<AdminSiteCms/.test(fiche), "Le panneau CMS est distinct.");
+  assert.ok(/editeurOuvert && site && \([\s\S]*?<EditeurCode/.test(fiche), "L’éditeur de code conserve son ouverture séparée.");
+  assert.ok(/canEdit=\{permissions\?\.development_edit === true\}/.test(fiche), "La permission de modifier le code reste inchangée.");
+  assert.ok(/canMerge=\{permissions\?\.production_deploy === true\}/.test(fiche), "La permission de fusionner le code reste inchangée.");
+});

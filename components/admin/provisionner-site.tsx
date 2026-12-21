@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
+import type { ModuleCms } from "@/lib/agency-shared-contract";
 
 import { ChargementConsole, EtatVide, Spinner } from "@/components/ui";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./reauthentification";
@@ -11,6 +12,19 @@ import type { DemandeConfirmation } from "./etats";
 import styles from "./provisionner-modal.module.css";
 
 type TypeSite = "boutique" | "vitrine" | "application" | "custom";
+type CapacitesCms = {
+  modules: ModuleCms[];
+  limits: Partial<Record<"pages" | "produits" | "medias_mo", number>>;
+  reviewRequired: boolean;
+  reason?: "UNKNOWN_SITE_TYPE" | "PLAN_REQUIRED" | "PLAN_INACTIVE" | "INVALID_ENTITLEMENTS";
+};
+type CmsProvisionne = {
+  siteId: string;
+  siteType: TypeSite;
+  planId: string;
+  capabilities: CapacitesCms | null;
+  erreurCapacites: string | null;
+};
 type FiltreModele = "tous" | "web" | "mobile";
 type LangageApplication = "flutter" | "react_native_expo" | "kotlin" | "swift" | "other";
 type Plan = {
@@ -85,6 +99,15 @@ const TYPES_INFOS: { id: TypeSite; label: string; categorie: string; desc: strin
   { id: "custom", label: "Plateforme sur mesure", categorie: "Sur mesure", desc: "Base pour un outil métier." },
   { id: "application", label: "Application mobile", categorie: "Mobile", desc: "Base Expo ; autres langages à initialiser." },
 ];
+const LIBELLES_MODULES_CMS: Record<ModuleCms, string> = {
+  pages: "Pages",
+  seo: "Référencement",
+  medias: "Médias",
+  catalogue: "Catalogue",
+  commandes: "Commandes",
+  reglages_boutique: "Réglages de boutique",
+  reglages_application: "Réglages d’application",
+};
 const FILTRES_MODELES: { id: FiltreModele; label: string }[] = [
   { id: "tous", label: "Tous" },
   { id: "web", label: "Web" },
@@ -115,6 +138,42 @@ function estObjet(valeur: unknown): valeur is Record<string, unknown> {
 
 function chaineOuNull(valeur: unknown): string | null {
   return typeof valeur === "string" && valeur.trim() ? valeur : null;
+}
+
+function validerCapacitesCms(valeur: unknown): CapacitesCms | null {
+  if (!estObjet(valeur) || !Array.isArray(valeur.modules) || typeof valeur.reviewRequired !== "boolean") return null;
+  const modulesPermis = Object.keys(LIBELLES_MODULES_CMS) as ModuleCms[];
+  if (!valeur.modules.every((module): module is ModuleCms =>
+    typeof module === "string" && modulesPermis.includes(module as ModuleCms))) {
+    return null;
+  }
+  if (!estObjet(valeur.limits)) return null;
+  const limits: CapacitesCms["limits"] = {};
+  for (const [cle, limite] of Object.entries(valeur.limits)) {
+    if (
+      cle !== "pages" && cle !== "produits" && cle !== "medias_mo" ||
+      typeof limite !== "number" || !Number.isFinite(limite) || limite < 0
+    ) {
+      return null;
+    }
+    limits[cle] = limite;
+  }
+  const reason = valeur.reason;
+  if (
+    reason !== undefined &&
+    reason !== "UNKNOWN_SITE_TYPE" &&
+    reason !== "PLAN_REQUIRED" &&
+    reason !== "PLAN_INACTIVE" &&
+    reason !== "INVALID_ENTITLEMENTS"
+  ) {
+    return null;
+  }
+  return {
+    modules: valeur.modules,
+    limits,
+    reviewRequired: valeur.reviewRequired,
+    ...(reason ? { reason } : {}),
+  };
 }
 
 /**
@@ -223,6 +282,7 @@ export function ProvisionnerSite({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [credential, setCredential] = useState<Credential | null>(null);
+  const [cmsProvisionne, setCmsProvisionne] = useState<CmsProvisionne | null>(null);
   const [accesClient, setAccesClient] = useState<AccesClient | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
   const [deploiementDemande, setDeploiementDemande] = useState(false);
@@ -818,6 +878,7 @@ export function ProvisionnerSite({
     setErreurComptesGitHub(null);
     setReposAssezSite(null);
     setCredential(null);
+    setCmsProvisionne(null);
     setAccesClient(null);
     setDeploiement(null);
     setDepotGitHubRattache(null);
@@ -888,6 +949,7 @@ export function ProvisionnerSite({
     setDerniereVerification(null);
     setErreurVerification(null);
     setSecondesEcoulees(0);
+    setCmsProvisionne(null);
 
     try {
       // Étape 1 : Création espace & provisionnement
@@ -961,6 +1023,13 @@ export function ProvisionnerSite({
         site_id: data.site_id,
       };
       setCredential(nouvelleCredential);
+      setCmsProvisionne({
+        siteId: nouvelleCredential.site_id,
+        siteType: TYPES_INFOS.some((type) => type.id === data.site_type) ? data.site_type : siteType,
+        planId: typeof data.subscription?.plan_id === "string" ? data.subscription.plan_id : planSelectionne.id,
+        capabilities: validerCapacitesCms(data.capabilities),
+        erreurCapacites: typeof data.cms_capability_error === "string" ? data.cms_capability_error : null,
+      });
       setAccesClient(data.client_access);
       setDepotGitHubRattache(
         typeof data.github_repository === "string" ? data.github_repository : null,
@@ -1191,6 +1260,44 @@ export function ProvisionnerSite({
                   </p>
                 </div>
               </div>
+
+              {cmsProvisionne && (
+                <section className={styles.section} aria-labelledby="provisionner-capacites-cms">
+                  <div className={styles.sectionTete}>
+                    <h3 id="provisionner-capacites-cms">Capacités CMS du site</h3>
+                    <p>
+                      Site {cmsProvisionne.siteId} · {TYPES_INFOS.find((item) => item.id === cmsProvisionne.siteType)?.label ?? cmsProvisionne.siteType}
+                      {" "}· forfait {plans.find((plan) => plan.id === cmsProvisionne.planId)?.name ?? cmsProvisionne.planId}
+                    </p>
+                  </div>
+                  {cmsProvisionne.capabilities?.reviewRequired ||
+                  cmsProvisionne.erreurCapacites === "CMS_ENTITLEMENT_INDISPONIBLE" ? (
+                    <p className="notice warning" role="status">
+                      Les capacités CMS nécessitent une vérification du type de site ou du forfait. Aucun module n’est présumé actif.
+                    </p>
+                  ) : cmsProvisionne.capabilities ? (
+                    <>
+                      <p>
+                        Modules résolus par MGS :{" "}
+                        {cmsProvisionne.capabilities.modules.length
+                          ? cmsProvisionne.capabilities.modules.map((module) => LIBELLES_MODULES_CMS[module]).join(", ")
+                          : "aucun module CMS accordé"}
+                      </p>
+                      {Object.entries(cmsProvisionne.capabilities.limits).length ? (
+                        <ul className={styles.liste}>
+                          {Object.entries(cmsProvisionne.capabilities.limits).map(([cle, valeur]) => (
+                            <li key={cle}>{cle} : {valeur}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p className="notice warning" role="status">
+                      Le site est créé, mais les capacités CMS n’ont pas pu être lues. Consultez sa fiche avant toute édition.
+                    </p>
+                  )}
+                </section>
+              )}
 
               {deploiement?.vercel_project && !liaisonVercelReussie && (
                 <div className={styles.statutLigne} role="status" aria-live="polite">

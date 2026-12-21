@@ -18,6 +18,11 @@ import { requirePlatformPermission } from "@/lib/platform-admin-auth";
  * existant sans cette permission.
  */
 const CHEMIN = "/v1/admin/sites/provision";
+const SITE_ID_ECART = /^[0-9a-f-]{36}$/i;
+
+function estObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
+}
 
 function demandeDepotExistant(corps: string): boolean {
   if (!corps) return false;
@@ -62,5 +67,41 @@ export async function POST(request: Request) {
     );
   }
 
-  return proxyAdmin(request, { chemin: CHEMIN, body: corps });
+  const provisionnement = await proxyAdmin(request, { chemin: CHEMIN, body: corps });
+  if (!provisionnement.ok) return provisionnement;
+
+  const resultat = await provisionnement.json().catch(() => null) as unknown;
+  if (!estObjet(resultat) || typeof resultat.site_id !== "string" || !SITE_ID_ECART.test(resultat.site_id)) {
+    return Response.json(resultat, {
+      status: provisionnement.status,
+      headers: provisionnement.headers,
+    });
+  }
+
+  // Le service CMS fournit la capacite resolue. Seul cet objet non secret
+  // rejoint la reponse de provisionnement : brouillon, historique et contenu
+  // publie restent dans le relais de la fiche du site.
+  const reponseCms = await proxyAdmin(request, {
+    chemin: `/v1/admin/sites/${encodeURIComponent(resultat.site_id)}/cms`,
+    method: "GET",
+  });
+  const donneesCms = await reponseCms.json().catch(() => null) as unknown;
+  const capabilities =
+    reponseCms.ok && estObjet(donneesCms) && estObjet(donneesCms.capabilities)
+      ? donneesCms.capabilities
+      : null;
+  const erreurCms = estObjet(donneesCms) && typeof donneesCms.code === "string"
+    ? donneesCms.code
+    : null;
+  const entetes = new Headers(provisionnement.headers);
+  entetes.set("Cache-Control", "no-store, private");
+
+  return Response.json(
+    {
+      ...resultat,
+      capabilities,
+      ...(erreurCms ? { cms_capability_error: erreurCms } : {}),
+    },
+    { status: provisionnement.status, headers: entetes },
+  );
 }
