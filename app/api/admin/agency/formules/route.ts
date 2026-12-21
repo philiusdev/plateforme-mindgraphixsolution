@@ -1,6 +1,7 @@
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
+import { validerEntitlementsCms } from "@/lib/cms-entitlements";
 import { z } from "zod";
 
 const schemaEntitlementsCms = z.strictObject({
@@ -38,13 +39,18 @@ export async function PATCH(request: Request) {
   if (reauthentification) return reauthentification;
 
   const corps = await request.clone().json().catch(() => null);
-  if (corps && typeof corps === "object" && "cms_entitlements" in corps) {
-    const validation = schemaEntitlementsCms.safeParse(corps.cms_entitlements);
-    if (!validation.success) {
-      return Response.json(
-        { error: { code: "VALIDATION", message: "Les droits CMS ou leurs limites sont invalides.", details: { champ: "cms_entitlements" } } },
-        { status: 400 },
-      );
+  if (corps && typeof corps === "object") {
+    const kind = (corps as Record<string, unknown>).kind;
+    if (kind === "formule_creer" || kind === "formule_modifier") {
+      const entitlements = (corps as Record<string, unknown>).cms_entitlements;
+      const validationPure = validerEntitlementsCms(entitlements);
+      const validation = schemaEntitlementsCms.safeParse(entitlements);
+      if (!validationPure.ok || !validation.success) {
+        return Response.json(
+          { error: { code: "VALIDATION", message: "Les droits CMS ou leurs limites sont invalides.", details: { champ: "cms_entitlements" } } },
+          { status: 400 },
+        );
+      }
     }
   }
 

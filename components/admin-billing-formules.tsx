@@ -18,6 +18,7 @@ import {
 import styles from "./admin-billing-formules.module.css";
 import { PanneauConsole } from "./admin/console-ui";
 import { estAnnulationStepUp, fetchAvecReauthentification } from "./admin/reauthentification";
+import { resumerLimitesCms } from "@/lib/cms-entitlements";
 
 const TYPES_SITE_SET = new Set<string>(TYPES_SITE);
 const LIBELLES_MODULES_CMS: Record<ModuleCms, string> = {
@@ -626,6 +627,12 @@ export function AdminBillingFormules({ peutGerer = false }: { peutGerer?: boolea
                       ? formule.cms_entitlements.modules.map((module) => LIBELLES_MODULES_CMS[module]).join(", ")
                       : "aucun"}
                   </p>
+                  {(() => {
+                    const limites = resumerLimitesCms(formule.cms_entitlements);
+                    return limites.length > 0
+                      ? <p className="muted">Limites CMS : {limites.join(" · ")}</p>
+                      : null;
+                  })()}
                   <p className="muted">
                     {formule.abonnements_tronque
                       ? `Au moins ${formule.abonnements_plafond} abonnements; compte tronqué.`
