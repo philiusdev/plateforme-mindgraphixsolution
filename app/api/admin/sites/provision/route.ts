@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { exigerReauthentification } from "@/lib/admin-step-up-http";
 import { proxyAdmin } from "@/lib/mgs-api/admin-proxy";
+import { sanitiserReponseProvision } from "@/lib/admin-site-provision-response";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
 import { requirePlatformPermission } from "@/lib/platform-admin-auth";
 
@@ -72,20 +73,20 @@ export async function POST(request: Request) {
 
   const resultat = await provisionnement.json().catch(() => null) as unknown;
   if (!estObjet(resultat) || typeof resultat.site_id !== "string" || !SITE_ID_ECART.test(resultat.site_id)) {
-    return Response.json(resultat, {
-      status: provisionnement.status,
-      headers: provisionnement.headers,
-    });
+    return NextResponse.json(
+      { error: "La réponse de création du site est invalide.", code: "REPONSE_PROVISIONNEMENT_INVALIDE" },
+      { status: 502 },
+    );
   }
 
-  // Le service CMS fournit la capacite resolue. Seul cet objet non secret
-  // rejoint la reponse de provisionnement : brouillon, historique et contenu
-  // publie restent dans le relais de la fiche du site.
+  // Le CMS fournit le type réellement enregistré et les capacités résolues.
+  // Le sanitiseur n'expose que les champs nécessaires à l'écran de succès.
   const reponseCms = await proxyAdmin(request, {
     chemin: `/v1/admin/sites/${encodeURIComponent(resultat.site_id)}/cms`,
     method: "GET",
   });
   const donneesCms = await reponseCms.json().catch(() => null) as unknown;
+  const siteCms = estObjet(donneesCms) && estObjet(donneesCms.site) ? donneesCms.site : null;
   const capabilities =
     reponseCms.ok && estObjet(donneesCms) && estObjet(donneesCms.capabilities)
       ? donneesCms.capabilities
@@ -93,15 +94,19 @@ export async function POST(request: Request) {
   const erreurCms = estObjet(donneesCms) && typeof donneesCms.code === "string"
     ? donneesCms.code
     : null;
-  const entetes = new Headers(provisionnement.headers);
-  entetes.set("Cache-Control", "no-store, private");
+  const reponse = sanitiserReponseProvision(resultat, {
+    siteType: siteCms?.site_type,
+    capabilities,
+    errorCode: erreurCms,
+  });
+  if (!reponse) {
+    return NextResponse.json(
+      { error: "La réponse de création du site est invalide.", code: "REPONSE_PROVISIONNEMENT_INVALIDE" },
+      { status: 502 },
+    );
+  }
 
-  return Response.json(
-    {
-      ...resultat,
-      capabilities,
-      ...(erreurCms ? { cms_capability_error: erreurCms } : {}),
-    },
-    { status: provisionnement.status, headers: entetes },
-  );
+  const entetes = new Headers({ "Cache-Control": "no-store, private" });
+
+  return Response.json(reponse, { status: provisionnement.status, headers: entetes });
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from "react-dom";
 import { nomProjetSite, slugifierSite } from "@/lib/site-naming";
 import { actualiserAdresseVercelPourNom } from "@/lib/site-provision-policy";
+import { analyserTypeSiteProvisionne } from "@/lib/admin-site-provision-response";
 import type { ModuleCms } from "@/lib/agency-shared-contract";
 
 import { ChargementConsole, EtatVide, Spinner } from "@/components/ui";
@@ -20,7 +21,8 @@ type CapacitesCms = {
 };
 type CmsProvisionne = {
   siteId: string;
-  siteType: TypeSite;
+  siteType: TypeSite | null;
+  necessiteRevue: boolean;
   planId: string;
   capabilities: CapacitesCms | null;
   erreurCapacites: string | null;
@@ -36,13 +38,11 @@ type Plan = {
   billing_interval: "month" | "year";
   compatible_site_types: TypeSite[];
 };
-type Credential = {
-  key: string;
-  secret: string;
+type SiteProvisionne = {
   site_id: string;
 };
 type Deploiement = {
-  github_repository: string;
+  github_repository: string | null;
   vercel_project: string | null;
   website_url: string | null;
   invitation_sent?: boolean;
@@ -281,7 +281,7 @@ export function ProvisionnerSite({
   // États du flux
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [credential, setCredential] = useState<Credential | null>(null);
+  const [siteProvisionne, setSiteProvisionne] = useState<SiteProvisionne | null>(null);
   const [cmsProvisionne, setCmsProvisionne] = useState<CmsProvisionne | null>(null);
   const [accesClient, setAccesClient] = useState<AccesClient | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
@@ -295,7 +295,6 @@ export function ProvisionnerSite({
   // 409 « dépôt déjà associé » : l'id du site existant, pour une reprise rapide.
   const [reposAssezSite, setReposAssezSite] = useState<string | null>(null);
   const [secondesEcoulees, setSecondesEcoulees] = useState(0);
-  const [copied, setCopied] = useState(false);
   const [depotGitHubRattache, setDepotGitHubRattache] = useState<string | null>(null);
   // Analyse du depot : uniquement en modeDepotExistant, remise a zero des que
   // le depot change. Le compteur de requete carte les reponses perimees.
@@ -327,7 +326,7 @@ export function ProvisionnerSite({
   const automatisationDemandee = !modeDepotExistant && (creerDepotGithub || vercelApplicable);
   const statutAffiche = etatDeploiement?.deployment_status ?? deploiement?.deployment_status ?? null;
   const pollingActif = Boolean(
-    credential?.site_id &&
+    siteProvisionne?.site_id &&
     deploiement &&
     deploiement.vercel_project &&
     !deploiement.via_projet_existant &&
@@ -664,7 +663,7 @@ export function ProvisionnerSite({
   }, []);
 
   useEffect(() => {
-    const siteId = credential?.site_id;
+    const siteId = siteProvisionne?.site_id;
     if (!pollingActif || !siteId) return;
     const idSite = siteId;
     let actif = true;
@@ -692,10 +691,10 @@ export function ProvisionnerSite({
       actif = false;
       if (minuterie) clearTimeout(minuterie);
     };
-  }, [pollingActif, credential?.site_id, verifierEtat]);
+  }, [pollingActif, siteProvisionne?.site_id, verifierEtat]);
 
   useEffect(() => {
-    if (!credential || !statutAffiche) return;
+    if (!siteProvisionne || !statutAffiche) return;
     if (statutAffiche === "ready" || statutAffiche === "error") {
       if (statutPrecedent.current !== statutAffiche) {
         statutPrecedent.current = statutAffiche;
@@ -704,7 +703,7 @@ export function ProvisionnerSite({
     } else {
       statutPrecedent.current = statutAffiche;
     }
-  }, [credential, statutAffiche]);
+  }, [siteProvisionne, statutAffiche]);
 
   const plansCompatibles = useMemo(
     () => plans.filter((plan) => plan.compatible_site_types.includes(siteType)),
@@ -833,17 +832,6 @@ export function ProvisionnerSite({
     }
   }
 
-  async function copierIdentifiants() {
-    if (!credential) return;
-    const text = `MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      setError("Copiez les identifiants manuellement depuis la zone de texte.");
-    }
-  }
-
   function reinitialiser() {
     if (busy) return;
     setName("");
@@ -877,13 +865,12 @@ export function ProvisionnerSite({
     setErreurDepotsGitHub(null);
     setErreurComptesGitHub(null);
     setReposAssezSite(null);
-    setCredential(null);
+    setSiteProvisionne(null);
     setCmsProvisionne(null);
     setAccesClient(null);
     setDeploiement(null);
     setDepotGitHubRattache(null);
     setError(null);
-    setCopied(false);
     setDeploiementDemande(false);
     setAvertissement(null);
     setEtatDeploiement(null);
@@ -1017,16 +1004,21 @@ export function ProvisionnerSite({
         throw new Error(typeof data?.error === "string" ? data.error : "La création a échoué.");
       }
 
-      const nouvelleCredential: Credential = {
-        key: data.credential.key,
-        secret: data.credential.secret,
-        site_id: data.site_id,
-      };
-      setCredential(nouvelleCredential);
+      if (typeof data?.site_id !== "string") {
+        throw new Error("La création a réussi, mais la réponse ne contient pas l’identifiant du site.");
+      }
+      const nouveauSite: SiteProvisionne = { site_id: data.site_id };
+      setSiteProvisionne(nouveauSite);
+      const modeleRetourne = analyserTypeSiteProvisionne(data.site_type);
+      const planIdRetourne =
+        typeof data.subscription?.plan_id === "string" ? data.subscription.plan_id : "";
       setCmsProvisionne({
-        siteId: nouvelleCredential.site_id,
-        siteType: TYPES_INFOS.some((type) => type.id === data.site_type) ? data.site_type : siteType,
-        planId: typeof data.subscription?.plan_id === "string" ? data.subscription.plan_id : planSelectionne.id,
+        siteId: nouveauSite.site_id,
+        siteType: modeleRetourne.siteType,
+        necessiteRevue: modeleRetourne.requiresReview ||
+          !planIdRetourne ||
+          !plans.some((plan) => plan.id === planIdRetourne),
+        planId: planIdRetourne,
         capabilities: validerCapacitesCms(data.capabilities),
         erreurCapacites: typeof data.cms_capability_error === "string" ? data.cms_capability_error : null,
       });
@@ -1040,9 +1032,9 @@ export function ProvisionnerSite({
         // posées, aucun nouveau projet n'a ete cree et aucun deploiement n'a
         // ete demarre.
         setDeploiement({
-          github_repository: typeof data.github_repository === "string"
-            ? data.github_repository
-            : depotGithubExistant.trim(),
+          github_repository: typeof data.deploiement.github_repository === "string"
+            ? data.deploiement.github_repository
+            : null,
           vercel_project: typeof data.deploiement.projet === "string"
             ? data.deploiement.projet
             : null,
@@ -1055,7 +1047,9 @@ export function ProvisionnerSite({
         });
       } else if (data.deploiement) {
         setDeploiement({
-          github_repository: data.deploiement.github_repository,
+          github_repository: typeof data.deploiement.github_repository === "string"
+            ? data.deploiement.github_repository
+            : null,
           vercel_project: typeof data.deploiement.vercel_project === "string"
             ? data.deploiement.vercel_project
             : null,
@@ -1096,7 +1090,7 @@ export function ProvisionnerSite({
   if (!formulaireOuvert || typeof document === "undefined") return null;
 
   const liaisonVercelReussie = deploiement?.via_projet_existant === true;
-  const sousTitreEntete = credential
+  const sousTitreEntete = siteProvisionne
     ? modeDepotExistant
       ? liaisonVercelReussie
         ? "Le client est créé ; le dépôt existant et le projet Vercel sont reliés."
@@ -1123,7 +1117,7 @@ export function ProvisionnerSite({
         <header className={styles.entete}>
           <div>
             <h2 id="modal-titre-provision">
-              {credential
+              {siteProvisionne
                 ? modeDepotExistant ? "Client créé depuis un dépôt" : "Projet créé"
                 : modeDepotExistant ? "Nouveau client depuis un dépôt" : "Nouveau projet"}
             </h2>
@@ -1153,7 +1147,7 @@ export function ProvisionnerSite({
               ID du site client : {reposAssezSite}.
             </div>
           )}
-          {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
+          {!busy && !siteProvisionne && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
             <div className="notice warning" role="status">
               Aucun connecteur GitHub n’est visible pour cet administrateur : l’hébergement Vercel ne pourra s’activer qu’après l’ajout du connecteur (Déploiements › Comptes fournisseurs, selon le produit), ou avec la configuration serveur du compte unique. Si l’hébergement n’est pas nécessaire, décochez le déploiement sur Vercel.
             </div>
@@ -1216,12 +1210,12 @@ export function ProvisionnerSite({
                     : vercelApplicable
                     ? "Le build Vercel continue en arrière-plan ; son état se met à jour ci-dessous."
                     : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
-                  : "Les identifiants sécurisés sont générés pendant cette opération."}
+                  : "Les accès du site sont provisionnés côté serveur."}
               </p>
             </div>
           )}
 
-          {!busy && credential && (
+          {!busy && siteProvisionne && (
             <div className={styles.succes}>
               <div className={styles.succesBanniere}>
                 <span className={`${styles.succesIcone} ${statutAffiche === "error" ? styles.succesIconeErreur : ""}`}>
@@ -1266,14 +1260,19 @@ export function ProvisionnerSite({
                   <div className={styles.sectionTete}>
                     <h3 id="provisionner-capacites-cms">Capacités CMS du site</h3>
                     <p>
-                      Site {cmsProvisionne.siteId} · {TYPES_INFOS.find((item) => item.id === cmsProvisionne.siteType)?.label ?? cmsProvisionne.siteType}
-                      {" "}· forfait {plans.find((plan) => plan.id === cmsProvisionne.planId)?.name ?? cmsProvisionne.planId}
+                      Site {cmsProvisionne.siteId} · {cmsProvisionne.siteType
+                        ? TYPES_INFOS.find((item) => item.id === cmsProvisionne.siteType)?.label ?? cmsProvisionne.siteType
+                        : "Type inconnu — vérification requise"}
+                      {" "}· forfait {cmsProvisionne.planId
+                        ? plans.find((plan) => plan.id === cmsProvisionne.planId)?.name ?? cmsProvisionne.planId
+                        : "inconnu — vérification requise"}
                     </p>
                   </div>
-                  {cmsProvisionne.capabilities?.reviewRequired ||
+                  {cmsProvisionne.necessiteRevue ||
+                  cmsProvisionne.capabilities?.reviewRequired ||
                   cmsProvisionne.erreurCapacites === "CMS_ENTITLEMENT_INDISPONIBLE" ? (
                     <p className="notice warning" role="status">
-                      Les capacités CMS nécessitent une vérification du type de site ou du forfait. Aucun module n’est présumé actif.
+                      Le modèle, le forfait ou les capacités CMS nécessitent une vérification. Vérifiez la fiche du site avant toute édition ; aucun choix soumis dans ce formulaire ne prouve le modèle enregistré.
                     </p>
                   ) : cmsProvisionne.capabilities ? (
                     <>
@@ -1320,9 +1319,9 @@ export function ProvisionnerSite({
                     <button
                       className="text-button"
                       type="button"
-                      disabled={verificationEtat || !credential}
+                      disabled={verificationEtat || !siteProvisionne}
                       onClick={() => {
-                        if (credential) void verifierEtat(credential.site_id);
+                        if (siteProvisionne) void verifierEtat(siteProvisionne.site_id);
                       }}>
                       {verificationEtat ? "Vérification…" : "Vérifier"}
                     </button>
@@ -1385,27 +1384,13 @@ export function ProvisionnerSite({
                 </p>
               )}
 
-              <div className={styles.cles}>
-                <div className={styles.clesTete}>
-                  <label htmlFor="cles-api-site">Clés API du site client</label>
-                  <button className="text-button" type="button" onClick={() => void copierIdentifiants()}>
-                    {copied ? "✓ Copié" : "Copier"}
-                  </button>
-                </div>
-                <textarea
-                  id="cles-api-site"
-                  readOnly
-                  rows={2}
-                  value={`MGS_SITE_KEY=${credential.key}\nMGS_SITE_SECRET=${credential.secret}`}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className={styles.zoneCles}
-                />
-                <small>Le secret ne sera plus affiché après fermeture.</small>
-              </div>
+              <p className={styles.note}>
+                Les accès du site sont configurés côté serveur. Aucune clé secrète n’est renvoyée à la console.
+              </p>
             </div>
           )}
 
-          {!busy && !credential && (
+          {!busy && !siteProvisionne && (
             <form id="form-provisionner-client" className={styles.formulaire} noValidate onSubmit={(e) => void provisionner(e)}>
               <section className={styles.section}>
                 <div className={styles.sectionTete}>
@@ -2018,7 +2003,7 @@ export function ProvisionnerSite({
         </div>
 
         <footer className={styles.pied}>
-          {credential ? (
+          {siteProvisionne ? (
             <button className={styles.boutonPrimaire} type="button" onClick={reinitialiser}>
               Terminer
             </button>

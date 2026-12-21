@@ -209,12 +209,12 @@ test("openrouter : cle liee a l'erreur, bouton d'enregistrement en attente, focu
   assert.match(source, /getElementById\(methode === "PUT" \? "openrouter-cle" : "openrouter-modele"\)\?\.focus\(\)/);
 });
 
-test("creation de site : e-mail et identifiant lies a l'erreur commune, textarea cles avec vrai label", () => {
+test("creation de site : e-mail et identifiant lies a l'erreur, aucun secret rendu dans la console", () => {
   const source = lire("components/admin/provisionner-site.tsx");
   champLie("components/admin/provisionner-site.tsx", 'id="provisionner-email"');
   champLie("components/admin/provisionner-site.tsx", 'id="provisionner-identifiant"');
-  assert.match(source, /<label htmlFor="cles-api-site">/);
-  assert.match(source, /id="cles-api-site"/);
+  assert.match(source, /Aucune clé secrète n’est renvoyée à la console/);
+  assert.doesNotMatch(source, /MGS_SITE_(?:KEY|SECRET)|data\.credential/);
   assert.match(source, /getElementById\("provisionner-email"\)\?\.focus\(\)/);
 });
 

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import {
+  analyserTypeSiteProvisionne,
+  sanitiserReponseProvision,
+} from "../lib/admin-site-provision-response.ts";
 
 const racine = new URL("../", import.meta.url);
 
@@ -71,16 +75,97 @@ test("le panneau limite les modules aux capacites du serveur et signale les cas 
   absent(panneau, /dangerouslySetInnerHTML|MGS_SITE_(?:KEY|SECRET)|site_secret/, "Aucun HTML brut ni secret de site dans le panneau");
 });
 
-test("le provisionnement relie le site enregistre a ses capacites CMS resolues", () => {
-  contient(provisionRoute, /site_id/, "Le site_id inscrit est conservé");
-  contient(provisionRoute, /capabilities/, "Les capacites sont jointes a la reponse");
+test("la reponse de provisionnement ne conserve que les champs necessaires et non sensibles", () => {
+  const safe = sanitiserReponseProvision(
+    {
+      site_id: "8a0f3192-bcad-4e31-b902-59bd3d45aab1",
+      subscription: { plan_id: "plan-pro", secret: "subscription-secret" },
+      credential: { key: "site-key", secret: "site-secret" },
+      draft: { content: { title: "private draft" } },
+      published: { content: { title: "private published data" } },
+      history: [{ version_id: "private-version" }],
+      arbitrary_admin_data: { token: "admin-token" },
+      client_access: {
+        email: "admin@example.test",
+        invitation_sent: true,
+        existing_account: false,
+        credential: { secret: "invitation-secret" },
+      },
+      github_repository: "mgs/client-shop",
+      deploiement: {
+        github_repository: "mgs/client-shop",
+        vercel_project: "client-shop",
+        website_url: "https://client-shop.example.test/?token=deployment-url-secret",
+        deployment_status: "queued",
+        deployment_id: "dpl_123",
+        credential: { secret: "deployment-secret" },
+      },
+      deploiement_erreur: "provider echoed deployment-error-secret",
+    },
+    {
+      siteType: "boutique",
+      capabilities: {
+        modules: ["pages", "catalogue"],
+        limits: { pages: 12, produits: 100 },
+        reviewRequired: false,
+        token: "capability-secret",
+      },
+      errorCode: null,
+    },
+  );
+
+  assert.deepEqual(safe, {
+    site_id: "8a0f3192-bcad-4e31-b902-59bd3d45aab1",
+    site_type: "boutique",
+    subscription: { plan_id: "plan-pro" },
+    capabilities: {
+      modules: ["pages", "catalogue"],
+      limits: { pages: 12, produits: 100 },
+      reviewRequired: false,
+    },
+    client_access: {
+      email: "admin@example.test",
+      invitation_sent: true,
+      existing_account: false,
+    },
+    github_repository: "mgs/client-shop",
+    deploiement: {
+      github_repository: "mgs/client-shop",
+      vercel_project: "client-shop",
+      website_url: "https://client-shop.example.test/",
+      deployment_status: "queued",
+      deployment_id: "dpl_123",
+      via_projet_existant: false,
+      invitation_sent: false,
+      avertissement: null,
+      projet: null,
+      url: null,
+    },
+    deploiement_erreur: "Une étape du déploiement nécessite une vérification.",
+  });
+  assert.doesNotMatch(JSON.stringify(safe), /site-key|site-secret|private draft|private published|private-version|admin-token|deployment-secret|capability-secret|deployment-url-secret|deployment-error-secret/);
+});
+
+test("un modele enregistre inconnu ou absent demande une verification explicite", () => {
+  assert.deepEqual(analyserTypeSiteProvisionne("legacy-model"), {
+    siteType: null,
+    requiresReview: true,
+  });
+  assert.deepEqual(analyserTypeSiteProvisionne(undefined), {
+    siteType: null,
+    requiresReview: true,
+  });
+  assert.deepEqual(analyserTypeSiteProvisionne("vitrine"), {
+    siteType: "vitrine",
+    requiresReview: false,
+  });
+});
+
+test("le relais de provisionnement utilise le sanitiseur apres resolution CMS", () => {
+  contient(provisionRoute, /sanitiserReponseProvision/, "La reponse de provisionnement passe par l'allowlist");
   contient(provisionRoute, /\/cms/, "La resolution consomme l'endpoint CMS admin existant");
-  contient(provisionRoute, /chemin: `\/v1\/admin\/sites\/\$\{encodeURIComponent\(resultat\.site_id\)\}\/cms`,\s*method: "GET"/, "La resolution de capacites est une lecture CMS");
-  contient(provisionner, /data\.site_id/, "Le modal utilise le site_id retourne");
-  contient(provisionner, /data\.capabilities/, "Le modal utilise les capacites retournees");
-  contient(provisionner, /cmsProvisionne/, "Le modal stocke les capacites du site cree");
-  contient(provisionner, /site_type: siteType/, "Le modal soumet le type de site");
-  contient(provisionner, /plan_id: planSelectionne\.id/, "Le modal soumet le forfait choisi");
+  contient(provisionRoute, /site_type/, "Le type provient de la lecture CMS du site enregistre");
+  contient(provisionner, /analyserTypeSiteProvisionne/, "Le modal rend un etat de verification pour un type inconnu");
 });
 
 test("l'historique et l'edition CMS restent dans le relais admin prive", () => {
