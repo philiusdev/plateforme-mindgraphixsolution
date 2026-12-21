@@ -32,6 +32,14 @@ type DonneesCms = {
   published: (ContenuVersionne & { revision: number; published_by: string; published_at: string }) | null;
 };
 
+type DonneesLegacy = {
+  sites: { id: string; name: string; site_type: string | null }[];
+  tables: { name: string; count: number; assignable: boolean }[];
+  records: { table: string; id: string }[];
+  offset: number;
+  nextOffset: number | null;
+};
+
 type ErreurCms = { error?: unknown; code?: unknown };
 
 type Props = {
@@ -148,6 +156,51 @@ function validerDonneesCms(valeur: unknown): DonneesCms | null {
   };
 }
 
+function validerDonneesLegacy(valeur: unknown): DonneesLegacy | null {
+  if (
+    !estObjet(valeur) ||
+    !Array.isArray(valeur.sites) ||
+    !Array.isArray(valeur.tables) ||
+    !Array.isArray(valeur.records) ||
+    !Number.isSafeInteger(valeur.offset) ||
+    (valeur.nextOffset !== null && !Number.isSafeInteger(valeur.nextOffset))
+  ) {
+    return null;
+  }
+  const sites = valeur.sites.filter((site): site is DonneesLegacy["sites"][number] =>
+    estObjet(site) &&
+    typeof site.id === "string" &&
+    typeof site.name === "string" &&
+    (site.site_type === null || typeof site.site_type === "string"),
+  );
+  const tables = valeur.tables.filter((table): table is DonneesLegacy["tables"][number] =>
+    estObjet(table) &&
+    typeof table.name === "string" &&
+    Number.isSafeInteger(table.count) &&
+    (table.count as number) >= 0 &&
+    typeof table.assignable === "boolean",
+  );
+  const records = valeur.records.filter((record): record is DonneesLegacy["records"][number] =>
+    estObjet(record) &&
+    typeof record.table === "string" &&
+    typeof record.id === "string",
+  );
+  if (
+    sites.length !== valeur.sites.length ||
+    tables.length !== valeur.tables.length ||
+    records.length !== valeur.records.length
+  ) {
+    return null;
+  }
+  return {
+    sites,
+    tables,
+    records,
+    offset: valeur.offset as number,
+    nextOffset: valeur.nextOffset as number | null,
+  };
+}
+
 function validerHistorique(valeur: unknown): VersionCms[] | null {
   if (!estObjet(valeur) || !Array.isArray(valeur.history)) return null;
   const versions: VersionCms[] = [];
@@ -201,6 +254,36 @@ export function AdminSiteCms({ siteId, siteType, capabilities: capacitesInitiale
   const [versionApercue, setVersionApercue] = useState<VersionCms | null>(null);
   const [versionConfirmee, setVersionConfirmee] = useState<VersionCms | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [donneesLegacy, setDonneesLegacy] = useState<DonneesLegacy | null>(null);
+  const [siteLegacyCharge, setSiteLegacyCharge] = useState("");
+  const [tableLegacy, setTableLegacy] = useState("");
+  const [tableLegacyCharge, setTableLegacyCharge] = useState("");
+  const [offsetLegacy, setOffsetLegacy] = useState(0);
+  const [ciblesLegacy, setCiblesLegacy] = useState<Record<string, string>>({});
+  const [chargementLegacy, setChargementLegacy] = useState(false);
+  const [rattachementLegacy, setRattachementLegacy] = useState<string | null>(null);
+  const [erreurLegacy, setErreurLegacy] = useState<{ siteId: string; message: string } | null>(null);
+  const [messageLegacy, setMessageLegacy] = useState<string | null>(null);
+
+  const chargerDonneesLegacy = useCallback(async (
+    signal: AbortSignal,
+    table?: string,
+    offset = 0,
+  ): Promise<DonneesLegacy> => {
+    const query = new URLSearchParams();
+    if (table) query.set("table", table);
+    if (offset > 0) query.set("offset", String(offset));
+    const suffix = query.size ? `?${query.toString()}` : "";
+    const response = await fetch(
+      `/api/admin/sites/${encodeURIComponent(siteId)}/cms/legacy-records${suffix}`,
+      { credentials: "same-origin", cache: "no-store", signal },
+    );
+    const body = await response.json().catch(() => null) as unknown;
+    if (!response.ok) throw new Error(messageErreur(body, "Le rapport historique est indisponible."));
+    const validated = validerDonneesLegacy(body);
+    if (!validated) throw new Error("Le format du rapport historique est invalide.");
+    return validated;
+  }, [siteId]);
 
   const charger = useCallback(async (signal: AbortSignal) => {
     try {
@@ -270,6 +353,57 @@ export function AdminSiteCms({ siteId, siteType, capabilities: capacitesInitiale
     void Promise.resolve().then(() => charger(controleur.signal));
     return () => controleur.abort();
   }, [charger, revisionLecture, siteType]);
+
+  useEffect(() => {
+    if (!donnees) return;
+    const controleur = new AbortController();
+    void chargerDonneesLegacy(controleur.signal)
+      .then((legacy) => {
+        if (controleur.signal.aborted) return;
+        setDonneesLegacy(legacy);
+        setSiteLegacyCharge(siteId);
+        const premiereTable = legacy.tables.find((table) => table.assignable && table.count > 0);
+        setTableLegacyCharge("");
+        setTableLegacy(premiereTable?.name ?? "");
+        setOffsetLegacy(0);
+      })
+      .catch((cause) => {
+        if (!controleur.signal.aborted) {
+          setErreurLegacy({
+            siteId,
+            message: cause instanceof Error ? cause.message : "Le rapport historique est indisponible.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!controleur.signal.aborted) setChargementLegacy(false);
+      });
+    return () => controleur.abort();
+  }, [chargerDonneesLegacy, donnees, siteId]);
+
+  useEffect(() => {
+    if (!donnees || !tableLegacy) return;
+    const controleur = new AbortController();
+    void chargerDonneesLegacy(controleur.signal, tableLegacy, offsetLegacy)
+      .then((legacy) => {
+        if (controleur.signal.aborted) return;
+        setDonneesLegacy(legacy);
+        setSiteLegacyCharge(siteId);
+        setTableLegacyCharge(tableLegacy);
+      })
+      .catch((cause) => {
+        if (!controleur.signal.aborted) {
+          setErreurLegacy({
+            siteId,
+            message: cause instanceof Error ? cause.message : "Le rapport historique est indisponible.",
+          });
+        }
+      })
+      .finally(() => {
+        if (!controleur.signal.aborted) setChargementLegacy(false);
+      });
+    return () => controleur.abort();
+  }, [chargerDonneesLegacy, donnees, offsetLegacy, siteId, tableLegacy]);
 
   const contenuApercu = useMemo(() => {
     if (versionApercue) return versionApercue.content;
@@ -373,6 +507,185 @@ export function AdminSiteCms({ siteId, siteType, capabilities: capacitesInitiale
     }
   }
 
+  async function rattacherEnregistrement(record: DonneesLegacy["records"][number]) {
+    const key = `${record.table}:${record.id}`;
+    const targetSiteId = ciblesLegacy[key];
+    if (!targetSiteId) {
+      setErreurLegacy({
+        siteId,
+        message: "Choisissez explicitement le site cible avant de rattacher cette ligne.",
+      });
+      return;
+    }
+
+    setRattachementLegacy(key);
+    setChargementLegacy(true);
+    setErreurLegacy(null);
+    setMessageLegacy(null);
+    try {
+      const response = await fetchAvecReauthentification(
+        `/api/admin/sites/${encodeURIComponent(siteId)}/cms/legacy-records`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            table: record.table,
+            record_id: record.id,
+            target_site_id: targetSiteId,
+          }),
+        },
+      );
+      if (estAnnulationStepUp(response)) return;
+      const body = await response.json().catch(() => null) as unknown;
+      if (!response.ok) throw new Error(messageErreur(body, "Le rattachement de cette ligne a échoué."));
+      setMessageLegacy("Enregistrement rattaché au site choisi.");
+      setCiblesLegacy((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      const updated = await chargerDonneesLegacy(
+        new AbortController().signal,
+        tableLegacy,
+        offsetLegacy,
+      );
+      setDonneesLegacy(updated);
+      setSiteLegacyCharge(siteId);
+      setTableLegacyCharge(tableLegacy);
+      if (!updated.tables.some((table) => table.name === tableLegacy && table.assignable && table.count > 0)) {
+        setTableLegacy(updated.tables.find((table) => table.assignable && table.count > 0)?.name ?? "");
+        setOffsetLegacy(0);
+      }
+    } catch (cause) {
+      setErreurLegacy({
+        siteId,
+        message: cause instanceof Error ? cause.message : "Le rattachement de cette ligne a échoué.",
+      });
+    } finally {
+      setRattachementLegacy(null);
+    }
+  }
+
+  const panneauLegacy = (
+    <section className={styles.panneauActions} aria-labelledby="cms-classement-legacy">
+      <h4 id="cms-classement-legacy">Données historiques à classer</h4>
+      <p className="muted">
+        Chaque ligne reste inchangée tant que vous n’avez pas choisi un site et confirmé son rattachement.
+      </p>
+      {siteLegacyCharge !== siteId ? (
+        <p className="muted" role="status">Chargement du rapport historique…</p>
+      ) : null}
+      {siteLegacyCharge === siteId && donneesLegacy?.tables.some((table) =>
+        (table.name === "commande_items" || table.name === "faso_commande_items") && table.count > 0,
+      ) ? (
+        <p className="notice warning">
+          Les lignes de commande suivent leur commande : classez la commande Royal Shop ou FasoMode pour les rattacher ensemble.
+        </p>
+      ) : null}
+      {erreurLegacy?.siteId === siteId ? <p className="notice error" role="alert">{erreurLegacy.message}</p> : null}
+      {messageLegacy ? <p className="notice" role="status">{messageLegacy}</p> : null}
+      {siteLegacyCharge === siteId && donneesLegacy?.tables.length ? (
+        <>
+          <label htmlFor="cms-legacy-table">Type d’enregistrement</label>
+          <select
+            id="cms-legacy-table"
+            value={tableLegacy}
+            onChange={(event) => {
+              setChargementLegacy(true);
+              setErreurLegacy(null);
+              setTableLegacy(event.target.value);
+              setOffsetLegacy(0);
+              setCiblesLegacy({});
+            }}>
+            <option value="">Choisir un type à classer</option>
+            {donneesLegacy.tables.map((table) => (
+              <option key={table.name} value={table.name} disabled={!table.assignable}>
+                {table.name.replaceAll("_", " ")} · {table.count}{table.assignable ? "" : " (rattachés avec la commande)"}
+              </option>
+            ))}
+          </select>
+          {chargementLegacy || tableLegacyCharge !== tableLegacy || donneesLegacy.offset !== offsetLegacy ? (
+            <p className="muted" role="status">Chargement des enregistrements…</p>
+          ) : null}
+          {!chargementLegacy && tableLegacyCharge === tableLegacy && donneesLegacy.offset === offsetLegacy && donneesLegacy.records.length ? (
+            <ul className={styles.liste} aria-label="Enregistrements historiques non classés">
+              {donneesLegacy.records.map((record) => {
+                const key = `${record.table}:${record.id}`;
+                const cible = ciblesLegacy[key] ?? "";
+                return (
+                  <li key={key}>
+                    <code>{record.table} · {record.id}</code>
+                    <label htmlFor={`cms-legacy-target-${record.id}`}>Site cible</label>
+                    <select
+                      id={`cms-legacy-target-${record.id}`}
+                      value={cible}
+                      disabled={!canManage || rattachementLegacy === key}
+                      onChange={(event) => setCiblesLegacy((current) => ({
+                        ...current,
+                        [key]: event.target.value,
+                      }))}>
+                      <option value="">Choisir explicitement un site</option>
+                      {donneesLegacy.sites.map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name} · {site.site_type ?? "type à vérifier"}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className={styles.action}
+                      type="button"
+                      disabled={!canManage || !cible || rattachementLegacy !== null}
+                      onClick={() => void rattacherEnregistrement(record)}>
+                      {rattachementLegacy === key ? "Rattachement…" : "Rattacher au site"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : !chargementLegacy && tableLegacyCharge === tableLegacy && donneesLegacy.offset === offsetLegacy && tableLegacy ? (
+            <p className="muted">Aucun enregistrement non classé pour ce type.</p>
+          ) : null}
+          <div className={styles.actionsSite}>
+            {offsetLegacy > 0 ? (
+              <button
+                className={styles.action}
+                type="button"
+                disabled={chargementLegacy}
+                onClick={() => {
+                  setChargementLegacy(true);
+                  setOffsetLegacy((offset) => Math.max(0, offset - 50));
+                }}>
+                Précédent
+              </button>
+            ) : null}
+            {donneesLegacy.nextOffset !== null ? (
+              <button
+                className={styles.action}
+                type="button"
+                disabled={chargementLegacy}
+                onClick={() => {
+                  const prochainOffset = donneesLegacy.nextOffset;
+                  if (prochainOffset !== null) {
+                    setChargementLegacy(true);
+                    setOffsetLegacy(prochainOffset);
+                  }
+                }}>
+                Suivant
+              </button>
+            ) : null}
+          </div>
+          {!canManage ? <p className="muted">Votre rôle permet la lecture, pas le classement.</p> : null}
+        </>
+      ) : (
+        <p className="muted">
+          {chargementLegacy || siteLegacyCharge !== siteId
+            ? "Chargement du rapport…"
+            : "Aucune donnée historique sans site à classer."}
+        </p>
+      )}
+    </section>
+  );
+
   if (!TYPES_SITE_VALIDES.has(siteType)) {
     return (
       <section className={styles.panneau} aria-labelledby="cms-revision-requise">
@@ -436,6 +749,7 @@ export function AdminSiteCms({ siteId, siteType, capabilities: capacitesInitiale
         <ul className={styles.liste}>
           {capabilities.modules.map((module) => <li key={module}>{MODULES_CMS[module]}</li>)}
         </ul>
+        {panneauLegacy}
       </section>
     );
   }
@@ -585,6 +899,7 @@ export function AdminSiteCms({ siteId, siteType, capabilities: capacitesInitiale
         )}
       </section>
 
+      {panneauLegacy}
       {message ? <p className="notice" role="status">{message}</p> : null}
       {erreur ? <p className="notice error" role="alert">{erreur}</p> : null}
     </section>

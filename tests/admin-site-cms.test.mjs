@@ -31,6 +31,7 @@ function gestionnaire(texte, methode) {
 const cmsRoute = source("app/api/admin/sites/[siteId]/cms/route.ts");
 const publicationRoute = source("app/api/admin/sites/[siteId]/cms/publish/route.ts");
 const versionsRoute = source("app/api/admin/sites/[siteId]/cms/versions/route.ts");
+const legacyRoute = source("app/api/admin/sites/[siteId]/cms/legacy-records/route.ts");
 const panneau = source("components/admin-site-cms.tsx");
 const fiche = source("components/admin/fiche-site.tsx");
 const provisionRoute = source("app/api/admin/sites/provision/route.ts");
@@ -45,6 +46,19 @@ test("les relais CMS gardent les permissions et la reauthentification par operat
   contient(gestionnaire(versionsRoute, "GET"), /requirePlatformPermission\(request, "sites\.view"\)/, "GET versions exige sites.view");
   contient(gestionnaire(versionsRoute, "POST"), /requirePlatformPermission\(request, "sites\.manage"\)/, "restore exige sites.manage");
   contient(gestionnaire(versionsRoute, "POST"), /exigerReauthentification\(request, authorization\.email\)/, "restore exige la reauthentification");
+});
+
+test("le classement historique par enregistrement reste prive et exige le code personnel pour ecrire", () => {
+  const lecture = gestionnaire(legacyRoute, "GET");
+  const affectation = gestionnaire(legacyRoute, "POST");
+  contient(lecture, /requirePlatformPermission\(request, "sites\.view"\)/, "GET legacy exige sites.view");
+  contient(lecture, /\/cms\/legacy-records/, "GET legacy passe par le relais MGS");
+  contient(affectation, /requirePlatformPermission\(request, "sites\.manage"\)/, "POST legacy exige sites.manage");
+  contient(affectation, /exigerReauthentification\(request, authorization\.email\)/, "POST legacy exige le code personnel");
+  contient(affectation, /\/cms\/legacy-records\/assign/, "POST legacy appelle l'affectation MGS");
+  contient(affectation, /target_site_id/, "Le site cible est valide par le relais");
+  contient(affectation, /identifiantEnregistrementValide\(body\.record_id\)/, "L'identifiant d'enregistrement accepte les IDs texte bornes");
+  absent(affectation, /UUID\.test\(body\.record_id\)/, "Les IDs texte ne sont pas limites aux UUID");
 });
 
 test("les relais transmettent uniquement les contrats CMS admin de MGS", () => {
@@ -71,8 +85,19 @@ test("le panneau limite les modules aux capacites du serveur et signale les cas 
   contient(panneau, /\/cms\/publish/, "La publication utilise le relais prive");
   contient(panneau, /\/cms\/versions/, "L'historique utilise le relais prive");
   contient(panneau, /\/cms\/versions/, "La restauration utilise le relais prive");
+  contient(panneau, /\/cms\/legacy-records/, "Le classement historique passe par le relais prive");
+  contient(panneau, /target_site_id/, "Le classement exige un site cible explicite");
+  contient(panneau, /commande_items[\s\S]*faso_commande_items|faso_commande_items[\s\S]*commande_items/, "Les lignes Royal Shop et FasoMode suivent leur commande");
   contient(panneau, /Aperçu|Apercu/, "Le panneau permet l'apercu");
   absent(panneau, /dangerouslySetInnerHTML|MGS_SITE_(?:KEY|SECRET)|site_secret/, "Aucun HTML brut ni secret de site dans le panneau");
+});
+
+test("un modele ou un forfait a classifier bloque l'editeur sans toucher au contenu", () => {
+  contient(panneau, /PLAN_REQUIRED/, "Un forfait absent est un cas a revoir");
+  contient(panneau, /PLAN_INACTIVE/, "Un forfait inactif est un cas a revoir");
+  contient(panneau, /Le type de site ou les droits du forfait ne permettent pas de résoudre les capacités CMS/, "Le panneau explique pourquoi le CMS est bloque");
+  contient(panneau, /Aucun contenu n’a été modifié/, "Le panneau confirme que les donnees sont conservees");
+  contient(panneau, /if \(reviewRequired \|\| capabilities\?\.reviewRequired\)/, "L'editeur ne se monte pas si les capacites exigent une revue");
 });
 
 test("la reponse de provisionnement ne conserve que les champs necessaires et non sensibles", () => {
