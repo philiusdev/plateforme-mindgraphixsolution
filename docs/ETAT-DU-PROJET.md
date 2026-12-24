@@ -365,24 +365,20 @@ ensuite. Les secrets ne sont pas ici : ils sont dans les secrets GitHub et dans
 
 Les variables ci-dessous sont des noms uniquement. Les jetons et clés doivent rester côté serveur ; ne jamais les recopier dans ce document ni dans le dépôt.
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `NEXT_PUBLIC_SITE_URL`
-- `NEXT_PUBLIC_APP_ENV`
+- `MGS_API_URL`
+- `MGS_ACTIVITE_SECRET`
+- `CRON_SECRET`
 - `MGS_GITHUB_TOKEN`
 - `MGS_GITHUB_OWNER`
+- `MGS_GITHUB_TEMPLATE_REPO`
 - `MGS_VERCEL_TOKEN`
 - `MGS_VERCEL_TEAM_ID`
-- `SMTP_HOST`
-- `SMTP_PORT`
-- `SMTP_USER`
-- `SMTP_PASSWORD`
-- `SMTP_ADMIN_EMAIL`
-- `SMTP_SENDER_NAME`
-- `MGS_EMAIL_PROVIDER`
-- `MGS_EMAIL_LINKS_DIRECTS`
-- `RESEND_API_KEY`
+- `MGS_VERCEL_WEBHOOK_SECRET`
+- `MGS_COMPTES_FOURNISSEURS_CLE`
+- `MGS_SITE_RUNNER_HMAC_SECRET`
+- `MGS_CODE_AGENT_PROVIDER`
+- `MGS_CODE_AGENT_MODEL`
+- `MGS_CODE_AGENT_API_KEY`
 - `MGS_BILLING_PROVIDER`
 - `WAVE_API_KEY`
 - `WAVE_WEBHOOK_SECRET`
@@ -538,17 +534,8 @@ a accepté les URL Vercel pour le lancement provisoire ; l’absence de domaine
 personnalisé n’est donc pas un blocage de mise en service aujourd’hui. Elle
 laisse néanmoins ces améliorations pour plus tard :
 
-- Resend ne peut pas vérifier le domaine et reste inactif ;
 - les sites sont servis sur les hôtes Vercel, sans adresse personnalisée ;
-- le volume d’envoi reste soumis aux limites du compte Gmail, pas à celles
-  d’un fournisseur dédié.
-
-Après choix et enregistrement d’un domaine, vérifier :
-
-```bash
-bash scripts/verifier-dns-resend.sh mindgraphix.bf
-node scripts/configurer-resend.mjs
-```
+- les envois transactionnels passent par l’API MGS (Brevo).
 
 #### L'envoi d'emails fonctionne, et la cause de l'échec est corrigée
 
@@ -803,9 +790,8 @@ Restent en suspens, sans être des pannes :
 
 | Service             | Rôle                                                                     | Clé                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Supabase            | base commune, auth                                                       | `SUPABASE_ACCESS_TOKEN`                                                                             |
-| Gmail               | envoi d'email **en cours**, via le SMTP du projet                        | mot de passe d'application, dans les secrets                                                        |
-| Resend              | envoi d'email **cible**, en attente d'un domaine vérifié                 | `RESEND_API_KEY`                                                                                    |
+| API MGS (`mgs-vps`) | authentification, données, administration et envoi des e-mails           | secrets serveur dans `/srv/mgs/infra/.env`, absents de Vercel                                       |
+| Brevo               | envoi transactionnel via l'API MGS                                       | clé côté `mgs-vps`, absente de Vercel                                                               |
 | Vercel              | hébergement                                                              | lié par projet, pas de secret ici                                                                   |
 | Wave / Orange Money | facturation automatisée (code livré, **credentials absentes à ce jour**) | `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `ORANGE_MONEY_MERCHANT_KEY`, `ORANGE_MONEY_CLIENT_SECRET`, … |
 

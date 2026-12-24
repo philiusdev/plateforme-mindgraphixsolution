@@ -7,7 +7,7 @@ sites clients (`app/api/v1/`). Tout le projet est en français.
 ## Langue — accentuation
 
 Ce dépôt n'écrit pas les accents dans le code, contrairement aux trois dépôts
-clients. C'est vérifiable et volontaire : sur `supabase/migrations/` comme sur
+clients. C'est vérifiable et volontaire : sur les migrations comme sur
 `app/`, `lib/`, `scripts/`, les commentaires sont en français sans accents.
 
 ```sql
@@ -16,7 +16,7 @@ clients. C'est vérifiable et volontaire : sur `supabase/migrations/` comme sur
 ```
 
 ```ts
-/** Verifie que la sonde de sante et le dossier `supabase/migrations/` disent la
+/** Verifie que la sonde de sante et les migrations mgs-vps disent la
  *  meme chose. — scripts/verifier-migrations.mjs */
 ```
 
@@ -48,8 +48,8 @@ clients. C'est vérifiable et volontaire : sur `supabase/migrations/` comme sur
 - Constantes : `SCREAMING_SNAKE_CASE` (`ROLES_ADMINISTRATION`,
   `DERNIERE_MIGRATION_ATTENDUE`, `COLONNES_DEMANDE`, `DUREE_VALIDITE_PROBE_MS`).
 - Un module porte un docblock qui explique le problème résolu et son périmètre.
-  `scripts/verifier-migrations.mjs` et `supabase/migrations/202609290016_*.sql`
-  sont les références.
+  `scripts/verifier-migrations.mjs` et les migrations mgs-vps sont les
+  références.
 
 ## Les règles qui protègent le système
 
@@ -72,9 +72,9 @@ clients. C'est vérifiable et volontaire : sur `supabase/migrations/` comme sur
   vitrine. Les routes de facturation authentifient toujours le site mais
   conservent l'accès au paiement après suspension.
   Une troisième exception serait la route qui l'omit : elle serait alors publique.
-- **Les secrets ne sont pas des variables publiques.** `SUPABASE_SERVICE_ROLE_KEY`,
-  `WAVE_*`, `ORANGE_MONEY_*`, `CRON_SECRET`, `RESEND_API_KEY` se lisent côté
-  serveur, jamais dans un composant client ni dans un `NEXT_PUBLIC_`. Le
+- **Les secrets ne sont pas des variables publiques.** `WAVE_*`,
+  `ORANGE_MONEY_*`, `CRON_SECRET` se lisent côté serveur, jamais dans un
+  composant client ni dans un `NEXT_PUBLIC_`. Le
   `.env.example` est annoté et sert de référence : toute nouvelle variable y
   entre avec la ligne qui explique ce qu'elle fait.
 - **Une seule porte pour chaque décision.** rôle d'administration

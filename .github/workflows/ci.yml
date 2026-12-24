@@ -43,9 +43,7 @@ jobs:
       - run: node --experimental-strip-types --test "tests/*.test.mjs" "services/*.test.mjs" "services/site-runner/*.test.mjs"
       - run: npm run build
       # E2E de structure, apres le build pour que le serveur soit pret : aucune
-      # connexion reelle n'est tentee. Les placeholders ci-dessous ne sont pas
-      # des secrets — ils rendent la garde admin deterministe (401) sur un
-      # runner vierge sans .env. Les nouvelles specs (admin-sans-session,
+      # connexion reelle n'est tentee. Les nouvelles specs (admin-sans-session,
       # securite-headers, sante) couvrent : la racine et les raccourcis
       # d'onglets sans session (redirection /connexion), les URLs /sites,
       # /journal, /annonces, /facturation, /vitrine, /securite sans session
@@ -56,6 +54,3 @@ jobs:
       # PLAYWRIGHT_LOGIN_EMAIL / PLAYWRIGHT_LOGIN_PASSWORD ne sont pas
       # configures ; la branche master n'en depend donc pas.
       - run: npx playwright install --with-deps chromium && npm run test:e2e
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-cle-anonyme-pour-e2e

@@ -6,14 +6,29 @@ import { inventorierVariables } from "../lib/secret-inventory.ts";
 
 test("l'inventaire ne renvoie jamais de valeur d'environnement", () => {
   const variables = inventorierVariables({
-    SUPABASE_SERVICE_ROLE_KEY: "ne-pas-renvoyer",
-    NEXT_PUBLIC_SUPABASE_URL: "https://example.invalid",
+    CRON_SECRET: "ne-pas-renvoyer",
+    MGS_API_URL: "https://example.invalid",
   });
 
-  const serviceRole = variables.find((variable) => variable.nom === "SUPABASE_SERVICE_ROLE_KEY");
-  assert.equal(serviceRole?.configuree, true);
-  assert.equal("valeur" in (serviceRole ?? {}), false);
+  const secret = variables.find((variable) => variable.nom === "CRON_SECRET");
+  assert.equal(secret?.configuree, true);
+  assert.equal("valeur" in (secret ?? {}), false);
   assert.equal(variables.some((variable) => Object.values(variable).includes("ne-pas-renvoyer")), false);
+});
+
+test("l'inventaire ne declare plus les variables Supabase ni les anciens fournisseurs d'e-mail", () => {
+  const noms = inventorierVariables({}).map((variable) => variable.nom);
+  for (const nom of [
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "RESEND_API_KEY",
+    "MGS_EMAIL_FROM",
+    "SENDGRID_API_KEY",
+    "AUTH_EMAIL_PROVIDER",
+  ]) {
+    assert.equal(noms.includes(nom), false, nom);
+  }
 });
 
 // Variables lues par la console (`process.env` dans `app/` et `lib/`) mais
@@ -98,6 +113,6 @@ test("l'ecran du centre de securite accepte la source api_mgs sans valeur", asyn
   const composant = await readFile(new URL("../components/admin-securite.tsx", import.meta.url), "utf8");
 
   assert.match(composant, /"api_mgs"/);
-  assert.match(composant, /Côté API MGS · non vérifiée ici/);
+  assert.match(composant, /Côté MGS · non vérifiée ici/);
   assert.match(composant, /!\("valeur" in variable\)/);
 });

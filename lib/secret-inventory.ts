@@ -20,9 +20,6 @@ const VARIABLES: {
   nature: VariableInventoriee["nature"];
   source?: VariableInventoriee["source"];
 }[] = [
-  { nom: "NEXT_PUBLIC_SUPABASE_URL", service: "Supabase", nature: "publique" },
-  { nom: "NEXT_PUBLIC_SUPABASE_ANON_KEY", service: "Supabase", nature: "publique" },
-  { nom: "SUPABASE_SERVICE_ROLE_KEY", service: "Supabase", nature: "secret" },
   { nom: "MGS_AGENCY_SHOWCASE_URL", service: "Agence", nature: "configuration" },
   { nom: "MGS_PLATFORM_VERSION", service: "Plateforme", nature: "configuration" },
   { nom: "MGS_LATEST_TEMPLATE_VERSION", service: "Modèle de site", nature: "configuration", source: "inactive" },
@@ -53,10 +50,6 @@ const VARIABLES: {
   { nom: "ORANGE_MONEY_CHECKOUT_BASE_URL", service: "Orange Money", nature: "configuration" },
   { nom: "ORANGE_MONEY_CHECKOUT_PATH", service: "Orange Money", nature: "configuration" },
   { nom: "ORANGE_MONEY_DELAI_MS", service: "Orange Money", nature: "configuration" },
-  { nom: "RESEND_API_KEY", service: "Courriels", nature: "secret" },
-  { nom: "MGS_EMAIL_FROM", service: "Courriels", nature: "configuration" },
-  { nom: "SENDGRID_API_KEY", service: "GitHub Actions · courriels", nature: "secret", source: "github_actions" },
-  { nom: "AUTH_EMAIL_PROVIDER", service: "GitHub Actions · courriels", nature: "configuration", source: "github_actions" },
   { nom: "MGS_GITHUB_TOKEN", service: "GitHub", nature: "secret" },
   { nom: "MGS_GITHUB_OWNER", service: "GitHub", nature: "configuration" },
   { nom: "MGS_GITHUB_TEMPLATE_REPO", service: "GitHub", nature: "configuration" },

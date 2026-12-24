@@ -1,13 +1,14 @@
 # Opérations depuis le centre de contrôle
 
 Guide d'exploitation de tout ce qui se fait depuis la console MGS, sans ouvrir
-Vercel, GitHub ni Supabase. Les secrets ne figurent pas ici.
+Vercel, GitHub ni le VPS. Les secrets ne figurent pas ici.
 
 ## Principes non négociables
 
-1. **Aucun SQL n'est exécuté depuis le serveur de la console.** Les écritures
-   de schéma passent par des workflows protégés (`workflow_dispatch`, confirmation
-   manuelle explicite dans le formulaire GitHub), jamais par un `rpc` arbitraire.
+1. **Aucune opération de base de données depuis la console.** Le schéma, les
+   migrations et les sauvegardes vivent dans `mgs-vps` ; la console relaie
+   seulement l'état de la base via `/api/admin/development/base-de-donnees`.
+   Aucun SQL arbitraire n'est exécuté depuis Vercel.
 2. **Le code personnel** (phrase de sécurité, 8 caractères) est exigé par toutes
    les opérations qui modifient quelque chose ; un simple « oui » dans un modal
    n'accorde rien.
@@ -35,13 +36,11 @@ Vercel, GitHub ni Supabase. Les secrets ne figurent pas ici.
 
 ### Plateforme — panneau « Développement » → carte « Base de données de production »
 
-| Opération                      | Effet                                                                                 | Garde-fous                       | Permission          |
-| ------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------- | ------------------- |
-| Appliquer les migrations       | Lance `Base de donnees MGS` (`appliquer_migrations_production=true`)                  | code personnel ; saisie `migrer` | `production.deploy` |
-| Sauvegarde complète (snapshot) | Lance `Sauvegarde production` : `pg_dump` complet, artifact privé du dépôt (30 jours) | code personnel                   | `production.deploy` |
-
-L'état des derniers runs est affiché sur la carte (lien vers Actions), pour
-vérifier le résultat plutôt que faire confiance au clic.
+La console affiche l'état relayé par `mgs-vps`
+(`GET /api/admin/development/base-de-donnees` → `GET /v1/admin/development/base-de-donnees`).
+Les migrations, sauvegardes et restaurations s'exécutent côté `mgs-vps`
+(voir `mgs-vps/docs/runbook.md` et `mgs-vps/docs/sauvegardes.md`). La console
+n'expose ni lancement de migration, ni snapshot, ni restauration.
 
 ## Déroulés types
 
@@ -57,24 +56,13 @@ vérifier le résultat plutôt que faire confiance au clic.
 
 ### « J'ai fait une erreur sur la base »
 
-1. **Ne jamais** relancer les migrations à l'aveugle : les migrations sont
-   rejouables (idempotentes par construction), mais une migration cassée doit
-   être corrigée avant d'être réappliquée.
-2. S'il faut revenir en arrière : restaurer l'artifact de sauvegarde manuellement
-   **sur un projet Supabase séparé** (voir ci-dessous), comparer, puis planifier
-   la bascule. La console n'exécute pas de restauration automatique — une
-   restauration écrasant la production exige un cheval de paix humain supplémentaire.
+1. **Ne jamais** rejouer une migration à l'aveugle : corriger la migration dans
+   `mgs-vps` avant de la réappliquer.
+2. S'il faut revenir en arrière : suivre `mgs-vps/docs/sauvegardes.md` et
+   restaurer un dump dans une base temporaire sur le VPS avant toute bascule.
+   La console n'exécute ni migration ni restauration — une restauration de
+   production exige une intervention humaine sur le VPS.
 3. Journaliser l'incident (qui, quoi, quand).
-
-### « Restaurer un snapshot sur un projet séparé » (hors console, manuellement)
-
-```bash
-# 1. Télécharger l'artifact Actions → fichier sauvegarde-production.dump
-# 2. Créer un projet Supabase temporaire (région identique de préférence), puis :
-pg_restore --list sauvegarde-production.dump | head          # sanity check
-pg_restore -h db.<REF>.supabase.co -U postgres -d postgres --no-owner -v sauvegarde-production.dump
-# 3. Vérifier (counts, tables) puis basculer les secrets Vercel si besoin.
-```
 
 ### « Une PR est-elle prête à fusionner ? »
 
@@ -84,20 +72,20 @@ statuses de GitHub. Ne jamais fusionner une PR avec « CI échouée ».
 
 ## Commandes de contrôle
 
-- `GET /api/health` — sonde complète (base, migrations, RLS, boutiques).
-- **Actions → Base de donnees MGS** / **Actions → Sauvegarde production** —
-  suivre les runs déclenchés depuis la carte.
+- `GET /api/health` — sonde de la console (API MGS et base joignables).
+- `GET /v1/admin/development/base-de-donnees` — état de la base relayé par
+  `mgs-vps`.
+- Logs et migrations : `mgs-vps/docs/runbook.md` ; sauvegardes :
+  `mgs-vps/docs/sauvegardes.md`.
 - Journal d'audit (rôles autorisés) — chaque opération de la table ci-dessus y
   laisse une entrée (`site_redeploie_production`, `variable_env_*`,
   `domaine_projet_*`, `branche_developpement_supprimee`, `pull_request_fermee`,
-  `production_retablie_sur_deploiement`, `deploiement_annule`,
-  `migrations_production_lancees`, `sauvegarde_production_lancee`).
+  `production_retablie_sur_deploiement`, `deploiement_annule`).
 
 ## Limites connues (honnêteté)
 
 - Le `MGS_GITHUB_TOKEN` doit porter la portée `workflow` ; sinon le lancement
   d'un workflow depuis la carte renvoie un 403 explicite avec la marche à suivre.
-- Un artifact de sauvegarde contient TOUTES les données de production ; il
-  n'est lisible que par les personnes ayant accès au dépôt, et expire au bout
-  de 30 jours.
-- Une restauration de production n'est pas automatisée par conception.
+- Les sauvegardes de production sont gérées par `mgs-vps` (voir
+  `mgs-vps/docs/sauvegardes.md`) ; aucune n'est déclenchée ni restaurée depuis
+  la console.

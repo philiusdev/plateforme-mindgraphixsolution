@@ -1,46 +1,34 @@
 # Sauvegarde, restauration et procédure d'incident — MGS
 
-État réel au 2026-11-16. Ce document décrit ce qui existe **réellement** dans
-ce dépôt et dans la console ; il ne décrit pas un système idéal. Les éléments
-« à vérifier » exigent une action humaine avant utilisation.
+État réel au 2026-12-24. Ce document décrit ce qui existe **réellement** dans
+ce dépôt et dans la console ; il ne décrit pas un système idéal.
 
 ## Sauvegardes existantes
 
-| Mécanisme                                                                             | Où                                                                                            | Fréquence                                | Rétention                              | Statut                                                    |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------- | --------------------------------------------------------- |
-| Snapshot logique complet (`pg_dump`, format custom)                                   | workflow `.github/workflows/sauvegarde-production.yml` (« Sauvegarde production (snapshot) ») | À la demande, avec confirmation manuelle | 30 jours (artifact privé, dépôt privé) | Livré ; artifact téléchargeable par les lecteurs du dépôt |
-| Suppression de site : sauvegarde préalable des données + configuration (sans secrets) | table `site_deletion_backups`, bucket chiffré                                                 | À chaque suppression de site             | 30 jours                               | Livré (PR suspension/suppression)                         |
-| Artifact privé de la base                                                             | GitHub Actions                                                                                | Manuel                                   | 30 jours                               | Idem snapshot                                             |
-| Export des données client à la suppression                                            | idem `site_deletion_backups`                                                                  | À chaque suppression                     | 30 jours                               | Livré                                                     |
+La base de production est portée par `mgs-vps`. Les sauvegardes vivent sur le
+VPS : dump PostgreSQL nocturne à `03:00`, rôles/globales, empreintes SHA-256,
+rétention de 45 jours sur le VPS et copie hors site sur le PC de l'exploitant.
+Le détail, les commandes de vérification et les limites sont dans
+`mgs-vps/docs/sauvegardes.md`.
 
-Il n'existe **pas** de sauvegarde automatique planifiée de la base de
-production à ce jour. Les sauvegardes sont déclenchées à la demande. Cela
-doit être comblé par une planification du workflow (cron) décidée par
-l'exploitant.
+La console n'exécute **ni dump, ni migration, ni restauration**. Les
+sauvegardes préalables à la suppression d'un site sont gérées par l'API
+`mgs-vps`.
 
 ## Tester la restauration (procédure)
 
-À faire **au moins une fois par trimestre** (et après toute migration majeure) :
+À faire **au moins une fois par trimestre** (et après toute migration majeure),
+en suivant `mgs-vps/docs/sauvegardes.md` :
 
-1. Déclencher manuellement « Sauvegarde production » (onglet Actions, entrée
-   `confirmer: true`).
-2. Télécharger `sauvegarde-production.dump` (artifact, accès dépôt requis).
-3. Créer un projet Supabase **temporaire séparé** (région identique de
-   préférence), puis :
+1. Vérifier les derniers dumps et leurs empreintes sur le VPS / la copie locale.
+2. Restaurer un dump dans une base temporaire sur le VPS avec
+   `pg_restore --no-owner --exit-on-error`, sans toucher à la base de production.
+3. Comparer (tables, comptes clés, migrations à jour), vérifier `/health` de
+   l'API `mgs-vps`, puis supprimer la base temporaire.
+4. Journaliser le test.
 
-   ```bash
-   pg_restore --list sauvegarde-production.dump | head   # sanity check
-   pg_restore -h db.<REF_TEMP>.supabase.co -U postgres -d postgres \
-       --no-owner -v sauvegarde-production.dump
-   ```
-
-4. Comparer (nombre de lignes clés, RLS actives, migrations à jour,
-   `npm run migrations:verifier` sur la copie si possible).
-5. Détruire le projet temporaire.
-
-Note honnête : la console n'exécute **aucun** restore automatique ; une
-restauration écrasant la production exige une action humaine délibérée. C'est
-voulu.
+Une restauration écrasant la production exige une action humaine délibérée sur
+le VPS. C'est voulu.
 
 ## Procédure d'incident
 
@@ -70,19 +58,18 @@ voulu.
 
 Console : « Accès plateforme » / registre des administrateurs (rôle Propriétaire
 requis) → retirer ou désactiver le compte (enregistrement journalisé). Si la
-console est indisponible, la voie d'urgence est le dashboard Supabase
-(SQL Editor, rôles propriétaire) sur la table `platform_admins` : révoquer
-`is_enabled`/l'entrée du compte concerné. Toujours journaliser après coup.
+console est indisponible, intervenir dans la base PostgreSQL de `mgs-vps` (table
+`platform_admins`) selon `mgs-vps/docs/runbook.md` : révoquer l'entrée du
+compte concerné. Toujours journaliser après coup.
 
 ### 4) Couper tout accès à la console d'administration
 
 Par ordre de radicalité :
 
 1. **Avertissement sonde** : la sonde `/api/health` ne coupe pas l'accès.
-2. **Déconnexion globale** : invalider les sessions en changeant la clé de
-   signature des sessions admin (`MGS_SESSION_SECRET` ou équivalent selon
-   l'environnement réel) puis redéployer — toutes les sessions existantes
-   deviennent invalides ; chaque administrateur se reconnecte.
+2. **Déconnexion globale** : changer `MGS_ACTIVITE_SECRET` dans Vercel puis
+   redéployer — toutes les preuves d'activité existantes deviennent invalides ;
+   chaque administrateur se reconnecte.
 3. **Couper le projet** : Vercel → Settings → toggle production deployment
    off (les déploiements échouent à démarrer). La vitrine publique n'est pas
    concernée (site vitrine séparé ou conserve son propre projet).

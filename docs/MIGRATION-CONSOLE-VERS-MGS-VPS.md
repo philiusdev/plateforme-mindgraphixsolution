@@ -7,6 +7,11 @@ Date : 28 novembre 2026. Décision de fond : `docs/vps-only-roadmap.md` (26/11) 
 Ce document ne remplace pas la feuille de route : il mesure l'écart, pour que
 personne ne croie la migration plus avancée qu'elle ne l'est.
 
+> Mise à jour du 24 décembre 2026 : la migration est terminée côté console
+> (routes `/api/admin/*` et `/api/auth/*` relayées vers `mgs-vps`). Les sections
+> datées ci-dessous conservent l'historique de la bascule ; voir
+> [`DEPLOIEMENT-ET-SECRETS.md`](DEPLOIEMENT-ET-SECRETS.md) pour l'état courant.
+
 ## Mesure du couplage (28/11)
 
 | Emplacement | `.from()` | `.rpc()` | `.channel()` |
@@ -95,8 +100,8 @@ redéployée.
 
 La console relaie `/api/auth/*` vers l'API : le navigateur ne parle jamais au
 sous-domaine de l'API, donc pas de cookie tiers. `MGS_API_URL` et
-`MGS_ACTIVITE_SECRET` sont documentés dans `.env.example` ; le repli sur
-`SUPABASE_SERVICE_ROLE_KEY` pour la preuve d'activité reste temporaire.
+`MGS_ACTIVITE_SECRET` sont documentés dans `.env.example` ; l'ancien repli sur
+`SUPABASE_SERVICE_ROLE_KEY` a été retiré.
 
 ### Vérifications locales
 
@@ -128,8 +133,7 @@ zéro ligne temporaire après nettoyage. Détail dans
 
 ### Ce qui reste avant de déployer la console
 
-1. Un fournisseur e-mail réel (`RESEND_API_KEY` ou `SMTP_*`) dans
-   `/srv/mgs/infra/.env`.
+1. Un fournisseur e-mail actif dans `/srv/mgs/infra/.env` (Brevo, côté `mgs-vps`).
 2. `MGS_API_URL` et `MGS_ACTIVITE_SECRET` dans l'environnement Vercel.
 3. Un accompagnement TOTP pour chaque administrateur réel : sans enrôlement,
    les routes admin répondent `403 DOUBLE_AUTHENTIFICATION_REQUISE`.
