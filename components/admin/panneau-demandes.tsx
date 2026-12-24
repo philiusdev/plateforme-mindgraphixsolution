@@ -690,7 +690,7 @@ export function PanneauDemandes({
     confirmer({
       titre: archive ? `Archiver la demande de ${devis.name} ?` : `Restaurer la demande de ${devis.name} ?`,
       description: archive
-        ? "La demande sera masquée de la file active, sans être supprimée. Vous pourrez la restaurer depuis les demandes archivées."
+        ? "La demande sera masquée de la file active, sans la supprimer ni désactiver le site client. Vous pourrez la restaurer depuis les demandes archivées."
         : "La demande réapparaîtra dans la file active, sans modifier son statut ni son historique.",
       libelleConfirmer: archive ? "Archiver la demande" : "Restaurer la demande",
       ton: "neutre",

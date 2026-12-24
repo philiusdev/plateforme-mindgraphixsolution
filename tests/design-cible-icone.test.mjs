@@ -20,6 +20,10 @@ const cssGlobal = readFileSync(
   new URL("../app/globals.css", import.meta.url),
   "utf8",
 );
+const cssConsole = readFileSync(
+  new URL("../app/console.css", import.meta.url),
+  "utf8",
+);
 const menuOptions = readFileSync(
   new URL("../components/admin/menu-options.module.css", import.meta.url),
   "utf8",
@@ -99,9 +103,10 @@ test("les boutons icônes partagés de la console restent à 44 px", () => {
   assert.match(vues, /\.bouton\s*\{[^}]*height:\s*var\(--cible-tactile\)/);
   assert.match(vues, /\.supprimer\s*\{[^}]*min-width:\s*var\(--cible-tactile\)/);
   assert.match(vues, /\.supprimer\s*\{[^}]*min-height:\s*var\(--cible-tactile\)/);
-  // Fermeture des bandeaux/toasts et effacement du champ de recherche.
-  assert.match(cssGlobal, /\.ui-bandeau-fermer\s*\{[^}]*width:\s*var\(--cible-tactile\)/);
-  assert.match(cssGlobal, /\.ui-recherche-effacer\s*\{[^}]*width:\s*var\(--cible-tactile\)/);
+  // Fermeture des bandeaux/toasts et effacement du champ de recherche :
+  // regles du tableau de bord authentifie, donc dans app/console.css.
+  assert.match(cssConsole, /\.ui-bandeau-fermer\s*\{[^}]*width:\s*var\(--cible-tactile\)/);
+  assert.match(cssConsole, /\.ui-recherche-effacer\s*\{[^}]*width:\s*var\(--cible-tactile\)/);
   // Fleches de pagination (glyphicones), pas les numeros textuels.
-  assert.match(cssGlobal, /\.ui-pagination-btn--fleche\s*\{[^}]*min-width:\s*var\(--cible-tactile\)/);
+  assert.match(cssConsole, /\.ui-pagination-btn--fleche\s*\{[^}]*min-width:\s*var\(--cible-tactile\)/);
 });
