@@ -640,6 +640,9 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
 }
 .ui-boite {
   width: min(100%, 460px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid; gap: 10px;
   padding: 22px 20px;
   border: 1px solid var(--line-fort); border-radius: var(--rayon-lg);
@@ -662,6 +665,12 @@ td small, .tenant-row small { display: block; margin-top: 5px; color: var(--mute
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  body:has(main.dashboard) .ui-toast-region {
+    bottom: calc(var(--console-degagement-barre-basse) + env(safe-area-inset-bottom) + 16px);
+  }
 }
 
 /* ---------- Statistique ---------- */

@@ -169,6 +169,16 @@ export async function fetchAvecReauthentification(
         },
       });
     }
+    if (reponse.status === 403 && await lireCodeReponse(reponse) === "SESSION_NON_FRAICHE") {
+      // La fraîcheur est perdue : aucune nouvelle demande de code ne doit relancer l’action.
+      return new Response(JSON.stringify({ error: MESSAGE_SESSION_EXPIREE, code: "SESSION_NON_FRAICHE" }), {
+        status: 403,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store, private",
+        },
+      });
+    }
     if (reponse.status !== 428) return reponse;
 
     const code = await lireCodeReponse(reponse);

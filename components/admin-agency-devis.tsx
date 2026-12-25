@@ -19,7 +19,9 @@ import {
   Squelette,
   TableauDonnees,
   Bouton,
+  SelecteurModeAffichage,
   type ColonneTableau,
+  type ModeAffichage,
   type Ton,
 } from "@/components/ui";
 import { LIBELLE_PRIX_DEVIS } from "@/lib/agency-shared-contract";
@@ -192,6 +194,41 @@ function jour(valeur: string | null): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date);
 }
 
+function ApercuSignatureContrat({ contrat }: { contrat: Contrat }) {
+  const [signatureVisible, setSignatureVisible] = useState(false);
+  const [signatureIndisponible, setSignatureIndisponible] = useState(false);
+
+  if (!contrat.signed_at) return null;
+
+  return (
+    <div className={styles.signature}>
+      <Bouton
+        type="button"
+        variante="secondary"
+        aria-expanded={signatureVisible}
+        onClick={() => setSignatureVisible(!signatureVisible)}
+      >
+        {signatureVisible ? "Masquer la signature" : "Afficher la signature"}
+      </Bouton>
+      {signatureVisible ? (
+        signatureIndisponible ? (
+          <p className="muted" role="status">La signature est momentanément indisponible.</p>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- Le flux prive reste sur le relais same-origin, sans optimiseur.
+          <img
+            className={styles.signatureImage}
+            src={`/api/admin/agency/contrats/${encodeURIComponent(contrat.id)}/signature`}
+            alt={`Signature du contrat ${contrat.number}`}
+            loading="lazy"
+            decoding="async"
+            onError={() => setSignatureIndisponible(true)}
+          />
+        )
+      ) : null}
+    </div>
+  );
+}
+
 export function AdminAgencyDevis({
   peutGerer = true,
   peutFacturer = true,
@@ -215,6 +252,7 @@ export function AdminAgencyDevis({
   /** Faux = suivi de dossier en lecture seule : la route de suivi exige `dossier_tracking.manage`. */
   peutGererSuivi?: boolean;
 } = {}) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [devis, setDevis] = useState<Devis[] | null>(null);
   const [page, setPage] = useState(1);
   const [taille, setTaille] = useState(TAILLE_DEFAUT);
@@ -371,9 +409,12 @@ export function AdminAgencyDevis({
       titre="Devis, contrats et factures"
       description="Suivi commercial de l’agence : chaque devis chiffré devient un contrat, puis une facture."
       actions={
-        <Bouton variante="secondary" type="button" onClick={reessayer} chargement={chargement}>
-          {chargement ? "Actualisation…" : "Actualiser"}
-        </Bouton>
+        <>
+          <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
+          <Bouton variante="secondary" type="button" onClick={reessayer} chargement={chargement}>
+            {chargement ? "Actualisation…" : "Actualiser"}
+          </Bouton>
+        </>
       }
     >
       <FileMessages messages={messages} onEffacer={retirer} />
@@ -414,7 +455,7 @@ export function AdminAgencyDevis({
         )
       ) : (
         <SuiviDossiers type="quote" ids={devis.map((ligne) => ligne.id)}>
-          <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} cartesToujours carteMobile={{ titre: (l) => l.number, colonnes: ["status", "total", "validite", "actions"] }} />
+          <TableauDonnees colonnes={colonnes} lignes={devis} cleLigne={(l) => l.id} modeAffichage={modeAffichage} carteMobile={{ titre: (l) => l.number, colonnes: ["status", "total", "validite", "actions"] }} />
           <Pagination
             page={pagination.page}
             pages={pagination.pages}
@@ -1011,6 +1052,7 @@ function DevisDetail({
               <p className={styles.carteLigne}>
                 Signé par {contrat.signed_by_name} le {jour(contrat.signed_at)}.
               </p>
+              <ApercuSignatureContrat key={contrat.id} contrat={contrat} />
               <SelecteurSuivi id={contrat.id} libelle={`le contrat ${contrat.number}`} lectureSeule={!peutGererSuivi} />
             </div>
           </SuiviDossiers>

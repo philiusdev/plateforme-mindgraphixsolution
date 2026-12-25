@@ -21,7 +21,7 @@
  *     retire rien.
  */
 
-import { Badge, Bouton, EtatVide, Pagination, Squelette, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { Badge, Bouton, EtatVide, Pagination, Squelette, SelecteurModeAffichage, TableauDonnees, type ColonneTableau, type ModeAffichage } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "../admin-dashboard.module.css";
@@ -97,6 +97,7 @@ export function PanneauAdmins({
   // La saisie de nomination vit ici, et non dans l'ecran : elle est par espace,
   // et un dictionnaire d'adresses dans le composant parent ferait porter a tout
   // l'ecran un etat qui n'a de sens que dans ce panneau.
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("liste");
   const [saisies, setSaisies] = useState<Record<string, string>>({});
   const [droits, setDroits] = useState<Record<string, Droit>>({});
   const [espaceSelectionne, setEspaceSelectionne] = useState<string | null>(null);
@@ -361,6 +362,7 @@ export function PanneauAdmins({
             }}
             placeholder="Nom ou identifiant de l’espace…"
           />
+          <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
 
           {chargement ? (
             <Squelette lignes={6} colonnes={4} />
@@ -370,6 +372,7 @@ export function PanneauAdmins({
               lignes={espaces}
               cleLigne={(espace) => espace.id}
               resume="espaces"
+              modeAffichage={modeAffichage}
               // Sur mobile, la colonne « Gestion » sortait du cadre : le seul
               // geste de la ligne demandait un defilement horizontal.
               carteMobile={{ titre: (espace) => espace.name, colonnes: ["etat", "gestion"] }}>

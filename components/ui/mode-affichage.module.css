@@ -1,0 +1,11 @@
+.selecteur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.option[aria-pressed="true"] {
+  border-color: var(--line-fort);
+  color: var(--primary);
+  background: var(--surface-2);
+}

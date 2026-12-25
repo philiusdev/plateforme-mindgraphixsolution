@@ -9,8 +9,10 @@ import {
   EtatVide,
   Pagination,
   Squelette,
+  SelecteurModeAffichage,
   TableauDonnees,
   type ColonneTableau,
+  type ModeAffichage,
 } from "@/components/ui";
 
 import styles from "./admin-journal.module.css";
@@ -512,6 +514,7 @@ export function AdminJournal({
   /** Compteur du bouton « Actualiser » global : en dependance, il relit la route comme `tentative`. */
   relecture?: number;
 } = {}) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [saisies, setSaisies] = useState<Filtres>(FILTRES_VIDES);
   const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES);
   const [page, setPage] = useState(1);
@@ -922,13 +925,16 @@ export function AdminJournal({
         titre="Entrées du journal"
         description="Chaque ligne dit l’action, son auteur et ce qui a changé. Le détail complet s’ouvre dans un tiroir, sans déplacer l’historique."
         actions={
-          <button
-            type="button"
-            className="ui-bouton-fantome"
-            disabled={chargement || Boolean(erreurCourante) || !entrees.length || !aJour}
-            onClick={exporterJournal}>
-            Exporter en CSV ({aJour ? entrees.length : 0})
-          </button>
+          <>
+            <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
+            <button
+              type="button"
+              className="ui-bouton-fantome"
+              disabled={chargement || Boolean(erreurCourante) || !entrees.length || !aJour}
+              onClick={exporterJournal}>
+              Exporter en CSV ({aJour ? entrees.length : 0})
+            </button>
+          </>
         }>
 
       {erreurCourante ? (
@@ -959,7 +965,7 @@ export function AdminJournal({
             lignes={entrees}
             cleLigne={(entree) => String(entree.id)}
             resume={`entrées du journal d’administration, page ${pagination.page}`}
-            cartesToujours
+            modeAffichage={modeAffichage}
             carteMobile={{
               titre: (entree) => `${libelleActionEntree(entree)} · ${entree.acteur}`,
               colonnes: ["quand", "changement", "detail"],

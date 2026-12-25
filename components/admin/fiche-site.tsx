@@ -1712,7 +1712,7 @@ export function FicheSite({
 
                   <article className={styles.integration}>
                     <header className={styles.integrationEntete}>
-                      <h4>Supabase</h4>
+                      <h4>Base MGS partagée</h4>
                       <Badge ton={tonSupabase(supabase, null)}>{libelleSupabase(supabase, null)}</Badge>
                     </header>
                     {supabase?.error && supabase.configured ? <p className="muted">{supabase.error}</p> : null}
@@ -1732,7 +1732,7 @@ export function FicheSite({
                       </>
                     ) : (
                       <p className="muted">
-                        {supabase?.error ?? "Le projet Supabase partagé n’est pas configuré."}
+                        {supabase?.error ?? "La base MGS partagée n’est pas configurée."}
                       </p>
                     )}
                   </article>

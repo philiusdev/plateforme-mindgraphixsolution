@@ -12,6 +12,7 @@ const ROUTES = new Map([
   ["../app/api/admin/agency/devis/route.ts", /\/v1\/admin\/agency\/devis/],
   ["../app/api/admin/agency/devis/[id]/route.ts", /\/v1\/admin\/agency\/devis\/\$\{encodeURIComponent\(id\)\}/],
   ["../app/api/admin/agency/contrats/[id]/facture/route.ts", /\/v1\/admin\/agency\/contrats\/\$\{encodeURIComponent\(id\)\}\/facture/],
+  ["../app/api/admin/agency/contrats/[id]/signature/route.ts", /\/v1\/admin\/agency\/contrats\/\$\{encodeURIComponent\(id\)\}\/signature/],
   ["../app/api/admin/agency/factures/[id]/route.ts", /\/v1\/admin\/agency\/factures\/\$\{encodeURIComponent\(id\)\}/],
 ]);
 

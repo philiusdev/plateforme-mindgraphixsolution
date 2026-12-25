@@ -133,6 +133,35 @@
   list-style: none;
 }
 
+.grilleClients {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--espace-3);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.grilleClients .ligneClient {
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-content: start;
+  height: 100%;
+  border: 1px solid var(--console-bord);
+  border-radius: 16px;
+  background: var(--console-surface);
+  box-shadow: var(--console-ombre);
+}
+
+.grilleClients .activite {
+  grid-column: 2;
+  justify-items: start;
+  text-align: left;
+}
+
+.grilleClients li:last-child .ligneClient {
+  border-bottom: 1px solid var(--console-bord);
+}
+
 .ligneClient {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;

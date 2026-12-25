@@ -19,25 +19,25 @@ test("ui-tableau : une bascule permanente cartes, sans palier de largeur", () =>
   assert.match(consoleCss, /\.ui-tableau--cartes-toujours > \.ui-card-list \{\s*\n\s*display: grid;/);
 });
 
-test("argent : factures impayees et abonnements en cartes a toutes les largeurs", () => {
+test("argent : factures impayees et abonnements offrent Liste/Grille", () => {
   const billing = lire("components/admin-billing.tsx");
-  assert.equal((billing.match(/cartesToujours/g) ?? []).length, 2);
+  assert.equal((billing.match(/<SelecteurModeAffichage/g) ?? []).length, 2);
   // Le rendu carteMobile existant (colonnes choisies) est conserve tel quel.
   assert.match(billing, /carteMobile=\{\{ titre: \(f\) => f\.number, colonnes: \["espace", "emise", "echeance", "statut", "montant", "actions"\] \}\}/);
 });
 
-test("devis : la liste passe en cartes, les lignes du detail restent un tableau", () => {
+test("devis : la liste offre Liste/Grille, les lignes du detail restent un tableau", () => {
   const devis = lire("components/admin-agency-devis.tsx");
-  assert.equal((devis.match(/cartesToujours/g) ?? []).length, 1);
+  assert.equal((devis.match(/<SelecteurModeAffichage/g) ?? []).length, 1);
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number, colonnes: \["status", "total", "validite", "actions"\] \}\}/);
   // Lignes du detail en cartes mobiles : le libelle est le titre de la carte,
   // il n'est donc plus repete en champ ; les colonnes chiffrees suivent.
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.label, colonnes: colonnesLignes\.map\(\(c\) => c\.cle\)\.filter\(\(cle\) => cle !== "label"\) \}\}/);
 });
 
-test("registre et journal : listes en cartes a toutes les largeurs", () => {
-  assert.equal((lire("components/admin-registre.tsx").match(/cartesToujours/g) ?? []).length, 1);
-  assert.equal((lire("components/admin-journal.tsx").match(/cartesToujours/g) ?? []).length, 1);
+test("registre et journal : listes offrent Liste/Grille", () => {
+  assert.equal((lire("components/admin-registre.tsx").match(/<SelecteurModeAffichage/g) ?? []).length, 1);
+  assert.equal((lire("components/admin-journal.tsx").match(/<SelecteurModeAffichage/g) ?? []).length, 1);
 });
 
 test("cartes sobres : matiere vitrine, jetons globaux alignes sur la vitrine par le lot shell", () => {
@@ -63,11 +63,11 @@ test("cartes sobres : matiere vitrine, jetons globaux alignes sur la vitrine par
 test("securite et sessions : listes sobres sur le meme patron, textes conserves", () => {
   const securite = lire("components/admin-securite.tsx");
   assert.doesNotMatch(securite, /<table/);
-  assert.ok((securite.match(/cartesToujours/g) ?? []).length >= 3);
+  assert.ok((securite.match(/<SelecteurModeAffichage/g) ?? []).length >= 3);
   assert.match(securite, /Présente sur ce serveur/);
   assert.match(securite, /Fin ou remplacement/);
   const sessions = lire("components/admin/vue-sessions.tsx");
   assert.doesNotMatch(sessions, /<table/);
-  assert.match(sessions, /cartesToujours/);
+  assert.match(sessions, /SelecteurModeAffichage/);
   assert.match(sessions, /Révoquer la session/);
 });

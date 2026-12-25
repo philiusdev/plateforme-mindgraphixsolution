@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge, Bouton, ChargementConsole, EtatVide, TableauDonnees } from "@/components/ui";
+import { Badge, Bouton, ChargementConsole, EtatVide, SelecteurModeAffichage, TableauDonnees, type ModeAffichage } from "@/components/ui";
 
 import { Horodatage } from "./affichage";
 import {
@@ -57,6 +57,7 @@ export function VueSessions({
   confirmer?: (demande: DemandeConfirmation) => void;
   relecture?: number;
 }) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [sessions, setSessions] = useState<SessionConsole[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
@@ -145,13 +146,16 @@ export function VueSessions({
       titre="Sessions actives"
       description="Les connexions ouvertes à la console. Révoquer une session déconnecte immédiatement cet appareil ; votre session actuelle ne peut pas être révoquée depuis cette vue."
       actions={
-        <Bouton
-          type="button"
-          variante="secondary"
-          onClick={() => setTentative((valeur) => valeur + 1)}
-          desactive={chargement}>
-          Actualiser
-        </Bouton>
+        <>
+          <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
+          <Bouton
+            type="button"
+            variante="secondary"
+            onClick={() => setTentative((valeur) => valeur + 1)}
+            desactive={chargement}>
+            Actualiser
+          </Bouton>
+        </>
       }>
       {erreur ? (
         <div className="notice warning" role="alert">
@@ -179,7 +183,7 @@ export function VueSessions({
 
       {sessions && sessions.length > 0 ? (
         <TableauDonnees
-          cartesToujours
+          modeAffichage={modeAffichage}
           carteMobile={{ titre: (session) => valeurTexte(session.email) }}
           resume="Sessions actives de la console"
           cleLigne={(session) => session.id}

@@ -12,7 +12,9 @@ import {
   FileMessages,
   Squelette,
   TableauDonnees,
+  SelecteurModeAffichage,
   type ColonneTableau,
+  type ModeAffichage,
   type MessageBandeau,
   type Ton,
 } from "@/components/ui";
@@ -231,6 +233,7 @@ export function AdminRegistre({
   relecture?: number;
 } = {}) {
   const router = useRouter();
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [registre, setRegistre] = useState<Registre | null>(null);
   const [chargement, setChargement] = useState(true);
   const [messages, setMessages] = useState<MessageBandeau[]>([]);
@@ -959,6 +962,7 @@ export function AdminRegistre({
           onClick={exporterRegistre}>
           Exporter les résultats CSV ({administrateursFiltres.length})
         </button>
+        <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
       </BarreFiltres>
 
       {chargement && !registre ? (
@@ -968,7 +972,7 @@ export function AdminRegistre({
           colonnes={colonnes}
           lignes={administrateursFiltres}
           cleLigne={(administrateur) => administrateur.email}
-          cartesToujours
+          modeAffichage={modeAffichage}
           carteMobile={{ titre: (administrateur) => administrateur.email }}
           resume="comptes inscrits au registre des administrateurs">
           <EtatVide

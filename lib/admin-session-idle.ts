@@ -17,8 +17,8 @@ import {
  * suffirait de recharger la page pour repartir. La preuve d'activite doit etre
  * cote serveur, et elle ne peut pas etre un simple horodatage : un attaquant
  * qui detient les cookies la reecrirait. Le cookie porte donc un horodatage
- * signe par HMAC, avec la cle de service comme secret, et l'adresse connectee
- * dans la charge — un cookie d'une autre adresse ne vaut rien.
+ * signe par HMAC avec le secret dedie `MGS_ACTIVITE_SECRET`, et l'adresse
+ * connectee dans la charge — un cookie d'une autre adresse ne vaut rien.
  *
  * Le cookie est rafraichi par la garde (`requirePlatformAdmin`) a chaque appel
  * autorise, et pose par `/api/admin/session` apres une verification reussie.
@@ -50,14 +50,7 @@ export const DUREE_SESSION_MAX_SECONDES = DUREE_SESSION_MAX_MINUTES * 60;
 const TOLERANCE_HORLOGE_MS = 60 * 1000;
 
 function cleSignature(): string | null {
-  // Secret dedie a la preuve d'activite. Le repli sur la cle de service
-  // Supabase garde les sessions deja ouvertes valides pendant la bascule ;
-  // il disparaitra avec le dernier appel Supabase de la console.
-  return (
-    process.env.MGS_ACTIVITE_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    null
-  );
+  return process.env.MGS_ACTIVITE_SECRET?.trim() || null;
 }
 
 function signer(valeur: string, cle: string): string {

@@ -24,6 +24,8 @@ test("le navigateur reconnait le code, demande confirmation puis rejoue la reque
   assert.match(client, /CODE_PHRASE_SECURITE_A_CONFIGURER/);
   assert.match(client, /\/api\/admin\/security-phrase/);
   assert.match(client, /encoderPhraseSecurite/);
+  assert.match(client, /tentative < 4/);
+  assert.match(client, /SESSION_NON_FRAICHE/);
   assert.doesNotMatch(client, /TOTP|authenticator|six chiffres/);
 });
 

@@ -8,6 +8,8 @@
 
 export { TableauDonnees } from "./tableau";
 export type { ColonneTableau, Ton } from "./tableau";
+export { SelecteurModeAffichage } from "./mode-affichage";
+export type { ModeAffichage } from "./mode-affichage";
 
 export { Pagination } from "./pagination";
 export { ChampRecherche } from "./recherche";

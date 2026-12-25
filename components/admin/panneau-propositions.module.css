@@ -100,6 +100,16 @@ textarea.controle {
   min-width: 0;
 }
 
+.cartes[data-mode="liste"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-top: 1px solid var(--console-bord);
+}
+
+.cartes[data-mode="liste"] > li {
+  border-bottom: 1px solid var(--console-bord);
+}
+
 .carte {
   display: grid;
   gap: var(--espace-2);
@@ -115,6 +125,25 @@ textarea.controle {
 
 .carte:hover {
   border-color: var(--line-fort);
+}
+
+.cartes[data-mode="liste"] .carte {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--espace-2) var(--espace-4);
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cartes[data-mode="liste"] .detail {
+  grid-column: 1 / -1;
+}
+
+.cartes[data-mode="liste"] .titreBouton {
+  width: 100%;
 }
 
 .carteEntete {

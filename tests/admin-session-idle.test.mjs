@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -21,11 +22,13 @@ const lire = (chemin) => readFile(new URL(chemin, import.meta.url), "utf8");
 
 const CLE = "cle-de-test-pour-la-signature-d-activite";
 
-function avecCle(fn) {
+function avecSecretsActivite(mgs, supabase, fn) {
   const ancienne = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const dediee = process.env.MGS_ACTIVITE_SECRET;
-  delete process.env.MGS_ACTIVITE_SECRET;
-  process.env.SUPABASE_SERVICE_ROLE_KEY = CLE;
+  if (mgs === undefined) delete process.env.MGS_ACTIVITE_SECRET;
+  else process.env.MGS_ACTIVITE_SECRET = mgs;
+  if (supabase === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  else process.env.SUPABASE_SERVICE_ROLE_KEY = supabase;
   try {
     return fn();
   } finally {
@@ -35,6 +38,36 @@ function avecCle(fn) {
     else process.env.MGS_ACTIVITE_SECRET = dediee;
   }
 }
+
+function avecCle(fn) {
+  return avecSecretsActivite(CLE, undefined, fn);
+}
+
+test("seul MGS_ACTIVITE_SECRET signe et valide les preuves d'activite", () => {
+  const maintenant = Date.now();
+  const email = "admin@example.com";
+  const charge = `${maintenant}.${maintenant}.${email}`;
+  const emailEncode = Buffer.from(`${email}|${maintenant}`, "utf8").toString("base64url");
+  const anciennePreuve = `${maintenant}.${emailEncode}.${createHmac("sha256", "ancienne-cle")
+    .update(charge)
+    .digest("hex")}`;
+
+  avecSecretsActivite(CLE, "ancienne-cle", () => {
+    const preuveMgs = valeurActivite(email, maintenant);
+    assert.ok(preuveMgs);
+    assert.equal(activiteRecente(preuveMgs, email, maintenant), true);
+
+    delete process.env.MGS_ACTIVITE_SECRET;
+    assert.equal(valeurActivite(email, maintenant), null);
+    assert.equal(activiteRecente(preuveMgs, email, maintenant), false);
+    assert.equal(activiteRecente(anciennePreuve, email, maintenant), false);
+  });
+
+  avecSecretsActivite(undefined, "ancienne-cle", () => {
+    assert.equal(valeurActivite(email, maintenant), null);
+    assert.equal(activiteRecente(anciennePreuve, email, maintenant), false);
+  });
+});
 
 test("une preuve d'activite est signee, bornee et liee a l'adresse", () => {
   avecCle(() => {

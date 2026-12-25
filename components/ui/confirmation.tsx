@@ -58,6 +58,7 @@ export function Confirmation({
   const idMotif = useId();
   const idCommentaire = useId();
   const refBoite = useRef<HTMLDivElement>(null);
+  const confirmationPrise = useRef(false);
   const [etatOptions, setEtatOptions] = useState<{
     demande: typeof options;
     valeurs: Record<string, boolean>;
@@ -95,12 +96,25 @@ export function Confirmation({
   // Le declencheur est capture a l'ouverture, pas fourni par le parent : il
   // n'existe pas encore quand le composant est monte.
   useEffect(() => {
-    if (!ouvert) return;
+    if (!ouvert) {
+      confirmationPrise.current = false;
+      return;
+    }
+    confirmationPrise.current = false;
     const declencheur = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const boite = refBoite.current;
     boite?.focus();
     return () => {
       if (declencheur && document.contains(declencheur)) declencheur.focus();
+    };
+  }, [ouvert]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    const overflowPrecedent = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflowPrecedent;
     };
   }, [ouvert]);
 
@@ -250,7 +264,11 @@ export function Confirmation({
           <button
             type="button"
             className={ton === "rouge" ? "ui-bouton-danger" : "ui-bouton"}
-            onClick={() => onConfirmer(valeursOptions, motif || undefined, commentaireActif || undefined)}
+            onClick={() => {
+              if (confirmationPrise.current) return;
+              confirmationPrise.current = true;
+              onConfirmer(valeursOptions, motif || undefined, commentaireActif || undefined);
+            }}
             disabled={
               enCours
               || (saisieRequise !== undefined && saisie !== saisieRequise.valeur)

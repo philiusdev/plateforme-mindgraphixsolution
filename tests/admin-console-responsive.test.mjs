@@ -36,6 +36,7 @@ test("la barre basse fermee repartit ses groupes a parts egales, feuille ouverte
 
 test("les tableaux de devis d'agence utilisent le rendu cartes mobiles existant", () => {
   const devis = lire("components/admin-agency-devis.tsx");
+  assert.equal((devis.match(/<SelecteurModeAffichage/g) ?? []).length, 1);
   // Liste en cartes permanentes : le numero est le titre de la carte, il
   // n'est donc plus repete en champ (meme patron que les factures impayees).
   assert.match(devis, /carteMobile=\{\{ titre: \(l\) => l\.number, colonnes: \["status", "total", "validite", "actions"\] \}\}/);
@@ -62,8 +63,8 @@ test("securite et sessions : cartes sobres a toutes les largeurs, propositions e
   }
   assert.doesNotMatch(securite, /<table/);
   assert.doesNotMatch(sessions, /<table/);
-  assert.match(securite, /cartesToujours/);
-  assert.match(sessions, /cartesToujours/);
+  assert.match(securite, /SelecteurModeAffichage/);
+  assert.match(sessions, /SelecteurModeAffichage/);
   // Les propositions sont des cartes a tous les formats : categorie et statut
   // restent visibles dans l'en-tete de carte, sans tableau ni data-label.
   assert.match(propositions, /className=\{styles\.cartes\}/);

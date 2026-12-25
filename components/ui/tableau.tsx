@@ -2,6 +2,8 @@
 
 import type { ReactElement, ReactNode } from "react";
 
+import type { ModeAffichage } from "./mode-affichage";
+
 /**
  * Tableau de donnees de la console, generique sur sa ligne.
  *
@@ -57,6 +59,7 @@ export function TableauDonnees<Ligne>({
   resume,
   carteMobile,
   cartesToujours = false,
+  modeAffichage,
   children,
 }: {
   colonnes: ColonneTableau<Ligne>[];
@@ -71,12 +74,22 @@ export function TableauDonnees<Ligne>({
    *  (memes rendus, memes handlers) mais n'est jamais montre ; c'est la
    *  liste de cartes du meme patron qui s'affiche, desktop compris. */
   cartesToujours?: boolean;
+  modeAffichage?: ModeAffichage;
   children?: ReactNode; // rendu quand lignes.length === 0
 }): ReactElement {
   const compte = `${lignes.length} ligne${lignes.length === 1 ? "" : "s"} affichée${lignes.length === 1 ? "" : "s"}.`;
+  const classesPresentation =
+    modeAffichage === undefined
+      ? `${carteMobile ? " ui-tableau--cartes" : ""}${cartesToujours ? " ui-tableau--cartes-toujours" : ""}`
+      : modeAffichage === "grille"
+        ? " ui-tableau--cartes-toujours"
+        : carteMobile
+          ? " ui-tableau--cartes"
+          : "";
+  const afficherTableau = modeAffichage === undefined || modeAffichage === "liste";
 
   return (
-    <div className={`ui-tableau${carteMobile ? " ui-tableau--cartes" : ""}${cartesToujours ? " ui-tableau--cartes-toujours" : ""}`}>
+    <div className={`ui-tableau${classesPresentation}`}>
       {/* Toujours montee, meme a vide : c'est ce qui permet d'annoncer la
           nouvelle longueur de la liste apres un filtre ou un changement de page. */}
       <p className="visually-hidden" role="status">
@@ -87,8 +100,9 @@ export function TableauDonnees<Ligne>({
         <div className="ui-tableau-vide">{children}</div>
       ) : (
         <>
-          <div className="table-wrap">
-            <table>
+          {afficherTableau ? (
+            <div className="table-wrap">
+              <table>
               {resume ? <caption className="visually-hidden">{resume}</caption> : null}
               <thead>
                 <tr>
@@ -135,8 +149,9 @@ export function TableauDonnees<Ligne>({
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          ) : null}
           {carteMobile ? (
             <div className="ui-card-list" aria-label={resume}>
               {lignes.map((ligne) => (

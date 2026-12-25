@@ -57,6 +57,17 @@ test("matrice des routes agence : permission exigee par geste, relue dans les ga
   assert.match(trancheMethode(suivi, "PUT"), /requirePlatformPermission\(request, "dossier_tracking\.manage"\)/);
 });
 
+test("la lecture de signature de contrat exige agency.view, puis relaie un GET sans mutation", () => {
+  const signature = lire("../app/api/admin/agency/contrats/[id]/signature/route.ts");
+  const get = trancheMethode(signature, "GET");
+  assert.match(get, /requirePlatformPermission\(request, "agency\.view"\)/);
+  assert.match(get, /proxyAdmin\(request, \{\s+chemin: `\/v1\/admin\/agency\/contrats\/\$\{encodeURIComponent\(id\)\}\/signature`,\s+\}\)/);
+  assert.ok(get.indexOf('requirePlatformPermission(request, "agency.view")') < get.indexOf("await context.params"));
+  assert.doesNotMatch(signature, /export async function (POST|PATCH|PUT|DELETE)\(/);
+  assert.equal(roleAutorisePermission("read_only", "agency.view"), true);
+  assert.equal(roleAutorisePermission("support", "agency.view"), false);
+});
+
 test("facturation agence : emission et encaissement exigent billing.manage, pas agency.manage", () => {
   const emission = lire("../app/api/admin/agency/contrats/[id]/facture/route.ts");
   assert.match(trancheMethode(emission, "POST"), /requirePlatformPermission\(request, "billing\.manage"\)/);

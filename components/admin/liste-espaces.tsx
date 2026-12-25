@@ -17,7 +17,9 @@
  * imposer la liste entiere l'aurait oblige a dupliquer sa barre.
  */
 
-import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, TableauDonnees, type ColonneTableau } from "@/components/ui";
+import { useState } from "react";
+
+import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, SelecteurModeAffichage, TableauDonnees, type ColonneTableau, type ModeAffichage } from "@/components/ui";
 import {
   libelleDateCreationEspace,
   libellePrefixeResponsable,
@@ -286,6 +288,7 @@ export function ListeEspaces({
   confirmer,
   onVoirFicheResponsable,
 }: PropsListeEspaces) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("liste");
   const filtre = filtres.saisie || filtres.etat;
 
   const colonnes: ColonneTableau<Tenant>[] = [
@@ -401,6 +404,7 @@ export function ListeEspaces({
     <SuiviDossiers type="tenant" ids={lignes.map((espace) => espace.id)}>
     <>
       <BarreEspaces suffixe={suffixe} filtres={filtres} onFiltres={onFiltres} />
+      <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
 
       <div className="tableau-espaces-cartes">
       <TableauDonnees
@@ -408,6 +412,7 @@ export function ListeEspaces({
         lignes={lignes}
         cleLigne={(espace) => espace.id}
         resume="espaces affichés"
+        modeAffichage={modeAffichage}
         carteMobile={{
           titre: (espace) => espace.name,
           colonnes: ["espace", "membres", "sites", "cree", "etat", "action"],

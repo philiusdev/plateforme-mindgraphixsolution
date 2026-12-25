@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { Bouton, BoutonCopie, ChampRecherche, EtatVide, Pagination, Squelette } from "@/components/ui";
+import { Bouton, BoutonCopie, ChampRecherche, EtatVide, Pagination, SelecteurModeAffichage, Squelette, type ModeAffichage } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -443,6 +443,7 @@ export function PanneauSites({
   onEspaceRechercheOuvert,
 }: PropsPanneauSites) {
   const [vueActive, setVueActive] = useState<"sites" | "espaces">("sites");
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [rechercheEspaceTraitee, setRechercheEspaceTraitee] = useState<string | null>(null);
   if (espaceRechercheId && rechercheEspaceTraitee !== espaceRechercheId) {
     setRechercheEspaceTraitee(espaceRechercheId);
@@ -1528,6 +1529,7 @@ export function PanneauSites({
                     ? `${pagination.total} site${pagination.total > 1 ? "s" : ""}`
                     : "Aucun site"}
                 </span>
+                <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
                 {filtresActifs > 0 && (
                   <button
                     className={styles.boutonEffacerFiltres}
@@ -1706,7 +1708,7 @@ export function PanneauSites({
                 </span>
               </button>
             </div>
-            <ul className={styles.grilleCartes}>
+            <ul className={modeAffichage === "grille" ? styles.grilleCartes : styles.listeCompacte} aria-label="Sites clients">
               {sites.map((site) => {
                 const urlSite = urlHttpExterne(site.url);
                 const repo = site.deploiement?.github_repository;

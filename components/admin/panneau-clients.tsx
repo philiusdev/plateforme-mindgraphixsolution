@@ -43,6 +43,8 @@ import {
   EtatVide,
   Pagination,
   Squelette,
+  SelecteurModeAffichage,
+  type ModeAffichage,
   type Ton,
 } from "@/components/ui";
 
@@ -325,6 +327,7 @@ export function PanneauClients({
   /** Compteur du bouton « Actualiser » global : l'inclure dans la cle relit la route. */
   relecture?: number;
 } = {}) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("liste");
   const [rechercheServeur, setRechercheServeur] = useState("");
   const [segment, setSegment] = useState<SegmentClient>(SEGMENT_CLIENT_DEFAUT);
   const [espace, setEspace] = useState("");
@@ -597,6 +600,7 @@ export function PanneauClients({
             des clients déjà affichés.
           </p>
         </div>
+        <SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />
 
         {chargement ? (
           <Squelette lignes={6} colonnes={2} titre="Chargement des clients" />
@@ -618,7 +622,7 @@ export function PanneauClients({
         ) : (
           <>
             {clientsActifs.length ? (
-              <ul className={styles.listeClients}>
+              <ul className={modeAffichage === "grille" ? `${styles.listeClients} ${styles.grilleClients}` : styles.listeClients} aria-label="Clients affichés">
                 {clientsActifs.map((client) => (
                   <li
                     key={

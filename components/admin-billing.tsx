@@ -13,7 +13,9 @@ import {
   Squelette,
   Bouton,
   TableauDonnees,
+  SelecteurModeAffichage,
   type LienBandeau,
+  type ModeAffichage,
   type Ton,
 } from "@/components/ui";
 import styles from "./admin-billing.module.css";
@@ -668,6 +670,8 @@ export function AdminBillingPanel({
   /** Numero de la facture epinglee par la recherche globale : il amorce la recherche serveur des impayees. */
   rechercheFacturesEpinglee?: string | null;
 }) {
+  const [modeFactures, setModeFactures] = useState<ModeAffichage>("grille");
+  const [modeAbonnements, setModeAbonnements] = useState<ModeAffichage>("grille");
   const [espaceChoisi, setEspaceChoisi] = useState<{ id: string; nom: string } | null>(null);
   const [planId, setPlanId] = useState("");
   const [grace, setGrace] = useState("0");
@@ -1066,13 +1070,16 @@ export function AdminBillingPanel({
         titre="Factures d’abonnement impayées"
         description="Registre des dettes, trié par ancienneté d’échéance. Consultez-les page par page, exportez cette page en CSV et, avec le droit de gestion, marquez une facture comme payée. Le montant ci-dessus est la somme exacte de toute la dette, y compris les factures qui ne sont pas sur cette page."
         actions={
-          <Bouton
-            variante="ghost"
-            type="button"
-            disabled={!factures.length || lectureEnCours}
-            onClick={exporterPageFactures}>
-            Exporter cette page en CSV ({factures.length})
-          </Bouton>
+          <>
+            <SelecteurModeAffichage value={modeFactures} onChange={setModeFactures} />
+            <Bouton
+              variante="ghost"
+              type="button"
+              disabled={!factures.length || lectureEnCours}
+              onClick={exporterPageFactures}>
+              Exporter cette page en CSV ({factures.length})
+            </Bouton>
+          </>
         }>
         <div className={styles.rechercheFactures}>
           <div className={styles.rechercheFacturesChamp}>
@@ -1169,7 +1176,7 @@ export function AdminBillingPanel({
                 ? `Factures impayées ${premiere} à ${derniere} sur ${pageCourante.total.toLocaleString("fr-FR")}${rechercheFactures ? ` pour « ${rechercheFactures} »` : ""}, de la plus ancienne échéance à la plus récente.`
                 : "Aucune facture en attente."
             }
-            cartesToujours
+            modeAffichage={modeFactures}
             carteMobile={{ titre: (f) => f.number, colonnes: ["espace", "emise", "echeance", "statut", "montant", "actions"] }}
             colonnes={[
               {
@@ -1349,7 +1356,8 @@ export function AdminBillingPanel({
 
       <PanneauConsole
         titre={rechercheEspace && nomEspaceAbonnement ? `Abonnements · ${nomEspaceAbonnement}` : "Abonnements"}
-        description="Recherchez un espace dans le champ au-dessus pour consulter son abonnement. À l’échéance, le renouvellement émet une facture ; aucun prélèvement récurrent n’est lancé automatiquement.">
+        description="Recherchez un espace dans le champ au-dessus pour consulter son abonnement. À l’échéance, le renouvellement émet une facture ; aucun prélèvement récurrent n’est lancé automatiquement."
+        actions={<SelecteurModeAffichage value={modeAbonnements} onChange={setModeAbonnements} />}>
         {!rechercheEspace ? (
           <EtatVide
             titre="Recherchez un espace pour afficher son abonnement."
@@ -1365,7 +1373,7 @@ export function AdminBillingPanel({
           <TableauDonnees
             lignes={abonnements}
             cleLigne={(a) => a.id}
-            cartesToujours
+            modeAffichage={modeAbonnements}
             carteMobile={{ titre: (a) => a.tenant?.name ?? nomDe(a.tenant_id) }}
             resume={`${abonnements.length} ${abonnements.length === 1 ? "abonnement" : "abonnements"} pour la recherche « ${rechercheEspace} »`}
             colonnes={[

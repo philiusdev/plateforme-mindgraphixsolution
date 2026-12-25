@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { Badge, Bouton, EtatVide, Squelette } from "@/components/ui";
+import { Badge, Bouton, EtatVide, SelecteurModeAffichage, Squelette, type ModeAffichage } from "@/components/ui";
 
 import styles from "./panneau-propositions.module.css";
 import { EnTeteConsole, PanneauConsole } from "./console-ui";
@@ -156,6 +156,7 @@ export function PanneauPropositions({
   /** Compteur du bouton « Actualiser » global : en dependance de l'effet de lecture, il relit la route. */
   relecture?: number;
 } = {}) {
+  const [modeAffichage, setModeAffichage] = useState<ModeAffichage>("grille");
   const [donnees, setDonnees] = useState<ReponseListe | null>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -380,7 +381,8 @@ export function PanneauPropositions({
               ? "Philippe — vous — voyez chaque proposition, son auteur et son statut. Touchez un titre pour lire le détail et trancher."
               : `Vous voyez les vôtres. Philippe voit les ${nombre(total)} propositions de la plateforme.`
           }
-          className={styles.listeCarte}>
+          className={styles.listeCarte}
+          actions={<SelecteurModeAffichage value={modeAffichage} onChange={setModeAffichage} />}>
           {chargement ? (
             <Squelette lignes={5} colonnes={estProprietaire ? 6 : 5} titre="Chargement des propositions" />
           ) : erreur ? (
@@ -410,6 +412,7 @@ export function PanneauPropositions({
               ) : null}
               <ul
                 className={styles.cartes}
+                data-mode={modeAffichage}
                 aria-label={
                   estProprietaire
                     ? "Suggestions de tous les administrateurs"

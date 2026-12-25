@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { Badge, EtatVide, Pagination, Squelette, TableauDonnees } from "@/components/ui";
+import { Badge, EtatVide, Pagination, Squelette, SelecteurModeAffichage, TableauDonnees, type ModeAffichage } from "@/components/ui";
 
 import styles from "./admin-securite.module.css";
 import { displayDate, nombre } from "./admin/affichage";
@@ -110,6 +110,9 @@ export function AdminSecurite({
   onChargementChange?: (enCours: boolean) => void;
   confirmer?: (demande: DemandeConfirmation) => void;
 }) {
+  const [modeIdentifiants, setModeIdentifiants] = useState<ModeAffichage>("grille");
+  const [modeSecrets, setModeSecrets] = useState<ModeAffichage>("grille");
+  const [modeAcces, setModeAcces] = useState<ModeAffichage>("grille");
   const [jours, setJours] = useState(7);
   const [page, setPage] = useState(1);
   const [tentative, setTentative] = useState(0);
@@ -270,10 +273,11 @@ export function AdminSecurite({
         <>
           <PanneauConsole
             titre="Identifiants récents"
-            description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés.">
+            description="Les 25 identifiants les plus récemment créés. L’historique affiché est limité à cette fenêtre ; aucun secret n’est exposé, seules les dates et l’état des identifiants sont conservés."
+            actions={donnees.identifiants ? <SelecteurModeAffichage value={modeIdentifiants} onChange={setModeIdentifiants} /> : null}>
         {donnees?.identifiants?.historique.length ? (
           <TableauDonnees
-            cartesToujours
+            modeAffichage={modeIdentifiants}
             carteMobile={{ titre: (ligne) => `${ligne.item.tenant_name} · ${ligne.item.site_name}`, colonnes: ["cree", "etat", "fin"] }}
             resume="Identifiants récents des sites"
             cleLigne={(ligne) => `${ligne.item.created_at}-${ligne.item.site_name}-${ligne.index}`}
@@ -309,12 +313,13 @@ export function AdminSecurite({
           {donnees.secrets && (
             <PanneauConsole
               titre="Secrets du serveur"
-              description="État des réglages secrets de ce serveur uniquement. Aucune valeur n’est affichée ici. Pour changer une valeur, voyez le fournisseur indiqué, puis redéployez.">
+              description="État des réglages secrets de ce serveur uniquement. Aucune valeur n’est affichée ici. Pour changer une valeur, voyez le fournisseur indiqué, puis redéployez."
+              actions={<SelecteurModeAffichage value={modeSecrets} onChange={setModeSecrets} />}>
           <div className="notice">
             Les clés des sites ne sont pas gardées telles quelles : on garde seulement de quoi vérifier qu’elles sont bonnes, sans pouvoir les retrouver. Seul le propriétaire peut les remplacer, après une connexion récente avec un code reçu par e-mail. Les nouvelles clés ne sont montrées qu’une fois.
           </div>
           <TableauDonnees
-            cartesToujours
+            modeAffichage={modeSecrets}
             carteMobile={{ titre: (variable) => variable.nom, colonnes: ["service", "type", "etat"] }}
             resume="État des réglages secrets de ce serveur"
             cleLigne={(variable) => variable.nom}
@@ -359,12 +364,13 @@ export function AdminSecurite({
 
           <PanneauConsole
             titre="Appels des sites (clé vérifiée)"
-            description={`${donnees.portee ?? "Seuls les appels des sites dont la clé a été vérifiée sont affichés."} Aucune clé, aucun secret et aucun contenu envoyé par le client n’est affiché ici.`}>
+            description={`${donnees.portee ?? "Seuls les appels des sites dont la clé a été vérifiée sont affichés."} Aucune clé, aucun secret et aucun contenu envoyé par le client n’est affiché ici.`}
+            actions={donnees.acces ? <SelecteurModeAffichage value={modeAcces} onChange={setModeAcces} /> : null}>
 
         {donnees?.acces?.lignes.length ? (
           <>
             <TableauDonnees
-              cartesToujours
+              modeAffichage={modeAcces}
               carteMobile={{ titre: (ligne) => `${ligne.tenant_name} · ${ligne.site_name}`, colonnes: ["date", "adresse", "journal"] }}
               resume="Appels des sites dont la clé a été vérifiée, sur la période observée"
               cleLigne={(ligne) => String(ligne.id)}

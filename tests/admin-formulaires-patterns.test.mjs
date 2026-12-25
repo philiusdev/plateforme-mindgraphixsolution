@@ -240,6 +240,8 @@ test("confirmation : libelle d'attente pendant enCours et commentaire hors du la
   const source = lire("components/ui/confirmation.tsx");
   assert.match(source, /\{enCours \? `\$\{libelleConfirmer\}…` : libelleConfirmer\}/);
   assert.match(source, /<label className="ui-boite-description" htmlFor=\{idCommentaire\}/);
+  assert.match(source, /const confirmationPrise = useRef\(false\)/);
+  assert.match(source, /confirmationPrise\.current/);
 });
 
 test("journal : bouton Filtrer desactive pendant le chargement avec libelle d'attente", () => {

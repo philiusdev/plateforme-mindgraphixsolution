@@ -23,10 +23,12 @@ test("la fiche site lit les integrations seulement dans la section developpement
   assert.match(fiche, /setTentativeIntegrations\(\(valeur\) => valeur \+ 1\)/);
 });
 
-test("la fiche site resume GitHub, Vercel et Supabase pour le site ouvert", () => {
+test("la fiche site resume GitHub, Vercel et la base MGS pour le site ouvert", () => {
   assert.match(fiche, /<h4>GitHub<\/h4>/);
   assert.match(fiche, /<h4>Vercel<\/h4>/);
-  assert.match(fiche, /<h4>Supabase<\/h4>/);
+  assert.match(fiche, /<h4>Base MGS partagée<\/h4>/);
+  assert.doesNotMatch(fiche, /<h4>Supabase<\/h4>/);
+  assert.match(fiche, /La base MGS partagée n’est pas configurée\./);
   assert.match(fiche, /depotGitHub\.branches\.length/);
   assert.match(fiche, /depotGitHub\.pull_requests\.length/);
   assert.match(fiche, /derniersDeploiements\.map/);
