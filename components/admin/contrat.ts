@@ -27,6 +27,9 @@ import type { PermissionAdministration } from "@/lib/permissions-administration"
 
 import type { AgencyOffer } from "../admin-agency";
 import type { Facturation } from "../admin-billing";
+import type { ResumeFacturation } from "@/lib/facturation-ligne";
+
+export type { ResumeFacturation };
 
 /* ========================================================================= *
  * LES LIGNES
@@ -82,6 +85,8 @@ export type Tenant = {
   responsable?: ResponsableEspace | null;
   membres_total?: number;
   sites?: SiteEspace[];
+  /** Resume additif de facturation ; `null` sans permission `billing.view`. */
+  billing?: ResumeFacturation | null;
 };
 
 /**
@@ -133,6 +138,8 @@ export type Site = {
     statut: "queued" | "building" | "ready" | "error" | "canceled" | null;
     updated_at: string | null;
   } | null;
+  /** Resume additif de facturation ; `null` sans permission `billing.view`. */
+  billing?: ResumeFacturation | null;
 };
 
 export type Lead = {

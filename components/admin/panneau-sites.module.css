@@ -599,6 +599,17 @@
   order: 4;
 }
 
+/* Resume de facturation de la ligne (statut, impayes) : meme rang visuel que
+   la liaison, sous les informations du site. */
+.facturationLigne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  order: 5;
+  gap: 6px;
+  min-width: 0;
+}
+
 /* ---------- Identite du site dans la carte ---------- */
 
 .avatar {

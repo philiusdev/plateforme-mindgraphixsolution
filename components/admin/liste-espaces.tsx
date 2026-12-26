@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import { Badge, Bouton, ChampRecherche, EtatVide, Pagination, SelecteurModeAffichage, TableauDonnees, type ColonneTableau, type ModeAffichage } from "@/components/ui";
 import {
+  estEspaceAgence,
   libelleDateCreationEspace,
   libellePrefixeResponsable,
   libelleRoleEspace,
@@ -30,6 +31,7 @@ import {
   TITRE_SUIVI_INTERNE_DOSSIER,
 } from "@/lib/espaces-libelles";
 import { urlHttpExterne } from "@/lib/http-url";
+import { ResumeFacturationBadge } from "./facturation-ligne";
 
 import { BarreFiltres, classesConsole } from "./console-ui";
 import { nonRenseigneAccorde } from "./console-pro";
@@ -301,6 +303,7 @@ export function ListeEspaces({
         return (
           <>
             <strong>{espace.name}</strong>
+            {estEspaceAgence(espace.slug) ? <Badge ton="bleu">Agence &amp; démos</Badge> : null}
             <small>{espace.slug}</small>
             {responsable === undefined ? (
               <small>Responsable : Non renseigné</small>
@@ -373,6 +376,11 @@ export function ListeEspaces({
       ),
     },
     {
+      cle: "facturation",
+      titre: "Facturation",
+      rendu: (espace) => <ResumeFacturationBadge resume={espace.billing} afficherAbsent />,
+    },
+    {
       cle: "action",
       titre: "",
       rendu: (espace) => (
@@ -415,7 +423,7 @@ export function ListeEspaces({
         modeAffichage={modeAffichage}
         carteMobile={{
           titre: (espace) => espace.name,
-          colonnes: ["espace", "membres", "sites", "cree", "etat", "action"],
+          colonnes: ["espace", "membres", "sites", "cree", "etat", "facturation", "action"],
         }}>
         <EtatVide
           titre={filtre ? "Aucun espace ne correspond à cette recherche." : "Aucun espace client."}

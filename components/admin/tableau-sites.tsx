@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { Bouton, BoutonCopie, ChampRecherche, EtatVide, Pagination, SelecteurModeAffichage, Squelette, type ModeAffichage } from "@/components/ui";
+import { Badge, Bouton, BoutonCopie, ChampRecherche, EtatVide, Pagination, SelecteurModeAffichage, Squelette, type ModeAffichage } from "@/components/ui";
 import { urlHttpExterne } from "@/lib/http-url";
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import { roleAutorisePermission } from "@/lib/permissions-administration";
@@ -50,6 +50,8 @@ import {
   type OptionsSuppressionSite,
 } from "./etats";
 import { ListeEspaces } from "./liste-espaces";
+import { ResumeFacturationBadge } from "./facturation-ligne";
+import { estEspaceAgence } from "@/lib/espaces-libelles";
 import { MESSAGE_SESSION_EXPIREE } from "./step-up";
 import { FicheClient, type CibleFicheClient } from "./fiche-client";
 import type { SectionFicheSite } from "./fiche-site";
@@ -1788,6 +1790,7 @@ export function PanneauSites({
                           <span className={styles.metaSite}>
                             <code className={styles.versionCode}>{site.template_version || "—"}</code>
                             <span className={styles.typePill}>{libelleTypeSite(site.site_type)}</span>
+                            {estEspaceAgence(site.tenant?.slug) ? <Badge ton="bleu">Agence &amp; démos</Badge> : null}
                           </span>
                           {site.archived_at && (
                             <span className={styles.noteArchive}>
@@ -1858,6 +1861,14 @@ export function PanneauSites({
                             site.deploiement.updated_at,
                             causesStatutParSite[site.id] ?? null,
                           )}
+                        </div>
+                      ) : null}
+
+                      {site.billing ? (
+                        <div className={styles.facturationLigne}>
+                          <span className={styles.liaisonItem}>
+                            <ResumeFacturationBadge resume={site.billing} />
+                          </span>
                         </div>
                       ) : null}
 

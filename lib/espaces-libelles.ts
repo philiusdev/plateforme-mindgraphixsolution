@@ -100,3 +100,12 @@ export function libelleDateCreationEspace(dateAffichee: string): string {
   if (!texte || texte === "Jamais" || texte === "—") return texte || "—";
   return `Créé le ${texte}`;
 }
+
+
+/** Espace interne de l'agence : porte la vitrine et les demonstrations. */
+export const SLUG_ESPACE_AGENCE = "mindgraphixsolution";
+
+/** Vrai si le slug est celui de l'espace de l'agence (espaces internes/demos). */
+export function estEspaceAgence(slug: string | null | undefined): boolean {
+  return typeof slug === "string" && slug.trim().toLowerCase() === SLUG_ESPACE_AGENCE;
+}
