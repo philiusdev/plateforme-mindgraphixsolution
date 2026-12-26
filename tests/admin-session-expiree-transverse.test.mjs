@@ -11,9 +11,11 @@ const reauth = lire("components/admin/reauthentification.tsx");
 // fetchAvecReauthentification : les appelants directs hors ecrire() recoivent
 // la phrase FR au lieu du corps serveur brut.
 test("step-up : phrase session expiree unique, traduite au centre pour les appelants directs", () => {
-  assert.match(stepUp, /MESSAGE_SESSION_EXPIREE = "Votre session a expiré\. Reconnectez-vous puis réessayez\."/);
+  assert.match(stepUp, /MESSAGE_SESSION_EXPIREE = "Votre session doit être reconfirmée\. Reconnectez-vous puis réessayez\."/);
+  assert.doesNotMatch(stepUp, /Votre session a expiré/);
   assert.match(stepUp, /reponse\.status === 401/);
   assert.match(stepUp, /MESSAGE_SESSION_EXPIREE/);
+  assert.match(stepUp, /code: "SESSION_NON_FRAICHE"/);
   assert.match(reauth, /MESSAGE_SESSION_EXPIREE/);
 });
 

@@ -44,7 +44,7 @@ const HEADER_ANNULATION_STEP_UP = "x-admin-step-up-annule";
  * affichent cette phrase via leur propre lecture de `error`. Les lectures par
  * `fetch` direct gardent leur branche 401 locale vers la meme constante.
  */
-export const MESSAGE_SESSION_EXPIREE = "Votre session a expiré. Reconnectez-vous puis réessayez.";
+export const MESSAGE_SESSION_EXPIREE = "Votre session doit être reconfirmée. Reconnectez-vous puis réessayez.";
 
 /**
  * Lien de reconnexion d'un bandeau, pour la phrase centrale exacte.

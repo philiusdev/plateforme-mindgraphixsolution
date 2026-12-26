@@ -85,6 +85,7 @@ import {
   encoderPhraseSecurite,
   estAnnulationStepUp,
   fetchAvecReauthentification,
+  lienSiSessionExpiree,
   MESSAGE_SESSION_EXPIREE,
 } from "./admin/reauthentification";
 import { TITRE_CONSOLE, titreConsole } from "./admin/titre";
@@ -513,7 +514,11 @@ export function AdminDashboard({
   const mesures = dashboard?.metrics ?? null;
 
   const { toast } = useToast();
-  const ajouter = useCallback((ton: "neutre" | "vert" | "orange" | "rouge" | "bleu", texte: string) => toast(texte, ton), [toast]);
+  const ajouter = useCallback(
+    (ton: "neutre" | "vert" | "orange" | "rouge" | "bleu", texte: string) =>
+      toast(texte, ton, lienSiSessionExpiree(texte)),
+    [toast],
+  );
   const { demande, enCours, demander, fermer, confirmer } = useConfirmation();
 
   /**

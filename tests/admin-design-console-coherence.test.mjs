@@ -186,7 +186,7 @@ test("6 : Sites — cartes compactes sur une colonne comme Argent, onglets fiche
   const liste = lire("../components/admin/liste-espaces.tsx");
   assert.match(liste, /className="tableau-espaces-cartes"/);
   assert.match(liste, /carteMobile=\{\{\s*\n\s*titre: \(espace\) => espace\.name,/);
-  assert.match(liste, /colonnes: \["espace", "membres", "sites", "cree", "etat", "action"\]/);
+  assert.match(liste, /colonnes: \["espace", "membres", "sites", "cree", "etat", "facturation", "action"\]/);
   const consoleCss = lire("../app/console.css");
   assert.match(consoleCss, /@media \(max-width: 1280px\) \{\s*\n\s*\.tableau-espaces-cartes > \.ui-tableau--cartes > \.table-wrap \{\s*\n\s*display: none;/s);
   assert.match(consoleCss, /\.tableau-espaces-cartes > \.ui-tableau--cartes > \.ui-card-list \{\s*\n\s*display: grid;/s);
