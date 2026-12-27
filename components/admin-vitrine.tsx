@@ -1498,15 +1498,19 @@ function EditeurVitrine({
             Ces coordonnées sont celles affichées sur le site public. L’identité de facturation
             (nom légal, WhatsApp des devis) reste réglée dans « Mon agence ».
           </p>
-          <Section titre="Identité" description="Nom, ville, coordonnées et domaine public.">
+          <Section titre="Identité & marque" description="Nom, ville, pays et adresse publics de l’agence.">
             <Champ libelle="Nom complet" valeur={contenu.agency.name} onChange={(valeur) => maj(["agency", "name"], valeur)} />
             <Champ libelle="Nom court" valeur={contenu.agency.short} onChange={(valeur) => maj(["agency", "short"], valeur)} />
             <Champ libelle="Ville" valeur={contenu.agency.city} onChange={(valeur) => maj(["agency", "city"], valeur)} />
             <Champ libelle="Pays" valeur={contenu.agency.country} onChange={(valeur) => maj(["agency", "country"], valeur)} />
-            <Champ libelle="E-mail public" type="email" valeur={contenu.agency.email} onChange={(valeur) => maj(["agency", "email"], valeur)} />
-            <Champ libelle="Téléphone public" type="tel" valeur={contenu.agency.phone} onChange={(valeur) => maj(["agency", "phone"], valeur)} />
             <Champ libelle="Adresse" valeur={contenu.agency.address} onChange={(valeur) => maj(["agency", "address"], valeur)} />
             <Champ libelle="Horaires" valeur={contenu.agency.hours} onChange={(valeur) => maj(["agency", "hours"], valeur)} />
+          </Section>
+          <Section titre="Coordonnées publiques" description="E-mail et téléphone affichés sur le site public.">
+            <Champ libelle="E-mail public" type="email" valeur={contenu.agency.email} onChange={(valeur) => maj(["agency", "email"], valeur)} />
+            <Champ libelle="Téléphone public" type="tel" valeur={contenu.agency.phone} onChange={(valeur) => maj(["agency", "phone"], valeur)} />
+          </Section>
+          <Section titre="Domaine public" description="Domaine utilisé par le site vitrine public.">
             <Champ libelle="Domaine" valeur={contenu.agency.domain} onChange={(valeur) => maj(["agency", "domain"], valeur)} />
           </Section>
           <Section titre="Réseaux sociaux" description="Laissez vide ou « # » pour masquer un réseau.">
