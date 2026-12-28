@@ -120,6 +120,10 @@ const PanneauSites = dynamic(
   () => import("./admin/tableau-sites").then((module) => module.PanneauSites),
   { ssr: false, loading: chargementPanneau },
 );
+const PanneauRealisations = dynamic(
+  () => import("./admin/panneau-realisations").then((module) => module.PanneauRealisations),
+  { ssr: false, loading: chargementPanneau },
+);
 const PanneauClients = dynamic(
   () => import("./admin/panneau-clients").then((module) => module.PanneauClients),
   { ssr: false, loading: chargementPanneau },
@@ -229,6 +233,7 @@ const ONGLETS_ROUTE_PROPRE: Tab[] = [
   "client_activity",
   "propositions",
   "registre",
+  "realisations",
 ];
 
 /**
@@ -806,7 +811,7 @@ export function AdminDashboard({
 
   useRaccourciRecherche(onglet, peutRechercherGlobalement);
   // « Alt + 1 » a « Alt + 9 » sautent a l'entree visible correspondante : les
-  // six entrees de familles, dans le meme ordre relatif que leurs premiers
+  // sept entrees de familles, dans le meme ordre relatif que leurs premiers
   // onglets. Le focus suit, comme pour un resultat de recherche : un onglet
   // atteint au clavier doit se lire au clavier.
   const entreesVisibles = useMemo(() => ongletsPrimaires(visibles), [visibles]);
@@ -2510,6 +2515,12 @@ export function AdminDashboard({
             }}
             confirmer={demander}
           />
+        </PanneauOnglet>
+      )}
+
+      {onglet === "realisations" && (
+        <PanneauOnglet id="realisations" occupe={false}>
+          <PanneauRealisations relecture={relecturePanneau} onNavigate={naviguerVersOnglet} />
         </PanneauOnglet>
       )}
 

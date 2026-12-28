@@ -10,6 +10,7 @@ const vitrine = lire("../components/admin-vitrine.tsx");
 const journal = lire("../components/admin-journal.tsx");
 const activite = lire("../components/admin-activite-clients.tsx");
 const propositions = lire("../components/admin/panneau-propositions.tsx");
+const realisations = lire("../components/admin/panneau-realisations.tsx");
 const registre = lire("../components/admin-registre.tsx");
 const ongletsPlateforme = lire("../components/admin/onglets-plateforme.tsx");
 const comptesFournisseurs = lire("../components/admin/comptes-fournisseurs.tsx");
@@ -35,7 +36,13 @@ test("le tableau de bord passe le compteur aux six panneaux concernes", () => {
   assert.match(dashboard, /<AdminJournal relecture=\{relecturePanneau\} \/>/);
   assert.match(dashboard, /<AdminActiviteClients termeRecherche=\{termeActiviteRecherche\} relecture=\{relecturePanneau\} \/>/);
   assert.match(dashboard, /<PanneauPropositions relecture=\{relecturePanneau\} \/>/);
+  assert.match(dashboard, /<PanneauRealisations relecture=\{relecturePanneau\} onNavigate=\{naviguerVersOnglet\} \/>/);
   assert.match(dashboard, /<OngletsPlateforme relecture=\{relecturePanneau\} \/>/);
+});
+
+test("Réalisations relit par relecture, comme les autres panneaux à route propre", () => {
+  assert.match(realisations, /export function PanneauRealisations\(\{\s*relecture = 0,/);
+  assert.match(realisations, /\}, \[relecture, tentative\]\);/);
 });
 
 test("Clients et Activite incluent le compteur dans leur cle de requete, comme leurs boutons internes", () => {

@@ -157,6 +157,13 @@ const RUBRIQUES: {
     ],
     vigilance: "Archiver un site le désactive dans la plateforme tout en conservant ses ressources; l’effet sur l’hébergement dépend de sa configuration. Vérifiez toujours le nom du site ou de l’espace ciblé.",
   },
+  { id: "realisations", onglet: "realisations", titre: "Réalisations", resume: "Retrouvez les sites vitrines conçus par l’agence, leur aperçu et leur état en ligne.", xp: 25,
+    gestes: [
+      "Parcourez la vitrine des réalisations pour comparer les univers et ouvrir chaque site public.",
+      "Le badge de disponibilité reflète la dernière mesure ; actualisez pour relire l’état des sites.",
+      "Utilisez « Voir dans Sites » pour retrouver un site dans son espace de gestion.",
+    ],
+  },
   { id: "clients", onglet: "clients", titre: "Clients", resume: "Retrouvez tous les comptes clients de la famille MGS, leurs espaces, leurs sites liés et leurs achats.", xp: 25,
     gestes: [
       "Recherchez un client par son e-mail ou son nom, puis parcourez les pages pour élargir la recherche.",
@@ -271,7 +278,7 @@ const RACCOURCIS: { touche: string; description: string }[] = [
   { touche: "Ctrl/Cmd + K", description: "Ouvrir la recherche globale si elle est autorisée pour votre profil." },
   { touche: "Ctrl/Cmd + Maj + K", description: "Ouvrir la palette de commandes." },
   { touche: "H", description: "Ouvrir le diagnostic de santé de la plateforme." },
-  { touche: "Alt + 1…6", description: "Ouvrir l’une des six entrées visibles (Aujourd’hui, Sites, Clients, Messages, Argent, Réglages) pour votre rôle." },
+  { touche: "Alt + 1…7", description: "Ouvrir l’une des sept entrées visibles (Aujourd’hui, Sites, Réalisations, Clients, Messages, Argent, Réglages) pour votre rôle." },
   { touche: "R", description: "Actualiser les mesures et la section ouverte." },
   { touche: "F", description: "Basculer en mode plein écran / Kiosk pour monitoring." },
   { touche: "M", description: "Activer ou couper le son des alertes et notifications." },

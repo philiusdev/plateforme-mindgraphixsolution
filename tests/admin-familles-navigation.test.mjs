@@ -13,10 +13,10 @@ import { positionRaccourciOnglet } from "../components/admin/clavier.ts";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
-test("familles : les six entrees visibles couvrent chaque onglet une seule fois", () => {
+test("familles : les sept entrees visibles couvrent chaque onglet une seule fois", () => {
   assert.deepEqual(
     FAMILLES_NAVIGATION.map((famille) => famille.label),
-    ["Aujourd’hui", "Sites", "Clients", "Messages", "Argent", "Réglages"],
+    ["Aujourd’hui", "Sites", "Réalisations", "Clients", "Messages", "Argent", "Réglages"],
   );
   const membres = FAMILLES_NAVIGATION.flatMap((famille) => famille.membres);
   assert.equal(membres.length, TABS.length);
@@ -44,21 +44,22 @@ test("familles : un role restreint ne voit que ses familles, avec un defaut ouvr
 
 test("familles : Alt+chiffre vise les entrees visibles dans l'ordre relatif de TABS", () => {
   const primaires = ongletsPrimaires(TABS).map((item) => item.id);
-  assert.deepEqual(primaires, ["home", "sites", "clients", "support", "billing", "vitrine"]);
+  assert.deepEqual(primaires, ["home", "sites", "realisations", "clients", "support", "billing", "vitrine"]);
   const ordreTabs = TABS.map((item) => item.id);
   const positions = primaires.map((id) => ordreTabs.indexOf(id));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
   for (const [code, attendu] of [
     ["Digit1", "home"],
     ["Digit2", "sites"],
-    ["Digit3", "clients"],
-    ["Digit4", "support"],
-    ["Digit5", "billing"],
-    ["Digit6", "vitrine"],
+    ["Digit3", "realisations"],
+    ["Digit4", "clients"],
+    ["Digit5", "support"],
+    ["Digit6", "billing"],
+    ["Digit7", "vitrine"],
   ]) {
     assert.equal(primaires[positionRaccourciOnglet(code)], attendu);
   }
-  assert.equal(primaires[positionRaccourciOnglet("Digit7")], undefined);
+  assert.equal(primaires[positionRaccourciOnglet("Digit8")], undefined);
 });
 
 test("navigation : les sous-entrees de la famille ouverte gardent le contrat onglet/panneau", () => {

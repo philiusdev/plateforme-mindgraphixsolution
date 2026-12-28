@@ -426,7 +426,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
  * ========================================================================= */
 
 export type Tab =
-  | "home" | "sites" | "clients" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
+  | "home" | "sites" | "realisations" | "clients" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
   | "development" | "guide" | "resume" | "propositions";
 
@@ -441,6 +441,7 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "home", label: "Aujourd’hui", group: "Aujourd’hui" },
   { id: "resume", label: "Clients en ligne", group: "Aujourd’hui" },
   { id: "sites", label: "Sites", group: "Sites" },
+  { id: "realisations", label: "Réalisations", group: "Réalisations" },
   { id: "clients", label: "Clients", group: "Clients" },
   { id: "development", label: "Déploiements", group: "Sites" },
   { id: "commerce", label: "Boutiques", group: "Clients" },
@@ -459,9 +460,9 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
 ];
 
 /**
- * Les six entrees visibles de la navigation, dans l'ordre ou leurs premiers
+ * Les sept entrees visibles de la navigation, dans l'ordre ou leurs premiers
  * membres apparaissent dans `TABS` : lordre relatif ne change pas, donc
- * « Alt + 1 » a « Alt + 6 » visent les entrees dans le meme ordre que les
+ * « Alt + 1 » a « Alt + 7 » visent les entrees dans le meme ordre que les
  * anciens onglets correspondants. Chaque onglet reste affiche dans les
  * sous-entrees de sa famille quand elle est ouverte : aucun identifiant ne
  * disparait, et les fragments `#sites`, `#billing`, `#support`, `#agency`,
@@ -476,6 +477,7 @@ export type FamilleNavigation = { label: string; defaut: Tab; membres: Tab[] };
 export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
   { label: "Aujourd’hui", defaut: "home", membres: ["home", "resume"] },
   { label: "Sites", defaut: "sites", membres: ["sites", "development"] },
+  { label: "Réalisations", defaut: "realisations", membres: ["realisations"] },
   { label: "Clients", defaut: "clients", membres: ["clients", "commerce", "admins"] },
   // Messages garde un seul onglet : la navigation est indexee par identifiant
   // d'onglet, donc trois sous-entrees virtuelles sur le meme id casseraient le
@@ -545,6 +547,7 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   home: "dashboard.view",
   resume: "dashboard.view",
   sites: "sites.view",
+  realisations: "sites.view",
   clients: "clients.view",
   development: "development.view",
   support: "support.view",
@@ -580,6 +583,9 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   home: [],
   resume: [],
   sites: ["sites", "tenants"],
+  // `realisations` interroge directement `/api/admin?sections=sites` avec ses
+  // propres parametres pour ne pas hériter des filtres de l'onglet Sites.
+  realisations: [],
   // `clients` n'a AUCUNE section : il lit sa propre route
   // (`/api/admin/clients`, relayee vers `mgs-vps`), comme le journal, le
   // registre et les propositions. Lister une section ici relisait la

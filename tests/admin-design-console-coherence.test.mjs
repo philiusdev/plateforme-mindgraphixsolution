@@ -14,7 +14,7 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
   // Aucun id d'onglet ni de famille renomme : deep links et notifications intacts.
   assert.deepEqual(
     FAMILLES_NAVIGATION.map((famille) => famille.label),
-    ["Aujourd’hui", "Sites", "Clients", "Messages", "Argent", "Réglages"],
+    ["Aujourd’hui", "Sites", "Réalisations", "Clients", "Messages", "Argent", "Réglages"],
   );
   assert.match(contrat, /id: "client_activity", label: "Activité des boutiques", group: "Réglages"/);
 
@@ -43,6 +43,7 @@ test("1 : un seul nom par ecran — eyebrow CONSOLE + famille, H2 = libelle d'on
     ["../components/admin-journal.tsx", "journal"],
     ["../components/admin-securite.tsx", "security"],
     ["../components/admin/onglets-plateforme.tsx", "registre"],
+    ["../components/admin/panneau-realisations.tsx", "realisations"],
   ];
   for (const [chemin, id] of derives) {
     const source = lire(chemin);

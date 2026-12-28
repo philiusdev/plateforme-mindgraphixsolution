@@ -46,6 +46,7 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   home: null,
   resume: null,
   sites: "sites",
+  realisations: null,
   clients: "clients",
   development: null,
   agency: null,
