@@ -1632,16 +1632,12 @@ export function PanneauSites({
                 <select
                   id="filtre-liaison-sites"
                   className={styles.selectFiltre}
-                  aria-describedby="aide-liaison-sites"
                   value={filtres.liaison}
                   onChange={(evenement) => onFiltres({ liaison: evenement.target.value as FiltreLiaisonSite, page: 1 })}>
                   {LIAISONS_SITE_FILTRE.map((option) => (
                     <option key={option.valeur || "toutes"} value={option.valeur}>{option.libelle}</option>
                   ))}
                 </select>
-                <p id="aide-liaison-sites" className={styles.aideFiltre}>
-                  Lié : dépôt GitHub et projet Vercel présents. Non lié : au moins l’un des deux absent.
-                </p>
               </div>
             </div>
           )}
