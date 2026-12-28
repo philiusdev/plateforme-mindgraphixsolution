@@ -65,3 +65,13 @@ test("(c) la provision applique upsert=true aux variables d’env du projet exis
   assert.doesNotMatch(routeProvision, /ecrireVariablesVercel|via_projet_existant|v11\/projects|getAdminClient/);
   assert.doesNotMatch(routeDeploy, /ecrireVariablesVercel|upsert=true|getAdminClient/);
 });
+
+test("(e) le wizard conserve le statut réel de la relance liée et la suit jusqu’à ready ou error", () => {
+  assert.match(interfaceProvision, /deployment_status: statutDeploiement\(data\.deploiement\.deployment_status\)/);
+  assert.match(interfaceProvision, /deployment_id: typeof data\.deploiement\.deployment_id === "string"/);
+  assert.doesNotMatch(interfaceProvision, /deploiement\.vercel_project && !liaisonVercelReussie/);
+  assert.doesNotMatch(interfaceProvision, /Aucun déploiement déclenché/);
+  assert.match(interfaceProvision, /\(deploiement\.deployment_id \|\| statutAffiche\)/);
+  assert.match(interfaceProvision, /Relance de production non confirmée/);
+  assert.match(interfaceProvision, /Plusieurs projets Vercel correspondent à ce dépôt/);
+});

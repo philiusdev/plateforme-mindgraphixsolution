@@ -39,6 +39,8 @@ test("modal : retentative proposée apres l'echec du provisionnement", async () 
   assert.match(modal, /data\.code === "REPOS_ASSEZ_SITE"/);
   assert.match(modal, /Ouvrir le site client/);
   assert.match(modal, /setReposAssezSite\(null\)/);
-  // Prevenance d'un connecteur github absent : message explicite.
-  assert.match(modal, /Aucun connecteur GitHub n’est visible[\s\S]{0,400}déploiement sur Vercel/);
+  // Prevenance d'un connecteur GitHub absent : dépôt obligatoire, sans
+  // suggestion de désactiver Vercel.
+  assert.match(modal, /Aucun connecteur GitHub n’est visible[\s\S]{0,400}création du dépôt GitHub est obligatoire/);
+  assert.doesNotMatch(modal, /décochez le déploiement sur Vercel/i);
 });

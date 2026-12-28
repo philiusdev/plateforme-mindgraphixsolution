@@ -64,7 +64,7 @@ type AnalyseDepotRapport = {
   checks: AnalyseDepotCheck[];
   administrateur: { emails: string[]; source: string | null };
   vercel: {
-    statut: "lie" | "absent" | "non_verifie";
+    statut: "lie" | "ambigu" | "absent" | "non_verifie";
     projet: { id: string; nom: string; url: string | null } | null;
     raison: string | null;
   };
@@ -117,6 +117,15 @@ function chaineOuNull(valeur: unknown): string | null {
   return typeof valeur === "string" && valeur.trim() ? valeur : null;
 }
 
+function statutDeploiement(valeur: unknown): "queued" | "ready" | "error" | null {
+  if (valeur === "ready") return "ready";
+  if (valeur === "error" || valeur === "canceled") return "error";
+  if (typeof valeur === "string" && ["queued", "building", "initializing"].includes(valeur.toLowerCase())) {
+    return "queued";
+  }
+  return null;
+}
+
 /**
  * Traduit la reponse du endpoint d'analyse du depot en rapport exploitable.
  *
@@ -159,7 +168,7 @@ function validerAnalyseDepot(data: unknown): AnalyseDepotRapport | null {
   };
   const vercelBrut = estObjet(data.vercel) ? data.vercel : null;
   const statut = vercelBrut?.statut;
-  if (statut !== "lie" && statut !== "absent" && statut !== "non_verifie") return null;
+  if (statut !== "lie" && statut !== "ambigu" && statut !== "absent" && statut !== "non_verifie") return null;
   const projetBrut = estObjet(vercelBrut?.projet) ? vercelBrut.projet : null;
   const projet = projetBrut && typeof projetBrut.id === "string" && typeof projetBrut.nom === "string"
     ? { id: projetBrut.id, nom: projetBrut.nom, url: chaineOuNull(projetBrut.url) }
@@ -198,8 +207,6 @@ export function ProvisionnerSite({
   const [planId, setPlanId] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [adminEmail, setAdminEmail] = useState("");
-  const [creerDepotGithub, setCreerDepotGithub] = useState(true);
-  const [deployerSurVercel, setDeployerSurVercel] = useState(true);
   const [depotGithubExistant, setDepotGithubExistant] = useState("");
   const [comptesGitHub, setComptesGitHub] = useState<CompteGitHub[]>([]);
   const [compteGitHubSelectionne, setCompteGitHubSelectionne] = useState("");
@@ -225,7 +232,6 @@ export function ProvisionnerSite({
   const [credential, setCredential] = useState<Credential | null>(null);
   const [accesClient, setAccesClient] = useState<AccesClient | null>(null);
   const [deploiement, setDeploiement] = useState<Deploiement | null>(null);
-  const [deploiementDemande, setDeploiementDemande] = useState(false);
   const [avertissement, setAvertissement] = useState<string | null>(null);
   const [etatDeploiement, setEtatDeploiement] = useState<EtatDeploiement | null>(null);
   const [verificationEtat, setVerificationEtat] = useState(false);
@@ -263,14 +269,13 @@ export function ProvisionnerSite({
       depot.full_name.toLocaleLowerCase("fr-FR").includes(terme),
     );
   }, [depotsGitHubDisponibles, rechercheDepotGitHub]);
-  const vercelApplicable = !modeDepotExistant && siteType !== "application" && deployerSurVercel;
-  const automatisationDemandee = !modeDepotExistant && (creerDepotGithub || vercelApplicable);
+  const vercelApplicable = !modeDepotExistant && siteType !== "application";
   const statutAffiche = etatDeploiement?.deployment_status ?? deploiement?.deployment_status ?? null;
   const pollingActif = Boolean(
     credential?.site_id &&
     deploiement &&
     deploiement.vercel_project &&
-    !deploiement.via_projet_existant &&
+    (deploiement.deployment_id || statutAffiche) &&
     statutAffiche !== "ready" &&
     statutAffiche !== "error" &&
     etatDeploiement?.vercel_configured !== false,
@@ -584,16 +589,22 @@ export function ProvisionnerSite({
         setErreurVerification("L’état du déploiement ne peut pas être vérifié pour le moment.");
         return null;
       }
-      const etat = data as EtatDeploiement;
+      const brut = data as EtatDeploiement;
+      const etat: EtatDeploiement = {
+        ...brut,
+        deployment_status: statutDeploiement(brut.deployment_status),
+      };
       setEtatDeploiement(etat);
       setDerniereVerification(new Date());
       setErreurVerification(null);
-      if (etat.deployment_status === "ready" || etat.deployment_status === "error") {
-        setDeploiement((precedent) => precedent
-          ? { ...precedent, deployment_status: etat.deployment_status }
-          : precedent);
-        if (etat.deployment_status === "ready") setAvertissement(null);
-      }
+      setDeploiement((precedent) => precedent
+        ? {
+            ...precedent,
+            deployment_status: etat.deployment_status,
+            deployment_id: etat.deployment_id ?? precedent.deployment_id ?? null,
+          }
+        : precedent);
+      if (etat.deployment_status === "ready") setAvertissement(null);
       return etat;
     } catch {
       setErreurVerification("Vercel n’est pas joignable pour le moment. Une nouvelle tentative suivra.");
@@ -727,7 +738,6 @@ export function ProvisionnerSite({
       // (valeur null), la selection reste inchangee.
       if (rapport.typeSite.valeur) {
         setSiteType(rapport.typeSite.valeur);
-        if (rapport.typeSite.valeur === "application") setDeployerSurVercel(false);
       }
       const premierEmail = rapport.administrateur.emails[0];
       if (premierEmail) {
@@ -798,8 +808,6 @@ export function ProvisionnerSite({
     setAutreLangage("");
     setPlanId("");
     setAdminEmail("");
-    setCreerDepotGithub(true);
-    setDeployerSurVercel(true);
     setDepotGithubExistant("");
     setCompteGitHubSelectionne("");
     setDepotsGitHubDisponibles([]);
@@ -823,7 +831,6 @@ export function ProvisionnerSite({
     setDepotGitHubRattache(null);
     setError(null);
     setCopied(false);
-    setDeploiementDemande(false);
     setAvertissement(null);
     setEtatDeploiement(null);
     setVerificationEtat(false);
@@ -839,6 +846,31 @@ export function ProvisionnerSite({
   useEffect(() => {
     reinitialiserRef.current = reinitialiser;
   });
+
+  function raisonLiaisonVercelIncomplete(): string | null {
+    if (!modeDepotExistant || siteType === "application") return null;
+    if (analyseEnCours) {
+      return "L’analyse du dépôt est en cours : attendez son résultat avant de créer le client.";
+    }
+    if (!analyseDepot) {
+      return analyseErreur
+        ? "L’analyse du dépôt a échoué : relancez-la avant de créer le client."
+        : "Sélectionnez un dépôt et attendez le résultat de l’analyse avant de créer le client.";
+    }
+    const vercel = analyseDepot.vercel;
+    if (vercel.statut === "lie" && vercel.projet) {
+      return relierProjetVercel
+        ? null
+        : "Cochez « Relier automatiquement au projet Vercel » pour lier ce dépôt à son projet Vercel existant avant de créer le client.";
+    }
+    if (vercel.statut === "ambigu") {
+      return "Plusieurs projets Vercel correspondent à ce dépôt : choisissez-en un seul dans Vercel, retirez les liens en double puis relancez l’analyse.";
+    }
+    if (vercel.statut === "absent") {
+      return "Aucun projet Vercel n’est lié à ce dépôt : créez ou reliez le projet dans Vercel, puis relancez l’analyse. Aucun projet n’est créé automatiquement.";
+    }
+    return vercel.raison ?? "Le projet Vercel associé à ce dépôt n’a pas pu être vérifié : vérifiez le compte Vercel puis relancez l’analyse.";
+  }
 
   async function provisionner(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -878,8 +910,12 @@ export function ProvisionnerSite({
       document.getElementById("provisionner-adresse")?.focus();
       return;
     }
+    const blocageVercel = raisonLiaisonVercelIncomplete();
+    if (blocageVercel) {
+      setError(blocageVercel);
+      return;
+    }
 
-    setDeploiementDemande(modeDepotExistant || automatisationDemandee);
     setBusy(true);
     setError(null);
     setSuggestionsNom([]);
@@ -901,9 +937,6 @@ export function ProvisionnerSite({
           url: siteUrl.trim(),
           site_type: siteType,
           admin_email: adminEmail.trim().toLowerCase(),
-          create_github: modeDepotExistant ? false : creerDepotGithub,
-          deploy_vercel: vercelApplicable,
-          auto_deploy: vercelApplicable,
           compte_personnel: surMesComptes,
           ...(modeDepotExistant
             ? {
@@ -967,9 +1000,9 @@ export function ProvisionnerSite({
       );
 
       if (data.deploiement?.via_projet_existant === true) {
-        // Liaison au projet Vercel EXISTANT : les variables MGS_* y ont ete
-        // posées, aucun nouveau projet n'a ete cree et aucun deploiement n'a
-        // ete demarre.
+        // Liaison au projet Vercel existant : les variables MGS_* y sont
+        // posées et une relance de production est demandée ; son état réel est
+        // conservé pour être suivi jusqu'à ready ou error.
         setDeploiement({
           github_repository: typeof data.github_repository === "string"
             ? data.github_repository
@@ -980,9 +1013,15 @@ export function ProvisionnerSite({
           website_url: typeof data.deploiement.url === "string"
             ? data.deploiement.url
             : null,
-          deployment_status: null,
-          deployment_id: null,
+          invitation_sent: Boolean(data.client_access?.invitation_sent),
+          deployment_status: statutDeploiement(data.deploiement.deployment_status),
+          deployment_id: typeof data.deploiement.deployment_id === "string"
+            ? data.deploiement.deployment_id
+            : null,
           via_projet_existant: true,
+          avertissement: typeof data.deploiement.avertissement === "string"
+            ? data.deploiement.avertissement
+            : null,
         });
       } else if (data.deploiement) {
         setDeploiement({
@@ -994,11 +1033,7 @@ export function ProvisionnerSite({
             ? data.deploiement.website_url
             : null,
           invitation_sent: data.deploiement.invitation_sent,
-          deployment_status: data.deploiement.deployment_status === "queued" ||
-            data.deploiement.deployment_status === "ready" ||
-            data.deploiement.deployment_status === "error"
-            ? data.deploiement.deployment_status
-            : null,
+          deployment_status: statutDeploiement(data.deploiement.deployment_status),
           deployment_id: typeof data.deploiement.deployment_id === "string"
             ? data.deploiement.deployment_id
             : null,
@@ -1027,19 +1062,47 @@ export function ProvisionnerSite({
   if (!formulaireOuvert || typeof document === "undefined") return null;
 
   const liaisonVercelReussie = deploiement?.via_projet_existant === true;
+  const invitationConfirmee = accesClient?.invitation_sent === true;
+  const ressourcesConfirmees = Boolean(credential) &&
+    invitationConfirmee &&
+    !avertissement &&
+    (!deploiement?.vercel_project || statutAffiche === "ready");
+  const liaisonVercelPrevue = modeDepotExistant &&
+    relierProjetVercel &&
+    analyseDepot?.vercel.statut === "lie" &&
+    Boolean(analyseDepot.vercel.projet);
+  const blocageLiaisonVercel = raisonLiaisonVercelIncomplete();
   const sousTitreEntete = credential
     ? modeDepotExistant
       ? liaisonVercelReussie
-        ? "Le client est créé ; le dépôt existant et le projet Vercel sont reliés."
-        : "Le client est créé et le dépôt existant est rattaché."
-      : statutAffiche === "ready"
-      ? "Espace client, dépôt et déploiement prêts."
-      : statutAffiche === "error"
-        ? "Espace client créé ; Vercel signale une erreur."
-        : "Espace client créé ; vérification du déploiement en cours."
+        ? ressourcesConfirmees
+          ? "Le client est créé ; le dépôt existant et le projet Vercel sont reliés et le déploiement est prêt."
+          : statutAffiche === "error"
+            ? "Le client est créé ; le projet Vercel relié signale une erreur de déploiement."
+            : statutAffiche === null
+              ? "Le client est créé ; le projet Vercel est relié, relance de production à confirmer."
+              : statutAffiche === "ready"
+                ? "Le client est créé ; déploiement prêt, accès client à confirmer."
+                : "Le client est créé ; vérification du déploiement du projet Vercel relié en cours."
+        : invitationConfirmee && !avertissement
+          ? "Le client est créé et le dépôt existant est rattaché."
+          : "Le client est créé ; le rattachement ou l’accès client reste à confirmer."
+      : ressourcesConfirmees
+        ? "Espace client, dépôt et déploiement prêts."
+        : statutAffiche === "error"
+          ? "Espace client créé ; Vercel signale une erreur."
+          : deploiement?.vercel_project
+            ? statutAffiche === "ready"
+              ? "Espace client créé ; déploiement prêt, accès client à confirmer."
+              : statutAffiche === null
+                ? "Espace client créé ; état du déploiement à confirmer."
+                : "Espace client créé ; vérification du déploiement en cours."
+            : invitationConfirmee && !avertissement
+              ? "Espace client créé et accès client confirmé."
+              : "Espace client créé ; une étape reste à confirmer."
     : modeDepotExistant
       ? "Créez un client à partir d’un dépôt déjà accessible par un compte GitHub connecté."
-      : "Créez l’espace client et choisissez ce qu’il faut créer.";
+      : "Créez l’espace client et ses ressources.";
   const depotAffiche = depotGitHubRattache ?? deploiement?.github_repository ?? null;
 
   return createPortal(
@@ -1084,9 +1147,9 @@ export function ProvisionnerSite({
               ID du site client : {reposAssezSite}.
             </div>
           )}
-          {!busy && !credential && vercelApplicable && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
+          {!busy && !credential && !modeDepotExistant && !chargementComptesGitHub && !mesComptes?.github && comptesGitHub.length === 0 && (
             <div className="notice warning" role="status">
-              Aucun connecteur GitHub n’est visible pour cet administrateur : l’hébergement Vercel ne pourra s’activer qu’après l’ajout du connecteur (Déploiements › Comptes fournisseurs, selon le produit), ou avec la configuration serveur du compte unique. Si l’hébergement n’est pas nécessaire, décochez le déploiement sur Vercel.
+              Aucun connecteur GitHub n’est visible pour cet administrateur : la création du dépôt GitHub est obligatoire pour un nouveau site (et le déploiement Vercel pour un site web). Ajoutez le connecteur dans Déploiements › Comptes fournisseurs, selon le produit, ou configurez le compte serveur avant de créer le client.
             </div>
           )}
           {suggestionsNom.length > 0 && (
@@ -1122,32 +1185,24 @@ export function ProvisionnerSite({
               <div className={styles.progressionLigne}>
                 <Spinner taille={16} libelle="Création du site en cours" />
                 <span>
-                  {deploiementDemande
-                    ? modeDepotExistant
-                      ? relierProjetVercel &&
-                        analyseDepot?.vercel.statut === "lie" &&
-                        analyseDepot.vercel.projet
-                        ? "Création du client, rattachement du dépôt et liaison au projet Vercel existant."
-                        : "Création du client et rattachement du dépôt GitHub existant."
-                      : vercelApplicable
+                  {modeDepotExistant
+                    ? liaisonVercelPrevue
+                      ? "Création du client, rattachement du dépôt et liaison au projet Vercel existant."
+                      : "Création du client et rattachement du dépôt GitHub existant."
+                    : vercelApplicable
                       ? "Création de l’espace, du dépôt GitHub et du projet Vercel."
-                      : "Création de l’espace et du dépôt GitHub."
-                    : "Création de l’espace client, du site et des accès sécurisés."}
+                      : "Création de l’espace et du dépôt GitHub."}
                 </span>
                 {secondesEcoulees > 0 && <span className={styles.progressionTemps}>{secondesEcoulees} s</span>}
               </div>
               <p>
-                {deploiementDemande
-                  ? modeDepotExistant
-                    ? relierProjetVercel &&
-                      analyseDepot?.vercel.statut === "lie" &&
-                      analyseDepot.vercel.projet
-                      ? "Le dépôt n’est ni modifié ni déployé ; le projet Vercel existant reçoit uniquement les variables MGS_*."
-                      : "Le dépôt n’est ni modifié ni déployé ; seul son rattachement au nouveau client est créé."
-                    : vercelApplicable
+                {modeDepotExistant
+                  ? liaisonVercelPrevue
+                    ? "Le dépôt n’est pas modifié ; les variables MGS_* sont posées sur le projet Vercel existant et une relance de production est demandée."
+                    : "Le dépôt n’est pas modifié ; seul son rattachement au nouveau client est créé."
+                  : vercelApplicable
                     ? "Le build Vercel continue en arrière-plan ; son état se met à jour ci-dessous."
-                    : "Le dépôt GitHub est créé sans lancer de déploiement Vercel."
-                  : "Les identifiants sécurisés sont générés pendant cette opération."}
+                    : "Le dépôt GitHub est créé ; Vercel n’est pas applicable à une application mobile."}
               </p>
             </div>
           )}
@@ -1172,9 +1227,17 @@ export function ProvisionnerSite({
                   </strong>
                   <p>
                     {liaisonVercelReussie
-                      ? `Le dépôt existant est associé au nouveau client. Le projet Vercel « ${deploiement?.vercel_project ?? ""} » a reçu les variables MGS_* ; aucun nouveau projet n’a été créé ni déployé.`
+                      ? `Les variables MGS_* sont posées sur le projet Vercel « ${deploiement?.vercel_project ?? ""} ». ${
+                        statutAffiche === "ready"
+                          ? "Le déploiement de production est prêt."
+                          : statutAffiche === "error"
+                            ? "Vercel signale une erreur lors de la relance de production ; le projet est conservé."
+                            : statutAffiche === null
+                              ? "La relance de production n’a pas été confirmée ; consultez l’avertissement."
+                              : "La relance de production attend la confirmation de Vercel."
+                      }`
                       : depotGitHubRattache
-                      ? "Le dépôt existant est associé au nouveau client. Aucun dépôt ni déploiement Vercel n’a été créé."
+                      ? "Le dépôt existant est associé au nouveau client."
                       : deploiement?.vercel_project
                       ? statutAffiche === "ready"
                         ? `Le déploiement de « ${name} » est confirmé par Vercel.`
@@ -1184,15 +1247,13 @@ export function ProvisionnerSite({
                       : deploiement
                         ? siteType === "application"
                           ? `Dépôt créé pour ${langageApplication === "other" ? autreLangage || "un autre langage" : LANGAGES_APPLICATIONS.find((langage) => langage.id === langageApplication)?.label}. Le code natif reste à initialiser.`
-                          : "Le dépôt est prêt. Aucun déploiement Vercel n’a été demandé."
-                        : deploiementDemande
-                          ? "La création des ressources demandées a échoué ou n’a pas été confirmée ; consultez l’avertissement."
-                          : "Aucun dépôt GitHub ni déploiement Vercel n’a été demandé."}
+                          : "Le dépôt est prêt."
+                        : "La création des ressources demandées a échoué ou n’a pas été confirmée ; consultez l’avertissement."}
                   </p>
                 </div>
               </div>
 
-              {deploiement?.vercel_project && !liaisonVercelReussie && (
+              {deploiement?.vercel_project && (
                 <div className={styles.statutLigne} role="status" aria-live="polite">
                   <span className={styles.statutNom}>
                     <span
@@ -1203,35 +1264,32 @@ export function ProvisionnerSite({
                   </span>
                   <span className={styles.statutActions}>
                     <strong>
-                      {statutAffiche === "ready" ? "Prêt" : statutAffiche === "error" ? "Erreur" : "En cours"}
+                      {statutAffiche === "ready"
+                        ? "Prêt"
+                        : statutAffiche === "error"
+                          ? "Erreur"
+                          : statutAffiche === null
+                            ? "Non confirmé"
+                            : "En cours"}
                     </strong>
                     <small>
                       {derniereVerification
                         ? `Vérifié à ${derniereVerification.toLocaleTimeString("fr-FR")}`
-                        : "Vérification automatique"}
+                        : !statutAffiche && !deploiement.deployment_id
+                          ? "Relance de production non confirmée"
+                          : "Vérification automatique"}
                     </small>
-                    <button
-                      className="text-button"
-                      type="button"
-                      disabled={verificationEtat || !credential}
-                      onClick={() => {
-                        if (credential) void verifierEtat(credential.site_id);
-                      }}>
-                      {verificationEtat ? "Vérification…" : "Vérifier"}
-                    </button>
-                  </span>
-                </div>
-              )}
-
-              {liaisonVercelReussie && (
-                <div className={styles.statutLigne} role="status">
-                  <span className={styles.statutNom}>
-                    <span className={`${styles.statutPoint} ${styles.statutPointPret}`} aria-hidden="true" />
-                    Projet Vercel relié
-                  </span>
-                  <span className={styles.statutActions}>
-                    <strong>Variables MGS_* posées</strong>
-                    <small>Aucun déploiement déclenché</small>
+                    {(deploiement.deployment_id || statutAffiche) && (
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={verificationEtat || !credential}
+                        onClick={() => {
+                          if (credential) void verifierEtat(credential.site_id);
+                        }}>
+                        {verificationEtat ? "Vérification…" : "Vérifier"}
+                      </button>
+                    )}
                   </span>
                 </div>
               )}
@@ -1262,6 +1320,12 @@ export function ProvisionnerSite({
                         <span className={styles.ressourceLabel}>Projet Vercel</span>
                         <code className={styles.ressourceValeur}>{deploiement.vercel_project}</code>
                       </div>
+                      {deploiement.deployment_id && (
+                        <div className={styles.ressource}>
+                          <span className={styles.ressourceLabel}>Déploiement Vercel</span>
+                          <code className={styles.ressourceValeur}>{deploiement.deployment_id}</code>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
@@ -1599,13 +1663,19 @@ export function ProvisionnerSite({
                                 Relier automatiquement au projet Vercel
                                 {analyseDepot.vercel.projet ? ` « ${analyseDepot.vercel.projet.nom} »` : ""} :
                                 les variables MGS_* (plateforme, clé, secret) y seront posées ou remplacées.
-                                Aucun nouveau projet n’est créé, renommé ni déployé.
+                                Aucun nouveau projet n’est créé ni renommé ; une relance de production peut être demandée pour appliquer les variables MGS_*.
                               </label>
                             </div>
                           )}
-                          {analyseDepot.vercel.statut === "non_verifie" && (
+                          {analyseDepot.vercel.statut !== "lie" && (
                             <div className="notice warning" role="status">
                               {analyseDepot.vercel.raison ?? "Le projet Vercel associé à ce dépôt n’a pas pu être vérifié."}
+                              {siteType !== "application" && (
+                                <>
+                                  {" "}
+                                  Reliez le dépôt à un seul projet Vercel existant puis relancez l’analyse : aucun projet n’est créé automatiquement.
+                                </>
+                              )}
                             </div>
                           )}
                         </>
@@ -1667,9 +1737,11 @@ export function ProvisionnerSite({
                       placeholder="https://exemple.com"
                     />
                     <small>{modeDepotExistant
-                      ? siteUrlAuto && siteUrl === siteUrlAuto
-                        ? "Remplie à partir du projet Vercel détecté — vous pouvez la modifier."
-                        : "Facultative : le dépôt existant ne sera pas déployé ni modifié."
+                      ? siteType === "application"
+                        ? "Facultative : portail web relié à l’application mobile, qui doit répondre sur /auth/callback."
+                        : siteUrlAuto && siteUrl === siteUrlAuto
+                          ? "Remplie à partir du projet Vercel détecté — vous pouvez la modifier."
+                          : "Remplie par défaut avec l’adresse du projet Vercel relié ; vous pouvez la modifier."
                       : "Cette adresse doit répondre sur /auth/callback. Pour une application mobile, indiquez le portail web client relié à l’application."}</small>
                   </label>
                 )}
@@ -1714,7 +1786,6 @@ export function ProvisionnerSite({
                       aria-label={`${item.label}. ${item.desc}`}
                       onClick={() => {
                         setSiteType(item.id);
-                        if (item.id === "application") setDeployerSurVercel(false);
                       }}>
                       <span className={styles.typeIcone} aria-hidden="true"><IconeType id={item.id} /></span>
                       <span className={styles.typeTexte}>
@@ -1781,93 +1852,54 @@ export function ProvisionnerSite({
                 <section className={styles.section}>
                   <div className={styles.sectionTete}>
                     <h3>Ressources</h3>
-                    <p>Chaque ressource est créée séparément et reste facultative.</p>
+                    <p>
+                      Un dépôt GitHub privé est créé pour tout nouveau site.
+                      {siteType === "application"
+                        ? " Vercel n’est pas applicable à une application mobile native."
+                        : " Le projet et le déploiement Vercel sont obligatoires pour un site web."}
+                    </p>
                   </div>
-                  <div className={styles.bascules}>
-                  <label className={styles.bascule} htmlFor="switch-github">
-                    <span className={styles.basculeTexte}>
-                      <span className={styles.basculeTitre}>Dépôt GitHub privé</span>
-                      <span className={styles.basculeDesc}>Crée le dépôt du projet dans le compte configuré.</span>
-                    </span>
-                    <input
-                      className={styles.interrupteur}
-                      type="checkbox"
-                      id="switch-github"
-                      checked={creerDepotGithub}
-                      onChange={(event) => {
-                        setCreerDepotGithub(event.target.checked);
-                        if (!event.target.checked) setDeployerSurVercel(false);
-                      }}
-                    />
-                  </label>
-                  <label
-                    className={`${styles.bascule} ${siteType === "application" || !creerDepotGithub ? styles.basculeDesactive : ""}`}
-                    htmlFor="switch-vercel">
-                    <span className={styles.basculeTexte}>
-                      <span className={styles.basculeTitre}>Projet et déploiement Vercel</span>
-                      <span className={styles.basculeDesc}>
-                        {siteType === "application"
-                          ? "Indisponible pour une application mobile native."
-                          : creerDepotGithub
-                            ? "Relie le dépôt à Vercel et lance le premier déploiement."
-                            : "Active d’abord la création du dépôt GitHub."}
-                      </span>
-                    </span>
-                    <input
-                      className={styles.interrupteur}
-                      type="checkbox"
-                      id="switch-vercel"
-                      checked={deployerSurVercel && siteType !== "application"}
-                      disabled={siteType === "application" || !creerDepotGithub}
-                      onChange={(event) => setDeployerSurVercel(event.target.checked)}
-                    />
-                  </label>
-                </div>
-                {mesComptes?.unique && (creerDepotGithub || vercelApplicable) && (
-                  <p className={styles.basculeDesc}>
-                    Compte unique de la plateforme : GitHub {mesComptes.github ? `@${mesComptes.github}` : "de la plateforme"}
-                    {" · "}Vercel {mesComptes.vercel ?? "de la plateforme"}.
-                  </p>
-                )}
-                {!mesComptes?.unique && mesComptes?.github && (creerDepotGithub || vercelApplicable) && (
-                  <label className={styles.bascule} htmlFor="switch-comptes-personnels">
-                    <span className={styles.basculeTexte}>
-                      <span className={styles.basculeTitre}>Publier sur mes comptes</span>
-                      <span className={styles.basculeDesc}>
-                        GitHub @{mesComptes.github}
-                        {" · "}
-                        {mesComptes.vercel
-                          ? `Vercel ${mesComptes.vercel}`
-                          : vercelApplicable
-                            ? "compte Vercel personnel non connecté : le déploiement sera refusé"
-                            : "sans déploiement Vercel"}
-                      </span>
-                    </span>
-                    <input
-                      className={styles.interrupteur}
-                      type="checkbox"
-                      id="switch-comptes-personnels"
-                      checked={publierSurMesComptes}
-                      onChange={(event) => setPublierSurMesComptes(event.target.checked)}
-                    />
-                  </label>
-                )}
-                  {(creerDepotGithub || vercelApplicable) && (
-                    <div className={styles.apercu}>
-                      {creerDepotGithub && (
-                        <div className={styles.apercuItem}>
-                          <span>Dépôt</span>
-                          <code>{repoGithubPrevu}</code>
-                        </div>
-                      )}
-                      {vercelApplicable && (
-                        <div className={styles.apercuItem}>
-                          <span>Vercel</span>
-                          <code>{urlVercelPrevue}</code>
-                        </div>
-                      )}
-                    </div>
+                  {mesComptes?.unique && (
+                    <p className={styles.basculeDesc}>
+                      Compte unique de la plateforme : GitHub {mesComptes.github ? `@${mesComptes.github}` : "de la plateforme"}
+                      {" · "}Vercel {mesComptes.vercel ?? "de la plateforme"}.
+                    </p>
                   )}
+                  {!mesComptes?.unique && mesComptes?.github && (
+                    <label className={styles.bascule} htmlFor="switch-comptes-personnels">
+                      <span className={styles.basculeTexte}>
+                        <span className={styles.basculeTitre}>Publier sur mes comptes</span>
+                        <span className={styles.basculeDesc}>
+                          GitHub @{mesComptes.github}
+                          {" · "}
+                          {vercelApplicable
+                            ? mesComptes.vercel
+                              ? `Vercel ${mesComptes.vercel}`
+                              : "compte Vercel personnel non connecté : le déploiement sera refusé"
+                            : "Vercel non applicable pour une application mobile native"}
+                        </span>
+                      </span>
+                      <input
+                        className={styles.interrupteur}
+                        type="checkbox"
+                        id="switch-comptes-personnels"
+                        checked={publierSurMesComptes}
+                        onChange={(event) => setPublierSurMesComptes(event.target.checked)}
+                      />
+                    </label>
+                  )}
+                  <div className={styles.apercu}>
+                    <div className={styles.apercuItem}>
+                      <span>Dépôt</span>
+                      <code>{repoGithubPrevu}</code>
+                    </div>
+                    {vercelApplicable && (
+                      <div className={styles.apercuItem}>
+                        <span>Vercel</span>
+                        <code>{urlVercelPrevue}</code>
+                      </div>
+                    )}
+                  </div>
                 </section>
               )}
 
@@ -1930,6 +1962,7 @@ export function ProvisionnerSite({
                   !name.trim() ||
                   !adminEmail.trim() ||
                   !planSelectionne ||
+                  Boolean(blocageLiaisonVercel) ||
                   (modeDepotExistant && (
                     !compteGitHubSelectionne ||
                     !depotGithubExistant.trim() ||
@@ -1942,10 +1975,8 @@ export function ProvisionnerSite({
                   : modeDepotExistant
                     ? "Créer le client depuis ce dépôt"
                     : vercelApplicable
-                    ? "Créer et déployer"
-                    : creerDepotGithub
-                      ? "Créer et préparer le dépôt"
-                      : "Créer le projet"}
+                      ? "Créer et déployer"
+                      : "Créer et préparer le dépôt"}
               </button>
             </>
           )}

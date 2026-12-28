@@ -43,8 +43,8 @@ const routeSiteCallback = readFileSync(
   "utf8",
 );
 
-test("le provisionnement déclenche l’automatisation serveur uniquement à la demande", () => {
-  // L'automatisation (creation depot/projet selon les drapeaux du corps) est
+test("le provisionnement déclenche l’automatisation serveur obligatoire sans drapeaux facultatifs", () => {
+  // L'automatisation (depot GitHub puis, pour un site web, Vercel) est
   // executee par mgs-vps ; la console relaie le corps tel quel apres ses
   // verrous de permission et de code personnel.
   assert.match(routeProvision, /const CHEMIN = "\/v1\/admin\/sites\/provision"/);
@@ -52,8 +52,10 @@ test("le provisionnement déclenche l’automatisation serveur uniquement à la 
   assert.match(routeProvision, /exigerReauthentification\(request, authorization\.email\)/);
   assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
   assert.doesNotMatch(routeProvision, /getAdminClient|@supabase\/|supabase-admin|\.rpc\(/);
-  assert.match(interfaceProvision, /create_github: modeDepotExistant \? false : creerDepotGithub/);
-  assert.match(interfaceProvision, /deploy_vercel: vercelApplicable/);
+  assert.doesNotMatch(interfaceProvision, /\bcreate_github\s*:/);
+  assert.doesNotMatch(interfaceProvision, /\bdeploy_vercel\s*:/);
+  assert.doesNotMatch(interfaceProvision, /\bauto_deploy\s*:/);
+  assert.match(interfaceProvision, /compte_personnel: surMesComptes/);
   assert.match(interfaceProvision, /data\.deploiement/);
   assert.doesNotMatch(interfaceProvision, /fetch\("\/api\/admin\/sites\/deploy"/);
 });
@@ -70,13 +72,13 @@ test("le type et le nom du site sont transmis au modèle Vercel", () => {
 });
 
 test("les applications mobiles créent un dépôt GitHub sans déploiement Vercel", () => {
-  // Le cas "application" (depot sans deploiement Vercel, modele Expo) est
-  // decide par mgs-vps a partir du corps relaie ; l'ecran garde ses choix.
+  // Le cas "application" (depot GitHub obligatoire, Vercel non applicable,
+  // modele Expo) est decide par mgs-vps ; l'ecran l'explique sans bascule.
   assert.match(routeProvision, /proxyAdmin\(request, \{ chemin: CHEMIN, body: corps \}\)/);
-  assert.match(interfaceProvision, /disabled=\{siteType === "application" \|\| !creerDepotGithub\}/);
+  assert.doesNotMatch(interfaceProvision, /switch-github|switch-vercel/);
+  assert.match(interfaceProvision, /Un dépôt GitHub privé est créé pour tout nouveau site/);
   assert.match(interfaceProvision, /Le modèle Expo est disponible ; les autres langages sont conservés comme préférence/);
-  assert.match(interfaceProvision, /Dépôt GitHub privé/);
-  assert.match(interfaceProvision, /application mobile native/);
+  assert.match(interfaceProvision, /Vercel n’est pas applicable à une application mobile native/);
   assert.match(routeDeploy, /proxyAdmin/);
   assert.doesNotMatch(routeDeploy, /expo-generic|vercel_project: null|getAdminClient/);
 });
@@ -89,7 +91,7 @@ test("les choix de type gardent leur apparence, et la fenêtre sort des calques 
   assert.match(stylesProvision, /z-index:\s*1200/);
   assert.match(interfaceProvision, /Application mobile/);
   assert.match(interfaceProvision, /aria-pressed=\{siteType === item\.id\}/);
-  assert.match(interfaceProvision, /setDeployerSurVercel\(false\)/);
+  assert.match(interfaceProvision, /const vercelApplicable = !modeDepotExistant && siteType !== "application"/);
   assert.match(interfaceProvision, /Nouveau projet/);
 });
 
@@ -156,12 +158,15 @@ test("l’invitation sans URL attend le déploiement Vercel quand il est demand�
   assert.doesNotMatch(routeDeploy, /inviterResponsable|getAdminClient/);
 });
 
-test("un dépôt GitHub existant peut devenir un nouveau client sans être modifié ni déployé", () => {
+test("un dépôt GitHub existant devient un client en le reliant à son projet Vercel", () => {
   assert.match(panneauDeveloppement, /Créer un client depuis un dépôt/);
   assert.match(panneauDeveloppement, /modeInitial=\{modeCreationSite\}/);
   assert.match(interfaceProvision, /existing_github_repository: depotGithubExistant\.trim\(\)/);
   assert.match(interfaceProvision, /github_compte_id: compteGitHubSelectionne/);
-  assert.match(interfaceProvision, /Le dépôt n’est ni modifié ni déployé/);
+  assert.match(interfaceProvision, /Le dépôt n’est pas modifié/);
+  assert.match(interfaceProvision, /les variables MGS_\* sont posées sur le projet Vercel existant et une relance de production est demandée/);
+  assert.match(interfaceProvision, /relier_vercel_projet: analyseDepot\.vercel\.projet\.nom/);
+  assert.match(interfaceProvision, /PROJET_VERCEL_REQUIS|Aucun projet Vercel n’est lié à ce dépôt/);
   // Verification du depot et refus "deja associe" : mgs-vps. La console
   // garde le verrou `github.manage` des qu'un depot existant est demande.
   assert.match(routeProvision, /demandeDepotExistant\(corps\)/);
@@ -214,11 +219,13 @@ test("un responsable déjà inscrit reçoit un lien de connexion vers le site cr
 });
 
 test("l’interface distingue les ressources créées du statut de déploiement confirmé", () => {
-  assert.match(interfaceProvision, /Dépôt GitHub privé/);
-  assert.match(interfaceProvision, /Projet et déploiement Vercel/);
-  assert.match(interfaceProvision, /auto_deploy/);
+  assert.match(interfaceProvision, /Déploiement Vercel/);
+  assert.match(interfaceProvision, /Relance de production non confirmée/);
+  assert.match(interfaceProvision, /statutDeploiement\(data\.deploiement\.deployment_status\)/);
   assert.match(interfaceProvision, /attend la confirmation de Vercel/);
-  assert.match(interfaceProvision, /Aucun dépôt GitHub ni déploiement Vercel n’a été demandé/);
+  assert.match(interfaceProvision, /invitationConfirmee/);
+  assert.match(interfaceProvision, /à confirmer/);
+  assert.doesNotMatch(interfaceProvision, /Chaque ressource est créée séparément et reste facultative/);
   assert.doesNotMatch(interfaceProvision, /100% automatique|déploiement instantané/i);
 });
 
