@@ -118,11 +118,13 @@ export function PanneauRealisations({
 
   useEffect(() => {
     const controleur = new AbortController();
-    setErreur(null);
     async function lire() {
       try {
         const lues = await chargerSites(controleur.signal);
-        if (!controleur.signal.aborted) setSites(lues);
+        if (!controleur.signal.aborted) {
+          setSites(lues);
+          setErreur(null);
+        }
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") return;
         if (!controleur.signal.aborted) {
