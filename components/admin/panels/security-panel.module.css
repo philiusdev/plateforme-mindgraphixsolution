@@ -1,0 +1,125 @@
+.securityPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .securityPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.tabs {
+  /* Styles from tabs.css */
+}
+
+.tabCount {
+  margin-left: var(--espace-1);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.tableWrapper {
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  background: var(--console-surface);
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dataTable th,
+.dataTable td {
+  padding: var(--espace-3) var(--espace-4);
+  text-align: left;
+  border-bottom: 1px solid var(--console-bord);
+}
+
+.dataTable th {
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--console-doux);
+  background: var(--console-surface-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dataTable tr:last-child td {
+  border-bottom: none;
+}
+
+.dataTable tr:hover td {
+  background: var(--console-surface-2);
+}
+
+.dataTable code {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  background: var(--console-surface-2);
+  padding: 2px 6px;
+  border-radius: var(--rayon);
+}
+
+.mfaSettings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.mfaItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-4);
+  padding: var(--espace-4);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  flex-wrap: wrap;
+}
+
+.mfaItem > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.mfaItem strong {
+  display: block;
+  color: var(--console-encre);
+  margin-bottom: var(--espace-1);
+}
+
+.mfaSelect {
+  padding: var(--espace-2) var(--espace-3);
+  font-size: var(--ui-text-body);
+  font-family: var(--font-sans);
+  color: var(--console-encre);
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  min-width: 180px;
+}
+
+.panel-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--console-doux);
+}

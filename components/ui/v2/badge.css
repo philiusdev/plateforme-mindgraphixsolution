@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Badge — Styles
+   ========================================================================== */
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 20px;
+  padding: 0 var(--ui-espace-2);
+  border-radius: var(--ui-puce);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.ui-badge--small {
+  min-height: 16px;
+  padding: 0 var(--ui-espace-1);
+  font-size: 11px;
+}
+
+/* Tons */
+.ui-badge--neutre {
+  background: var(--ui-surface-2);
+  color: var(--ui-muted);
+  border-color: var(--ui-bord);
+}
+
+.ui-badge--vert {
+  background: color-mix(in srgb, var(--ui-success) 12%, transparent);
+  color: var(--ui-success);
+  border-color: color-mix(in srgb, var(--ui-success) 25%, transparent);
+}
+
+.ui-badge--orange {
+  background: color-mix(in srgb, var(--ui-warning) 14%, transparent);
+  color: var(--ui-warning);
+  border-color: color-mix(in srgb, var(--ui-warning) 25%, transparent);
+}
+
+.ui-badge--rouge {
+  background: color-mix(in srgb, var(--ui-danger) 12%, transparent);
+  color: var(--ui-danger);
+  border-color: color-mix(in srgb, var(--ui-danger) 25%, transparent);
+}
+
+.ui-badge--bleu {
+  background: color-mix(in srgb, var(--ui-info) 12%, transparent);
+  color: var(--ui-info);
+  border-color: color-mix(in srgb, var(--ui-info) 25%, transparent);
+}
+
+/* Avec point indicateur */
+.ui-badge--avec-point {
+  gap: var(--ui-espace-1);
+}
+
+.ui-badge-point {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  animation: ui-badge-pulse 2s ease-in-out infinite;
+}
+
+@keyframes ui-badge-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Compteur */
+.ui-badge--compteur {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0 6px;
+}
+
+.ui-badge--compteur.ui-badge--small {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0 4px;
+}

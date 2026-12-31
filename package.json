@@ -27,6 +27,7 @@
     "@uiw/react-codemirror": "^4.25.12",
     "fflate": "^0.8.3",
     "graphql": "^17.1.0",
+    "motion": "^15.0.4",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

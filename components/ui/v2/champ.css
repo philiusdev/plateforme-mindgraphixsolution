@@ -1,0 +1,198 @@
+/* ==========================================================================
+   Champ — Styles
+   ========================================================================== */
+
+.ui-champ {
+  display: grid;
+  gap: var(--ui-espace-1);
+  width: 100%;
+}
+
+.ui-champ-label {
+  font-size: var(--ui-text-label);
+  font-weight: 500;
+  color: var(--ui-encre);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ui-champ-requis {
+  color: var(--ui-danger);
+  margin-left: 2px;
+}
+
+.ui-champ-conteneur {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-espace-2);
+}
+
+.ui-champ-controle {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--ui-bord);
+  border-radius: var(--ui-rayon);
+  background: var(--ui-surface-2);
+  color: var(--ui-encre);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-body);
+  line-height: 1.5;
+  transition:
+    border-color var(--ui-transition-rapide) var(--ui-ease),
+    background-color var(--ui-transition-rapide) var(--ui-ease),
+    box-shadow var(--ui-transition-rapide) var(--ui-ease);
+}
+
+.ui-champ-controle::placeholder {
+  color: var(--ui-muted);
+  opacity: 0.7;
+}
+
+/* Tailles */
+.ui-champ--small .ui-champ-controle {
+  min-height: 36px;
+  padding: 0 var(--ui-espace-3);
+  font-size: var(--ui-text-small);
+}
+
+.ui-champ:not(.ui-champ--small):not(.ui-champ--large) .ui-champ-controle {
+  min-height: 44px;
+  padding: 0 var(--ui-espace-3);
+}
+
+.ui-champ--large .ui-champ-controle {
+  min-height: 52px;
+  padding: 0 var(--ui-espace-4);
+  font-size: var(--ui-text-emphasis);
+}
+
+/* Textarea */
+.ui-champ-controle[textarea] {
+  min-height: 100px;
+  resize: vertical;
+  padding: var(--ui-espace-2) var(--ui-espace-3);
+  line-height: 1.55;
+}
+
+/* États */
+.ui-champ-controle:hover:not(:disabled):not([aria-disabled="true"]) {
+  border-color: var(--ui-line-fort);
+}
+
+.ui-champ-controle:focus-visible {
+  outline: none;
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 3px var(--ui-focus-glow, color-mix(in srgb, var(--ui-focus) 25%, transparent));
+}
+
+.ui-champ--erreur .ui-champ-controle {
+  border-color: var(--ui-danger);
+}
+
+.ui-champ--erreur .ui-champ-controle:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-danger) 25%, transparent);
+}
+
+.ui-champ--desactive .ui-champ-controle,
+.ui-champ-controle:disabled,
+.ui-champ-controle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--ui-surface);
+}
+
+/* Addendum (bouton/icône à droite) */
+.ui-champ--avec-addendum .ui-champ-controle {
+  border-end-end-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.ui-champ-addendum {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--ui-espace-3);
+  border: 1px solid var(--ui-bord);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: var(--ui-rayon);
+  border-start-end-radius: var(--ui-rayon);
+  background: var(--ui-surface-2);
+  color: var(--ui-encre);
+  border-inline-start: none;
+}
+
+.ui-champ--small .ui-champ-addendum {
+  min-height: 36px;
+}
+
+.ui-champ--large .ui-champ-addendum {
+  min-height: 52px;
+}
+
+/* Messages */
+.ui-champ-aide,
+.ui-champ-erreur {
+  margin: 0;
+  font-size: var(--ui-text-small);
+  line-height: 1.4;
+}
+
+.ui-champ-aide {
+  color: var(--ui-muted);
+}
+
+.ui-champ-erreur {
+  color: var(--ui-danger);
+}
+
+/* Groupe de champs (horizontal) */
+.ui-groupe-champs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ui-espace-3);
+}
+
+.ui-groupe-champs > .ui-champ {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* Grille de champs */
+.ui-grille-champs {
+  display: grid;
+  grid-template-columns: repeat(var(--grille-colonnes, 2), 1fr);
+  gap: var(--ui-espace-3);
+}
+
+@media (max-width: 760px) {
+  .ui-grille-champs {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Select natif — flèche personnalisée */
+.ui-champ-controle select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2355534c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--ui-espace-3) center;
+  padding-inline-end: var(--ui-espace-7);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ui-champ-controle select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
+html[data-theme="sombre"] .ui-champ-controle select,
+html[data-theme="dark"] .ui-champ-controle select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a9a498' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] .ui-champ-controle select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2355534c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}

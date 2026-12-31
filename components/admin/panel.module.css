@@ -1,0 +1,43 @@
+.panel {
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  overflow: hidden;
+  transition: box-shadow var(--transition) var(--ease), border-color var(--transition) var(--ease);
+}
+
+.panel:hover {
+  box-shadow: var(--console-ombre);
+}
+
+.elevated {
+  box-shadow: var(--console-ombre);
+  border-color: transparent;
+}
+
+.outlined {
+  border-color: var(--console-line-fort);
+}
+
+.sansPadding .panelBody {
+  padding: 0;
+}
+
+.panelBody {
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .panel {
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    margin-left: calc(-1 * var(--espace-4));
+    margin-right: calc(-1 * var(--espace-4));
+    width: calc(100% + 2 * var(--espace-4));
+  }
+
+  .panelBody {
+    padding: var(--espace-3);
+  }
+}

@@ -1,0 +1,115 @@
+.espaceClientPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-6);
+}
+
+.clientHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espace-4);
+  padding: var(--espace-5);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  background: var(--console-surface);
+  flex-wrap: wrap;
+}
+
+.clientIdentity {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  flex: 1;
+  minWidth: 280px;
+}
+
+.clientActions {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  flex-wrap: wrap;
+}
+
+.tabsContainer {
+  marginTop: var(--espace-2);
+}
+
+.drawerContent {
+  padding: var(--espace-2) 0;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  marginBottom: var(--espace-5);
+  paddingBottom: var(--espace-4);
+  borderBottom: 1px solid var(--console-bord);
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espace-4);
+  marginBottom: var(--espace-5);
+}
+
+.detailGrid dt {
+  font-size: var(--ui-text-label);
+  color: var(--console-doux);
+  marginBottom: var(--espace-1);
+}
+
+.detailGrid dd {
+  fontSize: var(--ui-text-body);
+  color: var(--console-encre);
+  margin: 0;
+  fontWeight: 500;
+}
+
+.drawerActions {
+  display: flex;
+  gap: var(--espace-2);
+  flexWrap: wrap;
+}
+
+/* Animation d'entrée pour les cartes */
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.staggerItem {
+  animation: slideUpFade var(--transition-lente) var(--ease) both;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .clientHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .clientActions {
+    justify-content: flex-start;
+  }
+
+  .tabsContainer {
+    marginTop: var(--espace-4);
+  }
+}
+
+@media (max-width: 600px) {
+  .clientIdentity {
+    flex-direction: column;
+    align-items: flex-start;
+    textAlign: left;
+  }
+}

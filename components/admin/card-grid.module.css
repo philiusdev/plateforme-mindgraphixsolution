@@ -1,0 +1,241 @@
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--card-min-width, 280px), 1fr));
+  gap: var(--card-gap, 16px);
+}
+
+@media (max-width: 640px) {
+  .cardGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dataCard {
+  display: flex;
+  flex-direction: column;
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  padding: var(--espace-4);
+  transition: box-shadow var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition-rapide) var(--ease);
+}
+
+.dataCard:hover {
+  box-shadow: var(--console-ombre);
+  border-color: var(--console-line-fort);
+}
+
+.dataCard.clickable {
+  cursor: pointer;
+}
+
+.dataCard.clickable:active {
+  transform: scale(0.99);
+}
+
+.dataCard.clickable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--console-focus), var(--console-ombre);
+  border-color: var(--console-accent-texte);
+}
+
+.dataCard.selected {
+  border-color: var(--console-accent-texte);
+  box-shadow: 0 0 0 1px var(--console-accent-texte), var(--console-ombre);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-3);
+}
+
+.cardAvatar {
+  flex-shrink: 0;
+}
+
+.cardTitleBlock {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardTitle {
+  font-size: var(--ui-text-heading);
+  font-weight: 600;
+  color: var(--console-encre);
+  margin: 0 0 var(--espace-1);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.cardSubtitle {
+  font-size: var(--ui-text-body);
+  color: var(--console-doux);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.cardBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  flex-shrink: 0;
+}
+
+.cardMetadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--espace-3) var(--espace-4);
+  padding: var(--espace-3) 0;
+  border-top: 1px solid var(--console-bord);
+  border-bottom: 1px solid var(--console-bord);
+  margin-bottom: var(--espace-3);
+}
+
+.metaItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  min-width: 0;
+}
+
+.metaLabel {
+  font-size: var(--ui-text-small);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--console-doux);
+}
+
+.metaValue {
+  font-size: var(--ui-text-body);
+  color: var(--console-encre);
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.metaNombre {
+  font-family: var(--font-mono);
+}
+
+.metaDate {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+}
+
+.metaLien {
+  color: var(--console-accent-texte);
+}
+
+.metaLien:hover {
+  text-decoration: underline;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-3);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--console-bord);
+  flex-wrap: wrap;
+}
+
+.cardPied {
+  flex: 1;
+}
+
+.cardActions {
+  display: flex;
+  gap: var(--espace-2);
+  flex-shrink: 0;
+}
+
+/* Compact Card */
+.compactCard {
+  display: flex;
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  padding: var(--espace-3) var(--espace-4);
+  transition: box-shadow var(--transition) var(--ease), border-color var(--transition) var(--ease), background var(--transition-rapide) var(--ease);
+}
+
+.compactCard:hover {
+  box-shadow: var(--console-ombre);
+  border-color: var(--console-line-fort);
+  background: var(--console-surface-2);
+}
+
+.compactCard.clickable {
+  cursor: pointer;
+}
+
+.compactCard.clickable:active {
+  transform: scale(0.99);
+}
+
+.compactCard.clickable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--console-focus), var(--console-ombre);
+  border-color: var(--console-accent-texte);
+}
+
+.compactContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-4);
+  width: 100%;
+}
+
+.compactMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.compactTitle {
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+  color: var(--console-encre);
+  margin: 0 0 var(--espace-1);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compactDescription {
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compactMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.compactMetaItem {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+}
+
+.compactMetaLabel {
+  font-weight: 500;
+}
+
+.compactMetaValue {
+  color: var(--console-encre);
+  font-variant-numeric: tabular-nums;
+}

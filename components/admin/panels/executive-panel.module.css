@@ -1,0 +1,121 @@
+.executivePanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .executivePanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.kpiGridSecondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--espace-4);
+}
+
+@media (max-width: 900px) {
+  .kpiGridSecondary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.activitySection {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--espace-4);
+}
+
+@media (max-width: 1024px) {
+  .activitySection {
+    grid-template-columns: 1fr;
+  }
+}
+
+.activityList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.activityItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+  padding: var(--espace-3);
+  background: var(--console-surface-2);
+  border-radius: var(--rayon);
+  border: 1px solid var(--console-bord);
+  transition: border-color var(--transition-rapide) var(--ease), box-shadow var(--transition-rapide) var(--ease);
+}
+
+.activityItem:hover {
+  border-color: var(--console-line-fort);
+  box-shadow: var(--console-ombre);
+}
+
+.activityIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.activityContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.activityTitle {
+  margin: 0 0 var(--espace-1);
+  font-size: var(--ui-text-body);
+  font-weight: 500;
+  color: var(--console-encre);
+  line-height: 1.4;
+}
+
+.activityTime {
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+}
+
+.quickActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espace-3);
+}
+
+@media (max-width: 640px) {
+  .quickActions {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quickAction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espace-1);
+  padding: var(--espace-4);
+  text-align: left;
+  height: 100%;
+  min-height: 100px;
+  justify-content: center;
+}
+
+.quickActionDesc {
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  font-weight: 400;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

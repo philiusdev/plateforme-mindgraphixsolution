@@ -1,0 +1,217 @@
+/* ==========================================================================
+   Interrupteur, Checkbox, Radio — Styles
+   ========================================================================== */
+
+/* ---------- Conteneur commun ---------- */
+.ui-interrupteur-conteneur,
+.ui-checkbox-conteneur,
+.ui-radio-conteneur {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-espace-2);
+  cursor: pointer;
+}
+
+.ui-interrupteur-conteneur:has(.ui-interrupteur--desactive),
+.ui-checkbox-conteneur:has(.ui-checkbox--desactive),
+.ui-radio-conteneur:has(.ui-radio--desactive) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Labels */
+.ui-interrupteur-label,
+.ui-checkbox-label,
+.ui-radio-label {
+  font-size: var(--ui-text-body);
+  color: var(--ui-encre);
+  user-select: none;
+}
+
+/* ---------- Interrupteur (Switch) ---------- */
+
+.ui-interrupteur {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-interrupteur:focus-visible {
+  outline: none;
+}
+
+.ui-interrupteur:focus-visible .ui-interrupteur-piste {
+  box-shadow: 0 0 0 3px var(--ui-focus-glow, color-mix(in srgb, var(--ui-focus) 25%, transparent));
+}
+
+/* Tailles */
+.ui-interrupteur--small .ui-interrupteur-piste {
+  width: 32px;
+  height: 18px;
+}
+
+.ui-interrupteur--small .ui-interrupteur-curseur {
+  width: 14px;
+  height: 14px;
+  transform: translateX(2px);
+}
+
+.ui-interrupteur--small.ui-interrupteur--actif .ui-interrupteur-curseur {
+  transform: translateX(16px);
+}
+
+.ui-interrupteur:not(.ui-interrupteur--small) .ui-interrupteur-piste {
+  width: 44px;
+  height: 24px;
+}
+
+.ui-interrupteur:not(.ui-interrupteur--small) .ui-interrupteur-curseur {
+  width: 20px;
+  height: 20px;
+  transform: translateX(2px);
+}
+
+.ui-interrupteur:not(.ui-interrupteur--small).ui-interrupteur--actif .ui-interrupteur-curseur {
+  transform: translateX(22px);
+}
+
+/* Piste */
+.ui-interrupteur-piste {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ui-puce);
+  background: var(--ui-bord);
+  transition: background-color var(--ui-transition-rapide) var(--ui-ease);
+  box-sizing: border-box;
+}
+
+.ui-interrupteur--actif .ui-interrupteur-piste {
+  background: var(--ui-primary-vif);
+}
+
+/* Curseur */
+.ui-interrupteur-curseur {
+  position: absolute;
+  top: 50%;
+  border-radius: 50%;
+  background: var(--ui-fond);
+  box-shadow: var(--ui-ombre);
+  transition: transform var(--ui-transition-rapide) var(--ui-ease), box-shadow var(--ui-transition-rapide) var(--ui-ease);
+  will-change: transform;
+}
+
+/* Désactivé */
+.ui-interrupteur--desactive .ui-interrupteur-piste {
+  opacity: 0.5;
+}
+
+/* ---------- Checkbox ---------- */
+
+.ui-checkbox {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 2px solid var(--ui-bord);
+  border-radius: var(--ui-rayon);
+  background: var(--ui-surface-2);
+  cursor: pointer;
+  transition:
+    border-color var(--ui-transition-rapide) var(--ui-ease),
+    background-color var(--ui-transition-rapide) var(--ui-ease),
+    box-shadow var(--ui-transition-rapide) var(--ui-ease);
+  position: relative;
+}
+
+.ui-checkbox:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ui-focus-glow, color-mix(in srgb, var(--ui-focus) 25%, transparent));
+}
+
+.ui-checkbox:checked {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+}
+
+.ui-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--ui-sur-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ui-checkbox--indeterminate {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary);
+}
+
+.ui-checkbox--indeterminate::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 2px;
+  background: var(--ui-sur-accent);
+  transform: translate(-50%, -50%);
+}
+
+.ui-checkbox--desactive {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Radio ---------- */
+
+.ui-radio {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: 2px solid var(--ui-bord);
+  border-radius: 50%;
+  background: var(--ui-surface-2);
+  cursor: pointer;
+  transition:
+    border-color var(--ui-transition-rapide) var(--ui-ease),
+    box-shadow var(--ui-transition-rapide) var(--ui-ease);
+  position: relative;
+}
+
+.ui-radio:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ui-focus-glow, color-mix(in srgb, var(--ui-focus) 25%, transparent));
+}
+
+.ui-radio:checked {
+  border-color: var(--ui-primary);
+}
+
+.ui-radio:checked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ui-primary);
+  transform: translate(-50%, -50%);
+}
+
+.ui-radio--desactive {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

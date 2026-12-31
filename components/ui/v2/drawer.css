@@ -1,0 +1,218 @@
+/* ==========================================================================
+   Drawer — Styles
+   ========================================================================== */
+
+.ui-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ui-z-drawer);
+  display: flex;
+  background: var(--ui-voile);
+  backdrop-filter: blur(4px);
+  animation: ui-drawer-backdrop-in 0.15s var(--ui-ease);
+}
+
+@keyframes ui-drawer-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ui-drawer {
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-ombre-forte);
+  max-height: 100%;
+  max-width: 100%;
+  animation: ui-drawer-in 0.2s var(--ui-ease);
+  will-change: transform;
+}
+
+/* Côtés */
+.ui-drawer--right {
+  margin-left: auto;
+  border-radius: var(--ui-rayon-lg) 0 0 var(--ui-rayon-lg);
+  border-left: 1px solid var(--ui-carte-border);
+  transform-origin: right center;
+}
+
+.ui-drawer--left {
+  margin-right: auto;
+  border-radius: 0 var(--ui-rayon-lg) var(--ui-rayon-lg) 0;
+  border-right: 1px solid var(--ui-carte-border);
+  transform-origin: left center;
+}
+
+.ui-drawer--bottom {
+  margin-top: auto;
+  border-radius: var(--ui-rayon-lg) var(--ui-rayon-lg) 0 0;
+  border-top: 1px solid var(--ui-carte-border);
+  width: 100%;
+  max-width: none;
+  transform-origin: center bottom;
+}
+
+/* Animations */
+@keyframes ui-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ui-drawer--left {
+  animation-name: ui-drawer-in-left;
+}
+
+@keyframes ui-drawer-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ui-drawer--bottom {
+  animation-name: ui-drawer-in-bottom;
+}
+
+@keyframes ui-drawer-in-bottom {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tailles par défaut */
+.ui-drawer--right,
+.ui-drawer--left {
+  width: 480px;
+  max-width: calc(100vw - 32px);
+}
+
+.ui-drawer--bottom {
+  height: 60vh;
+  max-height: calc(100vh - 60px);
+}
+
+/* En-tête */
+.ui-drawer-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-espace-4);
+  padding: var(--ui-espace-4) var(--ui-espace-5);
+  border-bottom: 1px solid var(--ui-carte-border);
+  flex-shrink: 0;
+}
+
+.ui-drawer-titre-bloc {
+  display: grid;
+  gap: var(--ui-espace-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ui-drawer-titre {
+  margin: 0;
+  font-size: var(--ui-text-section-heading);
+  font-weight: 650;
+  color: var(--ui-encre);
+  line-height: 1.3;
+}
+
+.ui-drawer-description {
+  margin: 0;
+  font-size: var(--ui-text-body);
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+
+.ui-drawer-fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-rayon);
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  transition: background-color var(--ui-transition-rapide) var(--ui-ease), color var(--ui-transition-rapide) var(--ui-ease);
+}
+
+.ui-drawer-fermer:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-encre);
+}
+
+.ui-drawer-fermer:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* Corps */
+.ui-drawer-corps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ui-espace-4) var(--ui-espace-5);
+  overscroll-behavior: contain;
+}
+
+/* Pied */
+.ui-drawer-pied {
+  padding: var(--ui-espace-3) var(--ui-espace-5) var(--ui-espace-5);
+  border-top: 1px solid var(--ui-carte-border);
+  flex-shrink: 0;
+}
+
+.ui-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-espace-2);
+}
+
+/* Mobile adjustments */
+@media (max-width: 760px) {
+  .ui-drawer--right,
+  .ui-drawer--left {
+    width: 100%;
+    max-width: none;
+    border-radius: var(--ui-rayon-lg) var(--ui-rayon-lg) 0 0;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid var(--ui-carte-border);
+  }
+
+  .ui-drawer--right {
+    animation-name: ui-drawer-in-bottom;
+  }
+
+  .ui-drawer--left {
+    animation-name: ui-drawer-in-bottom;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .ui-drawer,
+  .ui-drawer-backdrop {
+    animation: none;
+  }
+}

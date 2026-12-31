@@ -1,0 +1,174 @@
+.devPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .devPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.tabs {
+  /* Styles from tabs.css */
+}
+
+.tabCount {
+  margin-left: var(--espace-1);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.tableWrapper {
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  background: var(--console-surface);
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dataTable th,
+.dataTable td {
+  padding: var(--espace-3) var(--espace-4);
+  text-align: left;
+  border-bottom: 1px solid var(--console-bord);
+}
+
+.dataTable th {
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--console-doux);
+  background: var(--console-surface-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dataTable tr:last-child td {
+  border-bottom: none;
+}
+
+.dataTable tr:hover td {
+  background: var(--console-surface-2);
+}
+
+.dataTable code {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  background: var(--console-surface-2);
+  padding: 2px 6px;
+  border-radius: var(--rayon);
+}
+
+.dataTable a {
+  color: var(--console-accent-texte);
+  text-decoration: none;
+}
+
+.dataTable a:hover {
+  text-decoration: underline;
+}
+
+.systemGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--espace-4);
+}
+
+.metricRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--espace-4);
+}
+
+@media (max-width: 768px) {
+  .metricRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metricItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.metricLabel {
+  font-size: var(--ui-text-label);
+  font-weight: 500;
+  color: var(--console-doux);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metricBar {
+  height: 8px;
+  background: var(--console-surface-2);
+  border-radius: var(--puce);
+  overflow: hidden;
+}
+
+.metricFill {
+  height: 100%;
+  border-radius: var(--puce);
+  transition: width var(--transition) var(--ease), background var(--transition) var(--ease);
+}
+
+.metricValue {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-body);
+  font-weight: 600;
+  color: var(--console-encre);
+  text-align: right;
+}
+
+.infoList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--espace-3) var(--espace-5);
+  font-size: var(--ui-text-body);
+}
+
+.infoList dt {
+  font-weight: 500;
+  color: var(--console-doux);
+  font-size: var(--ui-text-label);
+  margin-bottom: var(--espace-1);
+}
+
+.infoList dd {
+  color: var(--console-encre);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+}
+
+.integrationsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--espace-4);
+}
+
+.panel-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--console-doux);
+}

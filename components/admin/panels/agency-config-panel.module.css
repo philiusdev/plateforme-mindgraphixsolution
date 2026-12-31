@@ -1,0 +1,211 @@
+.agencyPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .agencyPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.tabs {
+  /* Styles from tabs.css */
+}
+
+.formGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espace-4);
+}
+
+@media (max-width: 768px) {
+  .formRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.configSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.configRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-4);
+  flex-wrap: wrap;
+}
+
+.configRow > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.configRow strong {
+  display: block;
+  color: var(--console-encre);
+  margin-bottom: var(--espace-1);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--console-bord);
+}
+
+.servicesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.serviceCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-4);
+  padding: var(--espace-4);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  flex-wrap: wrap;
+}
+
+.serviceCard > div {
+  flex: 1;
+  min-width: 200px;
+}
+
+.tarifsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--espace-4);
+}
+
+.tarifCard {
+  display: flex;
+  flex-direction: column;
+  padding: var(--espace-5);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  position: relative;
+  transition: box-shadow var(--transition) var(--ease), border-color var(--transition) var(--ease);
+}
+
+.tarifCard:hover {
+  box-shadow: var(--console-ombre);
+  border-color: var(--console-line-fort);
+}
+
+.tarifCard.populaire {
+  border-color: var(--console-accent-texte);
+  box-shadow: 0 0 0 1px var(--console-accent-texte), var(--console-ombre);
+}
+
+.populaireBadge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px var(--espace-3);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  color: var(--console-fond);
+  background: var(--console-accent-texte);
+  border-radius: var(--puce);
+  white-space: nowrap;
+}
+
+.tarifCard h4 {
+  margin: 0 0 var(--espace-2);
+  font-size: var(--ui-text-heading);
+  color: var(--console-encre);
+}
+
+.tarifCard > p {
+  margin: 0 0 var(--espace-4);
+  line-height: 1.5;
+}
+
+.tarifPrix {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: var(--espace-4);
+}
+
+.tarifMontant {
+  font-size: var(--ui-text-kpi);
+  font-weight: 700;
+  color: var(--console-encre);
+}
+
+.tarifPeriode {
+  font-size: var(--ui-text-body);
+  color: var(--console-doux);
+}
+
+.tarifFeatures {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--espace-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.tarifFeatures li {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  font-size: var(--ui-text-body);
+  color: var(--console-encre);
+}
+
+.tarifFeatures li svg {
+  width: 18px;
+  height: 18px;
+  color: var(--console-succes);
+  flex-shrink: 0;
+}
+
+.legalTabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.legalSubTabs {
+  /* Uses tabs.css */
+}
+
+.panel-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--console-doux);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}

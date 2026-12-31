@@ -1,0 +1,117 @@
+.sitesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .sitesPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.siteCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.siteName {
+  font-weight: 600;
+  color: var(--console-encre);
+  font-size: var(--ui-text-body);
+}
+
+.siteSlug {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+}
+
+.siteTenant {
+  font-size: var(--ui-text-small);
+  color: var(--console-accent-texte);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.siteTenant::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--console-accent);
+}
+
+.dateCell {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  white-space: nowrap;
+}
+
+.emptyCell {
+  color: var(--console-doux);
+  font-style: italic;
+}
+
+.actionButtons {
+  display: flex;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+}
+
+.drawerContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+}
+
+.detailList {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--espace-3) var(--espace-5);
+  font-size: var(--ui-text-body);
+}
+
+.detailList dt {
+  font-weight: 500;
+  color: var(--console-doux);
+  font-size: var(--ui-text-label);
+}
+
+.detailList dd {
+  color: var(--console-encre);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  word-break: break-all;
+}
+
+.credentialsNote {
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  line-height: 1.5;
+  margin: 0 0 var(--espace-4);
+  padding: var(--espace-3);
+  background: var(--console-surface-2);
+  border-radius: var(--rayon);
+  border: 1px solid var(--console-bord);
+}
+
+.credentialsActions {
+  display: flex;
+  gap: var(--espace-3);
+  flex-wrap: wrap;
+}
+
+.deployStatus {
+  margin: var(--espace-3) 0;
+  padding: var(--espace-3);
+  background: var(--console-surface-2);
+  border-radius: var(--rayon);
+  border: 1px solid var(--console-bord);
+}

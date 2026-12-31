@@ -1,0 +1,135 @@
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--espace-6) var(--espace-4);
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  min-height: 280px;
+}
+
+.emptyState.sm {
+  min-height: 160px;
+  padding: var(--espace-4) var(--espace-3);
+}
+
+.emptyState.lg {
+  min-height: 360px;
+  padding: var(--espace-7) var(--espace-5);
+}
+
+.emptyState.full {
+  min-height: 400px;
+  padding: var(--espace-7) var(--espace-5);
+  margin: calc(-1 * var(--espace-4));
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  width: calc(100% + 2 * var(--espace-4));
+}
+
+.iconWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--console-surface-2);
+  color: var(--console-doux);
+  margin-bottom: var(--espace-4);
+  flex-shrink: 0;
+}
+
+.iconWrapper svg {
+  width: 40px;
+  height: 40px;
+}
+
+.iconError {
+  background: color-mix(in srgb, var(--console-danger) 12%, var(--console-surface-2));
+  color: var(--console-danger);
+}
+
+.iconSuccess {
+  background: color-mix(in srgb, var(--console-succes) 12%, var(--console-surface-2));
+  color: var(--console-succes);
+}
+
+.iconLoading {
+  background: color-mix(in srgb, var(--console-accent-texte) 12%, var(--console-surface-2));
+  color: var(--console-accent-texte);
+  animation: spin 1s linear infinite;
+}
+
+.iconPermission {
+  background: color-mix(in srgb, var(--console-accent) 12%, var(--console-surface-2));
+  color: var(--console-accent);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.illustrationWrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  color: var(--console-doux);
+  margin-bottom: var(--espace-5);
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.illustrationWrapper svg {
+  width: 120px;
+  height: 120px;
+}
+
+.customIllustration {
+  width: 120px !important;
+  height: 120px !important;
+}
+
+.content {
+  max-width: 360px;
+}
+
+.title {
+  font-size: var(--ui-text-section-heading);
+  font-weight: 650;
+  color: var(--console-encre);
+  margin: 0 0 var(--espace-2);
+  line-height: 1.35;
+}
+
+.description {
+  font-size: var(--ui-text-body);
+  color: var(--console-doux);
+  margin: 0 0 var(--espace-5);
+  line-height: 1.55;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > * {
+    width: 100%;
+  }
+}

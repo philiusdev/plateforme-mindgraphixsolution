@@ -1,0 +1,10 @@
+.consoleRoot {
+  min-height: 100vh;
+  background: var(--console-fond);
+  color: var(--console-encre);
+}
+
+/* S'assurer que le body prend toute la hauteur */
+html, body, #__next {
+  height: 100%;
+}

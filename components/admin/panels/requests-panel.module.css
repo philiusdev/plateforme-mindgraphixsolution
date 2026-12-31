@@ -1,0 +1,38 @@
+.requestsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .requestsPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.tabs {
+  /* Styles from tabs.css */
+}
+
+.tabCount {
+  margin-left: var(--espace-1);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.panel-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--console-doux);
+}

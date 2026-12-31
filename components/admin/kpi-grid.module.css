@@ -1,0 +1,163 @@
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--kpi-cols, 4), 1fr);
+  gap: var(--espace-4);
+}
+
+.auto {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+@media (max-width: 1279px) {
+  .kpiGrid:not(.auto) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 899px) {
+  .kpiGrid:not(.auto) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kpiCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-3);
+  padding: var(--espace-4);
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  transition: box-shadow var(--transition) var(--ease), border-color var(--transition) var(--ease), transform var(--transition-rapide) var(--ease);
+}
+
+.kpiCard:hover {
+  box-shadow: var(--console-ombre);
+  border-color: var(--console-line-fort);
+}
+
+.kpiCard.clickable {
+  cursor: pointer;
+}
+
+.kpiCard.clickable:active {
+  transform: scale(0.98);
+}
+
+.kpiCard.clickable:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--console-focus), var(--console-ombre);
+  border-color: var(--console-accent-texte);
+}
+
+.kpiCard.loading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.kpiIcone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--rayon);
+  flex-shrink: 0;
+}
+
+.kpiIcone svg {
+  width: 24px;
+  height: 24px;
+}
+
+.kpiIconeBleu {
+  background: color-mix(in srgb, var(--console-accent-texte) 15%, var(--console-surface-2));
+  color: var(--console-accent-texte);
+}
+
+.kpiIconeVert {
+  background: color-mix(in srgb, var(--console-succes) 15%, var(--console-surface-2));
+  color: var(--console-succes);
+}
+
+.kpiIconeOrange {
+  background: color-mix(in srgb, var(--console-accent) 15%, var(--console-surface-2));
+  color: var(--console-accent);
+}
+
+.kpiIconeRouge {
+  background: color-mix(in srgb, var(--console-danger) 15%, var(--console-surface-2));
+  color: var(--console-danger);
+}
+
+.kpiIconeNeutre {
+  background: var(--console-surface-2);
+  color: var(--console-doux);
+}
+
+.kpiContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.kpiLabel {
+  display: block;
+  font-size: var(--ui-text-label);
+  font-weight: 500;
+  color: var(--console-doux);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: var(--espace-1);
+}
+
+.kpiValue {
+  display: block;
+  font-size: var(--ui-text-kpi);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--console-encre);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.kpiNote {
+  display: block;
+  margin-top: var(--espace-1);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  line-height: 1.4;
+}
+
+.kpiNote[data-note-prioritaire="true"] {
+  font-weight: 500;
+  color: var(--console-encre);
+}
+
+.kpiSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  width: 100%;
+}
+
+.skeletonValue {
+  height: 32px;
+  border-radius: var(--rayon);
+  background: linear-gradient(90deg, var(--console-surface-2) 25%, var(--console-surface-3) 50%, var(--console-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+.skeletonNote {
+  height: 16px;
+  width: 60%;
+  border-radius: var(--rayon);
+  background: linear-gradient(90deg, var(--console-surface-2) 25%, var(--console-surface-3) 50%, var(--console-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

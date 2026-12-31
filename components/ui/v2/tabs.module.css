@@ -1,0 +1,165 @@
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-4);
+}
+
+.tabList {
+  display: flex;
+  gap: var(--espace-1);
+  border-bottom: 1px solid var(--console-bord);
+  overflow-x: auto;
+  padding-bottom: 1px;
+  margin-bottom: -1px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  padding: var(--espace-3) var(--espace-4);
+  font-size: var(--ui-text-label);
+  font-weight: 500;
+  color: var(--console-doux);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--rayon) var(--rayon) 0 0;
+  cursor: pointer;
+  transition: color var(--transition-rapide) var(--ease), border-color var(--transition-rapide) var(--ease), background var(--transition-rapide) var(--ease);
+  white-space: nowrap;
+}
+
+.tab:hover:not(.disabled) {
+  color: var(--console-encre);
+  background: var(--console-surface-2);
+}
+
+.tab.selected {
+  color: var(--console-accent-texte);
+  border-bottom-color: var(--console-accent-texte);
+  background: color-mix(in srgb, var(--console-accent) 5%, var(--console-surface));
+}
+
+.tab.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tab svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.tabIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--espace-2);
+  font-size: var(--ui-text-small);
+  font-weight: 600;
+  color: var(--console-doux);
+  background: var(--console-surface-2);
+  border-radius: var(--puce);
+}
+
+.tab.selected .tabCount {
+  color: var(--console-accent-texte);
+  background: color-mix(in srgb, var(--console-accent) 15%, var(--console-surface-2));
+}
+
+.tabPanels {
+  display: flex;
+  flex-direction: column;
+}
+
+.tabPanel {
+  display: none;
+  animation: fadeIn var(--transition-rapide) var(--ease);
+}
+
+.tabPanel.visible {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabPanel {
+    animation: none;
+  }
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  background: var(--console-surface);
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-body);
+}
+
+.dataTable th,
+.dataTable td {
+  padding: var(--espace-3) var(--espace-4);
+  text-align: left;
+  border-bottom: 1px solid var(--console-bord);
+}
+
+.dataTable th {
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--console-doux);
+  background: var(--console-surface-2);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dataTable tr:last-child td {
+  border-bottom: none;
+}
+
+.dataTable tr:hover td {
+  background: var(--console-surface-2);
+}
+
+.dataTable code {
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  background: var(--console-surface-2);
+  padding: 2px 6px;
+  border-radius: var(--rayon);
+}
+
+.dataTable td:empty::before {
+  content: "—";
+  color: var(--console-doux);
+  font-style: italic;
+}

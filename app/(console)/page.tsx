@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { AdminDashboard } from "@/components/admin-dashboard";
+import { DashboardRouter } from "@/components/admin/dashboard-router";
 // La feuille du tableau de bord est importee par le layout de ce segment
 // (`app/(console)/layout.tsx`), pas par le layout racine : la connexion
 // anonyme ne la recoit plus. Sans session, la page redirige avant tout rendu.
@@ -105,7 +105,7 @@ export default async function Page() {
       redirect(admin.activiteRefusee ? "/connexion?erreur=session-expiree" : "/connexion");
     }
     // La console est un outil interne : elle n'a pas d'adresse publique.
-    return <AdminDashboard debutSessionMs={admin.debutSessionMs} />;
+    return <DashboardRouter debutSessionMs={admin.debutSessionMs} />;
   }
 
   if (me) {

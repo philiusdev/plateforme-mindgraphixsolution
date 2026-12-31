@@ -57,6 +57,18 @@ export {
 };
 
 /**
+ * Type utilisateur pour la console d'administration.
+ * Basé sur la session retournée par mgs-vps.
+ */
+export interface UtilisateurPlateforme {
+  email: string;
+  nom: string;
+  role: NiveauAdministration;
+  avatarUrl?: string;
+  deuxFAActive?: boolean;
+}
+
+/**
  * Niveau exige par une route qui n'en demande pas.
  *
  * C'est `administrator` et non `read_only` : toutes les routes qui appellent la garde
@@ -92,6 +104,17 @@ export async function estAdministrateurPlateforme(
   email: string | null | undefined,
 ): Promise<boolean> {
   return (await roleAdministrationPlateforme(_clientIgnore, email)) !== null;
+}
+
+/**
+ * Vérifie si un utilisateur de la console est administrateur plateforme.
+ * Version synchrone pour usage côté client avec l'objet utilisateur.
+ */
+export function estAdministrateurPlateformeClient(
+  utilisateur: UtilisateurPlateforme | null | undefined
+): boolean {
+  if (!utilisateur) return false;
+  return utilisateur.role === "owner" || utilisateur.role === "administrator";
 }
 
 /**

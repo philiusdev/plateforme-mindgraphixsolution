@@ -1,0 +1,207 @@
+/* ==========================================================================
+   Bouton — Styles
+   ========================================================================== */
+
+/* Base commune */
+.ui-bouton,
+.ui-bouton-secondaire,
+.ui-bouton-fantome,
+.ui-bouton-danger,
+.ui-bouton-texte {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-espace-2);
+  border: 1px solid transparent;
+  border-radius: var(--ui-rayon);
+  font-family: var(--ui-font-sans);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-transition) var(--ui-ease),
+    border-color var(--ui-transition) var(--ui-ease),
+    color var(--ui-transition) var(--ui-ease),
+    box-shadow var(--ui-transition) var(--ui-ease);
+}
+
+/* Tailles */
+.ui-bouton--small {
+  min-height: 32px;
+  padding: 0 var(--ui-espace-3);
+  font-size: var(--ui-text-small);
+}
+
+.ui-bouton:not(.ui-bouton--small):not(.ui-bouton--large),
+.ui-bouton-secondaire:not(.ui-bouton--small):not(.ui-bouton--large),
+.ui-bouton-fantome:not(.ui-bouton--small):not(.ui-bouton--large),
+.ui-bouton-danger:not(.ui-bouton--small):not(.ui-bouton--large),
+.ui-bouton-texte:not(.ui-bouton--small):not(.ui-bouton--large) {
+  min-height: 40px;
+  padding: 0 var(--ui-espace-4);
+  font-size: var(--ui-text-body);
+}
+
+.ui-bouton--large {
+  min-height: 48px;
+  padding: 0 var(--ui-espace-6);
+  font-size: var(--ui-text-emphasis);
+}
+
+/* Icône seule */
+.ui-bouton--icone {
+  padding-inline: var(--ui-espace-3);
+}
+.ui-bouton--icone.ui-bouton--small {
+  width: 32px;
+}
+.ui-bouton--icone:not(.ui-bouton--small):not(.ui-bouton--large) {
+  width: 40px;
+}
+.ui-bouton--icone.ui-bouton--large {
+  width: 48px;
+}
+
+/* États communs */
+.ui-bouton:disabled,
+.ui-bouton-secondaire:disabled,
+.ui-bouton-fantome:disabled,
+.ui-bouton-danger:disabled,
+.ui-bouton-texte:disabled,
+.ui-bouton[aria-disabled="true"],
+.ui-bouton-secondaire[aria-disabled="true"],
+.ui-bouton-fantome[aria-disabled="true"],
+.ui-bouton-danger[aria-disabled="true"],
+.ui-bouton-texte[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Focus visible */
+.ui-bouton:focus-visible,
+.ui-bouton-secondaire:focus-visible,
+.ui-bouton-fantome:focus-visible,
+.ui-bouton-danger:focus-visible,
+.ui-bouton-texte:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* Chargement */
+.ui-bouton-chargement {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-bouton-spin 0.6s linear infinite;
+}
+
+@keyframes ui-bouton-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Icône */
+.ui-bouton-icone {
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+/* ---------- Variantes ---------- */
+
+/* Primaire — action principale de l'écran */
+.ui-bouton {
+  background: var(--ui-primary);
+  color: var(--ui-sur-accent);
+  border-color: transparent;
+}
+
+.ui-bouton:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--ui-primary-vif);
+}
+
+.ui-bouton:active:not(:disabled):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ui-primary-vif) 85%, black);
+}
+
+/* Secondaire — action de soutien */
+.ui-bouton-secondaire {
+  background: var(--ui-surface-2);
+  color: var(--ui-encre);
+  border-color: var(--ui-bord);
+}
+
+.ui-bouton-secondaire:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--ui-surface-3);
+  border-color: var(--ui-line-fort);
+}
+
+.ui-bouton-secondaire:active:not(:disabled):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ui-surface-3) 90%, black);
+}
+
+/* Fantôme — action discrète dans un groupe */
+.ui-bouton-fantome {
+  background: transparent;
+  color: var(--ui-encre);
+  border-color: transparent;
+}
+
+.ui-bouton-fantome:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--ui-surface-2);
+}
+
+.ui-bouton-fantome:active:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--ui-surface-3);
+}
+
+/* Danger — action destructive confirmée */
+.ui-bouton-danger,
+.ui-bouton--danger {
+  background: var(--ui-danger);
+  color: var(--ui-sur-danger);
+  border-color: transparent;
+}
+
+.ui-bouton-danger:hover:not(:disabled):not([aria-disabled="true"]),
+.ui-bouton--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ui-danger) 88%, black);
+}
+
+.ui-bouton-danger:active:not(:disabled):not([aria-disabled="true"]),
+.ui-bouton--danger:active:not(:disabled):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ui-danger) 82%, black);
+}
+
+/* Texte — lien d'action */
+.ui-bouton-texte {
+  background: transparent;
+  color: var(--ui-primary-texte);
+  border-color: transparent;
+  padding-inline: 0;
+}
+
+.ui-bouton-texte:hover:not(:disabled):not([aria-disabled="true"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ui-bouton-texte:active:not(:disabled):not([aria-disabled="true"]) {
+  color: color-mix(in srgb, var(--ui-primary-texte) 80%, black);
+}
+
+/* ---------- Groupe de boutons ---------- */
+
+.ui-groupe-boutons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-espace-2);
+  flex-wrap: wrap;
+}
+
+.ui-groupe-boutons > * {
+  flex: 0 0 auto;
+}

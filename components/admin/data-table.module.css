@@ -1,0 +1,213 @@
+.dataTable {
+  background: var(--console-surface);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon-lg);
+  overflow: hidden;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--espace-4);
+  padding: var(--espace-3) var(--espace-4);
+  background: var(--console-surface);
+  border-bottom: 1px solid var(--console-bord);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .toolbar {
+    grid-template-columns: 1fr;
+    gap: var(--espace-3);
+  }
+}
+
+.toolbarStart {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+}
+
+.toolbarTitle {
+  font-size: var(--ui-text-section-heading);
+  font-weight: 650;
+  color: var(--console-encre);
+  margin: 0;
+}
+
+.toolbarCount {
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  padding: var(--espace-1) var(--espace-2);
+  background: var(--console-surface-2);
+  border-radius: var(--puce);
+}
+
+.toolbarCenter {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .toolbarCenter {
+    order: 3;
+    width: 100%;
+    justify-content: stretch;
+  }
+}
+
+.searchWrapper {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--espace-3);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--console-doux);
+  pointer-events: none;
+}
+
+.searchIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.searchInput {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--espace-3) 0 44px;
+  font-size: var(--ui-text-body);
+  font-family: var(--font-sans);
+  color: var(--console-encre);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  outline: none;
+  transition: border-color var(--transition-rapide) var(--ease), box-shadow var(--transition-rapide) var(--ease);
+}
+
+.searchInput::placeholder {
+  color: var(--console-doux);
+}
+
+.searchInput:hover {
+  border-color: var(--console-line-fort);
+}
+
+.searchInput:focus {
+  border-color: var(--console-accent-texte);
+  box-shadow: 0 0 0 2px var(--console-focus);
+}
+
+.toolbarEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .toolbarEnd {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+.toolbarFilters {
+  display: flex;
+  gap: var(--espace-2);
+  flex-wrap: wrap;
+}
+
+.refreshIcon {
+  width: 20px;
+  height: 20px;
+  transition: transform var(--transition) var(--ease);
+}
+
+.refreshIcon.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--espace-3) var(--espace-4);
+  border-top: 1px solid var(--console-bord);
+  background: var(--console-surface-2);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+}
+
+@media (max-width: 640px) {
+  .pagination {
+    flex-direction: column;
+    gap: var(--espace-3);
+    align-items: stretch;
+  }
+}
+
+.paginationInfo {
+  display: flex;
+  align-items: center;
+}
+
+.paginationControls {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+@media (max-width: 640px) {
+  .paginationControls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+.pageSizeSelect {
+  min-width: 140px;
+}
+
+/* Intégration avec le tableau v2 */
+.dataTable :global(.ui-tableau) {
+  border-radius: 0;
+  border: none;
+}
+
+.dataTable :global(.ui-tableau-wrapper) {
+  border-radius: 0;
+}
+
+[data-densite="compact"] :global(.ui-tableau) {
+  --table-row-height: 32px;
+  --table-cell-padding: 8px 12px;
+}
+
+[data-densite="confort"] :global(.ui-tableau) {
+  --table-row-height: 40px;
+  --table-cell-padding: 12px 16px;
+}
+
+[data-densite="spacieux"] :global(.ui-tableau) {
+  --table-row-height: 48px;
+  --table-cell-padding: 16px 20px;
+}

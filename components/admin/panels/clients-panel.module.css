@@ -1,0 +1,85 @@
+.clientsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+  padding: var(--espace-4);
+}
+
+@media (max-width: 640px) {
+  .clientsPanel {
+    padding: var(--espace-3);
+    gap: var(--espace-4);
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--espace-3) var(--espace-4);
+  background: var(--console-surface-2);
+  border: 1px solid var(--console-bord);
+  border-radius: var(--rayon);
+  font-size: var(--ui-text-small);
+  color: var(--console-doux);
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.paginationInfo {
+  font-weight: 500;
+}
+
+.paginationControls {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+}
+
+.drawerContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-5);
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-4);
+  padding-bottom: var(--espace-4);
+  border-bottom: 1px solid var(--console-bord);
+}
+
+.drawerHeader h3 {
+  margin: 0;
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espace-3) var(--espace-5);
+  font-size: var(--ui-text-body);
+}
+
+.detailGrid dt {
+  font-weight: 500;
+  color: var(--console-doux);
+  font-size: var(--ui-text-label);
+  margin-bottom: var(--espace-1);
+}
+
+.detailGrid dd {
+  color: var(--console-encre);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ui-text-small);
+  word-break: break-all;
+}
+
+.drawerActions {
+  display: flex;
+  gap: var(--espace-3);
+  flex-wrap: wrap;
+  padding-top: var(--espace-4);
+  border-top: 1px solid var(--console-bord);
+}

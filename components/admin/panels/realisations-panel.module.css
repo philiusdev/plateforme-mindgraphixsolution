@@ -1,0 +1,26 @@
+.panel {
+  padding: var(--espace-4);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--espace-6);
+}
+
+.titre {
+  margin: 0;
+  font-size: var(--ui-text-section-heading);
+  font-weight: 600;
+}
+
+.description {
+  color: var(--console-doux);
+  margin-top: var(--espace-1);
+}
+
+.actions {
+  display: flex;
+  gap: var(--espace-3);
+}
