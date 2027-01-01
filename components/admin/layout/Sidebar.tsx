@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Bouton } from "@/components/ui/v2/bouton";
 import { Badge } from "@/components/ui/v2/badge";
 import { Avatar } from "@/components/ui/v2/avatar";
@@ -22,86 +22,25 @@ import {
   IconeChevronBas,
   IconeChevronHaut,
   IconeX,
+  IconePlus,
 } from "@/components/admin/console-ui";
 import { estAdministrateurPlateformeClient } from "@/lib/platform-admin-auth-client";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
-
-interface GroupeNavigation {
-  id: string;
-  label: string;
-  icone?: React.ReactNode;
-  roles: ("admin" | "membre" | "support")[];
-  sections: SectionNavigation[];
-  replieParDefaut?: boolean;
-}
-
-interface SectionNavigation {
-  id: string;
-  label: string;
-  href: string;
-  icone: React.ReactNode;
-  roles: ("admin" | "membre" | "support")[];
-  badge?: string | number;
-  description?: string;
-}
-
-const GROUPES_NAVIGATION: GroupeNavigation[] = [
-  {
-    id: "principal",
-    label: "Principal",
-    roles: ["admin", "membre"],
-    sections: [
-      { id: "tableau-bord", label: "Tableau de bord", href: "/console", icone: <IconeMaison aria-hidden="true" />, roles: ["admin", "membre"] },
-    ],
-  },
-  {
-    id: "gestion",
-    label: "Gestion",
-    roles: ["admin"],
-    sections: [
-      { id: "sites", label: "Sites", href: "/console/sites", icone: <IconeTableau aria-hidden="true" />, roles: ["admin"], badge: 12 },
-      { id: "clients", label: "Clients", href: "/console/clients", icone: <IconeUtilisateurs aria-hidden="true" />, roles: ["admin"], badge: 8 },
-      { id: "demandes", label: "Demandes", href: "/console/demandes", icone: <IconeEtoile aria-hidden="true" />, roles: ["admin"], badge: 3 },
-    ],
-  },
-  {
-    id: "operations",
-    label: "Opérations",
-    roles: ["admin"],
-    sections: [
-      { id: "facturation", label: "Facturation", href: "/console/facturation", icone: <IconeFacture aria-hidden="true" />, roles: ["admin"], badge: 2 },
-      { id: "securite", label: "Sécurité", href: "/console/securite", icone: <IconeBouclier aria-hidden="true" />, roles: ["admin"] },
-    ],
-  },
-  {
-    id: "technique",
-    label: "Technique",
-    roles: ["admin"],
-    replieParDefaut: true,
-    sections: [
-      { id: "developpement", label: "Développement", href: "/console/developpement", icone: <IconeCode aria-hidden="true" />, roles: ["admin"] },
-      { id: "configuration", label: "Configuration agence", href: "/console/configuration", icone: <IconeParametres aria-hidden="true" />, roles: ["admin"] },
-      { id: "administrateurs", label: "Registre administrateurs", href: "/console/administrateurs", icone: <IconeCle aria-hidden="true" />, roles: ["admin"] },
-    ],
-  },
-  {
-    id: "aide",
-    label: "Aide & Support",
-    roles: ["admin", "membre"],
-    replieParDefaut: true,
-    sections: [
-      { id: "documentation", label: "Documentation", href: "/console/aide/documentation", icone: <IconeDocumentation aria-hidden="true" />, roles: ["admin", "membre"] },
-      { id: "support", label: "Support", href: "/console/aide/support", icone: <IconeSupport aria-hidden="true" />, roles: ["admin", "membre"] },
-    ],
-  },
-];
+import {
+  type Tab,
+  TABS,
+  famillesVisibles,
+  FAMILLES_NAVIGATION,
+} from "@/components/admin/contrat";
+import { type NiveauAdministration } from "@/lib/niveaux-administration";
+import { ongletsVisibles } from "@/components/admin/navigation-onglets";
 
 interface SidebarProps {
   utilisateur: UtilisateurPlateforme | null;
-  sectionActive: string;
-  groupeReplie: Record<string, boolean>;
-  surNaviguer: (href: string) => void;
-  surBasculerGroupe: (groupeId: string) => void;
+  ongletActif: Tab;
+  groupesReplis: Record<string, boolean>;
+  surNaviguer: (onglet: Tab) => void;
+  surBasculerGroupe: (groupeLabel: string) => void;
   surFermer?: () => void;
   classe?: string;
   "aria-label"?: string;
@@ -109,8 +48,8 @@ interface SidebarProps {
 
 export function Sidebar({
   utilisateur,
-  sectionActive,
-  groupeReplie,
+  ongletActif,
+  groupesReplis,
   surNaviguer,
   surBasculerGroupe,
   surFermer,
@@ -119,7 +58,6 @@ export function Sidebar({
 }: SidebarProps) {
   const [estMobile, setEstMobile] = useState(false);
 
-  // Détection mobile
   useEffect(() => {
     function verifierTaille() {
       setEstMobile(window.innerWidth < 1024);
@@ -130,35 +68,61 @@ export function Sidebar({
   }, []);
 
   const estAdmin = utilisateur ? estAdministrateurPlateformeClient(utilisateur) : false;
+  const role = utilisateur?.role as NiveauAdministration | undefined;
 
-  // Utiliser l'état contrôlé par le parent (groupeReplie)
-  const groupesEtats = groupeReplie;
+  const familles = useMemo(() => {
+    if (!role) return [];
+    const visibles = ongletsVisibles("configuree", role);
+    return famillesVisibles(visibles);
+  }, [role]);
 
-  const groupesVisibles = GROUPES_NAVIGATION.filter((g) =>
-    utilisateur ? g.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false
-  );
+  const groupesEtats = groupesReplis;
 
-  const basculerGroupe = useCallback((groupeId: string) => {
-    surBasculerGroupe(groupeId);
+  const basculerGroupe = useCallback((groupeLabel: string) => {
+    surBasculerGroupe(groupeLabel);
   }, [surBasculerGroupe]);
 
-  const gererClicSection = useCallback((href: string) => {
-    surNaviguer(href);
+  const gererClicOnglet = useCallback((onglet: Tab) => {
+    surNaviguer(onglet);
     if (estMobile && surFermer) {
       surFermer();
     }
   }, [surNaviguer, estMobile, surFermer]);
 
+  const iconePourOnglet = useMemo(() => {
+    const map: Record<Tab, React.ReactNode> = {
+      home: <IconeMaison aria-hidden="true" />,
+      resume: <IconeMaison aria-hidden="true" />,
+      sites: <IconeTableau aria-hidden="true" />,
+      realisations: <IconeEtoile aria-hidden="true" />,
+      clients: <IconeUtilisateurs aria-hidden="true" />,
+      development: <IconeCode aria-hidden="true" />,
+      commerce: <IconePlus aria-hidden="true" />,
+      admins: <IconeUtilisateurs aria-hidden="true" />,
+      support: <IconeSupport aria-hidden="true" />,
+      billing: <IconeFacture aria-hidden="true" />,
+      agency: <IconeEtoile aria-hidden="true" />,
+      vitrine: <IconeParametres aria-hidden="true" />,
+      announcements: <IconeSupport aria-hidden="true" />,
+      client_activity: <IconeUtilisateurs aria-hidden="true" />,
+      journal: <IconeDocumentation aria-hidden="true" />,
+      security: <IconeBouclier aria-hidden="true" />,
+      registre: <IconeCle aria-hidden="true" />,
+      propositions: <IconeDocumentation aria-hidden="true" />,
+      guide: <IconeAide aria-hidden="true" />,
+    };
+    return map;
+  }, []);
+
   return (
     <aside
-      className={`sidebar ${classe} ${estMobile ? "mobile" : ""} ${groupesEtats["principal"] ? "replie" : ""}`}
+      className={`sidebar ${classe} ${estMobile ? "mobile" : ""} ${groupesEtats["Aujourd'hui"] ? "replie" : ""}`}
       role="navigation"
       aria-label={ariaLabel}
       aria-hidden={estMobile}
       id="barre-laterale"
     >
       <div className="sidebar-contenu">
-        {/* En-tête avec infos utilisateur */}
         <div className="sidebar-en-tete">
           <div className="sidebar-utilisateur">
             <Avatar
@@ -195,68 +159,60 @@ export function Sidebar({
         </div>
 
         <nav className="sidebar-navigation" aria-label="Sections de navigation">
-          {groupesVisibles.map((groupe) => {
-            const sectionsVisibles = groupe.sections.filter((s) =>
-              utilisateur ? s.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false
-            );
-            if (sectionsVisibles.length === 0) return null;
-
-            const estReplie = groupesEtats[groupe.id] ?? false;
+          {familles.map((famille) => {
+            const estReplie = groupesEtats[famille.label] ?? false;
 
             return (
-              <div key={groupe.id} className="sidebar-groupe">
+              <div key={famille.label} className="sidebar-groupe">
                 <button
                   type="button"
                   className={`sidebar-groupe-en-tete ${estReplie ? "replie" : ""}`}
-                  onClick={() => basculerGroupe(groupe.id)}
+                  onClick={() => basculerGroupe(famille.label)}
                   aria-expanded={!estReplie}
-                  aria-controls={`sidebar-groupe-${groupe.id}`}
-                  id={`sidebar-groupe-btn-${groupe.id}`}
+                  aria-controls={`sidebar-groupe-${famille.label}`}
+                  id={`sidebar-groupe-btn-${famille.label}`}
                 >
-                  <span className="sidebar-groupe-label">{groupe.label}</span>
+                  <span className="sidebar-groupe-label">{famille.label}</span>
                   <span className="sidebar-groupe-icone" aria-hidden="true">
                     {estReplie ? <IconeChevronBas /> : <IconeChevronHaut />}
                   </span>
                 </button>
 
                 <ul
-                  id={`sidebar-groupe-${groupe.id}`}
+                  id={`sidebar-groupe-${famille.label}`}
                   role="group"
-                  aria-label={groupe.label}
+                  aria-label={famille.label}
                   className={`sidebar-groupe-sections ${estReplie ? "replie" : ""}`}
                   hidden={estReplie}
                 >
-                  {sectionsVisibles.map((section) => (
-                    <li key={section.id} role="none">
-                      <a
-                        href={section.href}
-                        role="menuitem"
-                        aria-current={sectionActive === section.id ? "page" : undefined}
-                        className={`sidebar-section ${sectionActive === section.id ? "active" : ""}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          gererClicSection(section.href);
-                        }}
-                      >
-                        <span className="sidebar-section-icone" aria-hidden="true">
-                          {section.icone}
-                        </span>
-                        <span className="sidebar-section-label">{section.label}</span>
-                        {section.badge !== undefined && (
-                          <Badge ton="orange" taille="small" className="sidebar-section-badge">
-                            {section.badge}
-                          </Badge>
-                        )}
-                      </a>
-                    </li>
-                  ))}
+                  {famille.membres.map((ongletId) => {
+                    const tabDef = TABS.find((t) => t.id === ongletId);
+                    if (!tabDef) return null;
+
+                    const estActif = ongletActif === ongletId;
+
+                    return (
+                      <li key={ongletId} role="none">
+                        <button
+                          role="menuitem"
+                          aria-current={estActif ? "page" : undefined}
+                          className={`sidebar-section ${estActif ? "active" : ""}`}
+                          onClick={() => gererClicOnglet(ongletId)}
+                        >
+                          <span className="sidebar-section-icone" aria-hidden="true">
+                            {iconePourOnglet[ongletId] || <IconeMaison aria-hidden="true" />}
+                          </span>
+                          <span className="sidebar-section-label">{tabDef.label}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             );
           })}
         </nav>
 
-        {/* Pied de page - version, raccourcis */}
         <div className="sidebar-pied">
           <div className="sidebar-raccourcis">
             <kbd className="sidebar-raccourci"><kbd>⌘</kbd><kbd>K</kbd></kbd>
@@ -272,7 +228,6 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Overlay mobile */}
       {estMobile && (
         <div
           className="sidebar-overlay"
@@ -284,43 +239,63 @@ export function Sidebar({
   );
 }
 
-// Composant pour le menu mobile (Bottom Navigation)
 interface BottomNavProps {
   utilisateur: UtilisateurPlateforme | null;
-  sectionActive: string;
-  surNaviguer: (href: string) => void;
+  ongletActif: Tab;
+  surNaviguer: (onglet: Tab) => void;
   surOuvrirToutesSections: () => void;
 }
 
-export function BottomNav({ utilisateur, sectionActive, surNaviguer, surOuvrirToutesSections }: BottomNavProps) {
-  const sectionsPrincipales = GROUPES_NAVIGATION
-    .flatMap((g) => g.sections)
-    .filter((s) => utilisateur ? s.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false)
-    .slice(0, 5); // Max 5 pour bottom nav
+export function BottomNav({ utilisateur, ongletActif, surNaviguer, surOuvrirToutesSections }: BottomNavProps) {
+  const role = utilisateur?.role as NiveauAdministration | undefined;
+  const [estBureau, setEstBureau] = useState(false);
+
+  useEffect(() => {
+    function verifierTaille() {
+      setEstBureau(window.innerWidth >= 1024);
+    }
+    verifierTaille();
+    window.addEventListener("resize", verifierTaille);
+    return () => window.removeEventListener("resize", verifierTaille);
+  }, []);
+
+  const familles = useMemo(() => {
+    if (!role) return [];
+    const visibles = ongletsVisibles("configuree", role);
+    return famillesVisibles(visibles);
+  }, [role]);
+
+  const ongletsPrincipaux = useMemo(() => {
+    return familles.flatMap((f) => f.membres).slice(0, 5);
+  }, [familles]);
 
   return (
-    <nav className="bottom-nav" role="navigation" aria-label="Navigation principale mobile" aria-hidden={window.innerWidth >= 1024}>
-      {sectionsPrincipales.map((section) => (
-        <a
-          key={section.id}
-          href={section.href}
-          role="menuitem"
-          aria-current={sectionActive === section.id ? "page" : undefined}
-          className={`bottom-nav-item ${sectionActive === section.id ? "active" : ""}`}
-          onClick={(e) => {
-            e.preventDefault();
-            surNaviguer(section.href);
-          }}
-        >
-          <span className="bottom-nav-icone" aria-hidden="true">{section.icone}</span>
-          <span className="bottom-nav-label">{section.label}</span>
-          {section.badge !== undefined && (
-            <Badge ton="orange" taille="small" className="bottom-nav-badge">
-              {section.badge}
-            </Badge>
-          )}
-        </a>
-      ))}
+    <nav className="bottom-nav" role="navigation" aria-label="Navigation principale mobile" aria-hidden={estBureau}>
+      {ongletsPrincipaux.map((ongletId) => {
+        const tabDef = TABS.find((t) => t.id === ongletId);
+        if (!tabDef) return null;
+
+        const estActif = ongletActif === ongletId;
+
+        return (
+          <button
+            key={ongletId}
+            role="menuitem"
+            aria-current={estActif ? "page" : undefined}
+            className={`bottom-nav-item ${estActif ? "active" : ""}`}
+            onClick={() => surNaviguer(ongletId)}
+          >
+            <span className="bottom-nav-icone" aria-hidden="true">
+              {tabDef.id === "home" && <IconeMaison aria-hidden="true" />}
+              {tabDef.id === "sites" && <IconeTableau aria-hidden="true" />}
+              {tabDef.id === "clients" && <IconeUtilisateurs aria-hidden="true" />}
+              {tabDef.id === "support" && <IconeSupport aria-hidden="true" />}
+              {tabDef.id === "billing" && <IconeFacture aria-hidden="true" />}
+            </span>
+            <span className="bottom-nav-label">{tabDef.label}</span>
+          </button>
+        );
+      })}
       <button
         type="button"
         className="bottom-nav-plus"
@@ -329,28 +304,27 @@ export function BottomNav({ utilisateur, sectionActive, surNaviguer, surOuvrirTo
         aria-expanded="false"
         aria-haspopup="dialog"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5"/>
-          <path d="M12 8V16M8 12H16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        </svg>
+        <IconePlus aria-hidden="true" />
       </button>
     </nav>
   );
 }
 
-// Drawer "Toutes les sections" pour mobile
 interface ToutesSectionsDrawerProps {
   ouvert: boolean;
   onFermer: () => void;
   utilisateur: UtilisateurPlateforme | null;
-  sectionActive: string;
-  surNaviguer: (href: string) => void;
+  ongletActif: Tab;
+  surNaviguer: (onglet: Tab) => void;
 }
 
-export function ToutesSectionsDrawer({ ouvert, onFermer, utilisateur, sectionActive, surNaviguer }: ToutesSectionsDrawerProps) {
-  const groupesVisibles = GROUPES_NAVIGATION.filter((g) =>
-    utilisateur ? g.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false
-  );
+export function ToutesSectionsDrawer({ ouvert, onFermer, utilisateur, ongletActif, surNaviguer }: ToutesSectionsDrawerProps) {
+  const role = utilisateur?.role as NiveauAdministration | undefined;
+  const familles = useMemo(() => {
+    if (!role) return [];
+    const visibles = ongletsVisibles("configuree", role);
+    return famillesVisibles(visibles);
+  }, [role]);
 
   return (
     <Drawer
@@ -362,46 +336,58 @@ export function ToutesSectionsDrawer({ ouvert, onFermer, utilisateur, sectionAct
       className="toutes-sections-drawer"
     >
       <nav className="toutes-sections-navigation" aria-label="Toutes les sections">
-        {groupesVisibles.map((groupe) => {
-          const sectionsVisibles = groupe.sections.filter((s) =>
-            utilisateur ? s.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false
-          );
-          if (sectionsVisibles.length === 0) return null;
+        {familles.map((famille) => (
+          <div key={famille.label} className="toutes-sections-groupe">
+            <h3 className="toutes-sections-groupe-titre">{famille.label}</h3>
+            <ul role="list" className="toutes-sections-liste">
+              {famille.membres.map((ongletId) => {
+                const tabDef = TABS.find((t) => t.id === ongletId);
+                if (!tabDef) return null;
 
-          return (
-            <div key={groupe.id} className="toutes-sections-groupe">
-              <h3 className="toutes-sections-groupe-titre">{groupe.label}</h3>
-              <ul role="list" className="toutes-sections-liste">
-                {sectionsVisibles.map((section) => (
-                  <li key={section.id}>
-                    <a
-                      href={section.href}
+                const estActif = ongletActif === ongletId;
+
+                return (
+                  <li key={ongletId}>
+                    <button
                       role="menuitem"
-                      aria-current={sectionActive === section.id ? "page" : undefined}
-                      className={`toutes-sections-item ${sectionActive === section.id ? "active" : ""}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        surNaviguer(section.href);
+                      aria-current={estActif ? "page" : undefined}
+                      className={`toutes-sections-item ${estActif ? "active" : ""}`}
+                      onClick={() => {
+                        surNaviguer(ongletId);
                         onFermer();
                       }}
                     >
-                      <span className="toutes-sections-icone" aria-hidden="true">{section.icone}</span>
+                      <span className="toutes-sections-icone" aria-hidden="true">
+                        {ongletId === "home" && <IconeMaison aria-hidden="true" />}
+                        {ongletId === "sites" && <IconeTableau aria-hidden="true" />}
+                        {ongletId === "realisations" && <IconeEtoile aria-hidden="true" />}
+                        {ongletId === "clients" && <IconeUtilisateurs aria-hidden="true" />}
+                        {ongletId === "development" && <IconeCode aria-hidden="true" />}
+                        {ongletId === "commerce" && <IconePlus aria-hidden="true" />}
+                        {ongletId === "admins" && <IconeUtilisateurs aria-hidden="true" />}
+                        {ongletId === "support" && <IconeSupport aria-hidden="true" />}
+                        {ongletId === "billing" && <IconeFacture aria-hidden="true" />}
+                        {ongletId === "agency" && <IconeEtoile aria-hidden="true" />}
+                        {ongletId === "vitrine" && <IconeParametres aria-hidden="true" />}
+                        {ongletId === "announcements" && <IconeSupport aria-hidden="true" />}
+                        {ongletId === "client_activity" && <IconeUtilisateurs aria-hidden="true" />}
+                        {ongletId === "journal" && <IconeDocumentation aria-hidden="true" />}
+                        {ongletId === "security" && <IconeBouclier aria-hidden="true" />}
+                        {ongletId === "registre" && <IconeCle aria-hidden="true" />}
+                        {ongletId === "propositions" && <IconeDocumentation aria-hidden="true" />}
+                        {ongletId === "guide" && <IconeAide aria-hidden="true" />}
+                        
+                      </span>
                       <div className="toutes-sections-contenu">
-                        <span className="toutes-sections-label">{section.label}</span>
-                        {section.description && (
-                          <span className="toutes-sections-description">{section.description}</span>
-                        )}
+                        <span className="toutes-sections-label">{tabDef.label}</span>
                       </div>
-                      {section.badge !== undefined && (
-                        <Badge ton="orange" taille="small">{section.badge}</Badge>
-                      )}
-                    </a>
+                    </button>
                   </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
     </Drawer>
   );

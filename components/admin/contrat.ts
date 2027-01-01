@@ -24,7 +24,6 @@
 
 import type { NiveauAdministration } from "@/lib/niveaux-administration";
 import type { PermissionAdministration } from "@/lib/permissions-administration";
-import { roleAutorisePermission } from "@/lib/permissions-administration";
 
 import type { AgencyOffer } from "../admin-agency";
 import type { Facturation } from "../admin-billing";
@@ -429,7 +428,7 @@ export const KINDS_CREATION_UNIQUE = new Set(["announcement", "site_admin"]);
 export type Tab =
   | "home" | "sites" | "realisations" | "clients" | "support" | "commerce" | "vitrine" | "announcements" | "agency"
   | "admins" | "billing" | "client_activity" | "journal" | "registre" | "security"
-  | "development" | "guide" | "resume" | "propositions" | "espace_client";
+  | "development" | "guide" | "resume" | "propositions";
 
 /**
  * Les onglets principaux, dans l'ordre d'affichage. La configuration de
@@ -458,7 +457,6 @@ export const TABS: { id: Tab; label: string; group: string }[] = [
   { id: "registre", label: "Équipe", group: "Réglages" },
   { id: "propositions", label: "Suggestions", group: "Réglages" },
   { id: "guide", label: "Aide", group: "Réglages" },
-  { id: "espace_client", label: "Espace client", group: "Clients" },
 ];
 
 /**
@@ -480,7 +478,7 @@ export const FAMILLES_NAVIGATION: FamilleNavigation[] = [
   { label: "Aujourd’hui", defaut: "home", membres: ["home", "resume"] },
   { label: "Sites", defaut: "sites", membres: ["sites", "development"] },
   { label: "Réalisations", defaut: "realisations", membres: ["realisations"] },
-  { label: "Clients", defaut: "clients", membres: ["clients", "commerce", "admins", "espace_client"] },
+  { label: "Clients", defaut: "clients", membres: ["clients", "commerce", "admins"] },
   // Messages garde un seul onglet : la navigation est indexee par identifiant
   // d'onglet, donc trois sous-entrees virtuelles sur le meme id casseraient le
   // contrat onglet/panneau. La separation vit dans le panneau : trois canaux
@@ -566,7 +564,6 @@ export const PERMISSION_PAR_ONGLET: Partial<Record<Tab, PermissionAdministration
   // Tout administrateur du registre peut remonter une proposition : sa garde
   // est celle de la console elle-meme, pas une permission de gestion.
   propositions: "dashboard.view",
-  espace_client: "clients.view",
 };
 
 /**
@@ -615,32 +612,10 @@ export const SECTIONS_PAR_ONGLET: Record<Tab, Section[]> = {
   security: [],
   client_activity: [],
   guide: [],
-  espace_client: [],
 };
 
 /** Etat de la facturation, tant que la section n'a pas ete lue. */
 export type EtatFacturation = "inconnue" | "configuree" | "absente";
-
-/**
- * Calcule les onglets visibles selon le role et l'etat de la facturation.
- *
- * Un onglet est visible si le role a la permission requise (PERMISSION_PAR_ONGLET).
- * Les onglets "billing" et "agency" ne sont visibles que si la facturation est configuree.
- * Retourne un tableau de { id: Tab } pour compatibilite avec famillesVisibles.
- */
-export function ongletsVisibles(
-  role: NiveauAdministration,
-  etatFacturation: EtatFacturation,
-): readonly { id: Tab }[] {
-  const visibles: { id: Tab }[] = [];
-  for (const tab of TABS) {
-    const permission = PERMISSION_PAR_ONGLET[tab.id];
-    if (permission && !roleAutorisePermission(role, permission)) continue;
-    if ((tab.id === "billing" || tab.id === "agency") && etatFacturation !== "configuree") continue;
-    visibles.push({ id: tab.id });
-  }
-  return visibles;
-}
 
 /* ========================================================================= *
  * L'ONGLET DANS L'ADRESSE

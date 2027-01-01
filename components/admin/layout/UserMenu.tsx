@@ -26,9 +26,10 @@ import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
 interface UserMenuProps {
   utilisateur: UtilisateurPlateforme | null;
   onFermer?: () => void;
+  surNaviguer?: (onglet: string) => void;
 }
 
-export function UserMenu({ utilisateur, onFermer }: UserMenuProps) {
+export function UserMenu({ utilisateur, onFermer, surNaviguer }: UserMenuProps) {
   const [ouvert, setOuvert] = useState(false);
   const [deuxFAActif, setDeuxFAActif] = useState(false);
   const [verificationEnCours, setVerificationEnCours] = useState(false);
@@ -174,67 +175,61 @@ export function UserMenu({ utilisateur, onFermer }: UserMenuProps) {
 
           {/* Navigation */}
           <nav className="user-menu-navigation" aria-label="Navigation utilisateur">
-            <a
-              href="/console"
+            <button
               role="menuitem"
               className="user-menu-item"
-              onClick={fermer}
+              onClick={() => { surNaviguer?.("home"); fermer(); }}
             >
               <IconeTableau aria-hidden="true" className="user-menu-item-icone" />
               <span>Tableau de bord</span>
-            </a>
+            </button>
 
-            <a
-              href="/console/profil"
+            <button
               role="menuitem"
               className="user-menu-item"
-              onClick={fermer}
+              onClick={() => { surNaviguer?.("resume"); fermer(); }}
             >
               <IconeUtilisateur aria-hidden="true" className="user-menu-item-icone" />
               <span>Mon profil</span>
-            </a>
+            </button>
 
             {estAdmin && (
-              <a
-                href="/console/configuration"
+              <button
                 role="menuitem"
                 className="user-menu-item"
-                onClick={fermer}
+                onClick={() => { surNaviguer?.("vitrine"); fermer(); }}
               >
                 <IconeParametres aria-hidden="true" className="user-menu-item-icone" />
                 <span>Configuration agence</span>
-              </a>
+              </button>
             )}
 
-            <a
-              href="/console/securite/2fa"
+            <button
               role="menuitem"
               className="user-menu-item"
-              onClick={fermer}
+              onClick={() => { surNaviguer?.("security"); fermer(); }}
             >
               <IconeCle aria-hidden="true" className="user-menu-item-icone" />
               <span>Sécurité & 2FA</span>
-            </a>
+            </button>
 
-            <a
-              href="/console/aide/documentation"
+            <button
               role="menuitem"
               className="user-menu-item"
-              onClick={fermer}
+              onClick={() => { surNaviguer?.("guide"); fermer(); }}
             >
               <IconeDocumentation aria-hidden="true" className="user-menu-item-icone" />
               <span>Documentation</span>
-            </a>
+            </button>
 
-            <a
-              href="/console/aide/support"
+            <button
               role="menuitem"
               className="user-menu-item"
-              onClick={fermer}
+              onClick={() => { surNaviguer?.("support"); fermer(); }}
             >
               <IconeAide aria-hidden="true" className="user-menu-item-icone" />
               <span>Support</span>
-            </a>
+            </button>
           </nav>
 
           <div className="user-menu-separateur" role="separator" />
@@ -267,9 +262,9 @@ export function UserMenu({ utilisateur, onFermer }: UserMenuProps) {
                   <span className="user-menu-parametre-description">Thème, notifications, langue</span>
                 </div>
               </div>
-              <a href="/console/profil#preferences" className="user-menu-parametre-lien" onClick={fermer}>
+              <button className="user-menu-parametre-lien" onClick={() => { surNaviguer?.("resume"); fermer(); }}>
                 Configurer
-              </a>
+              </button>
             </label>
           </div>
 

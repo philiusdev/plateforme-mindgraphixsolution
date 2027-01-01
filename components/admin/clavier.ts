@@ -69,7 +69,6 @@ export const CHAMPS_RECHERCHE: Record<Tab, string | null> = {
   // en entier, et « / » reste lie a la recherche globale.
   propositions: null,
   guide: null,
-  espace_client: "espace-client-recherche",
 };
 
 /* ========================================================================= *

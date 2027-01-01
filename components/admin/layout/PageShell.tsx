@@ -7,6 +7,7 @@ import { Sidebar, BottomNav, ToutesSectionsDrawer } from "./Sidebar";
 import { useToast } from "@/components/ui/v2/toast";
 import { Bouton } from "@/components/ui/v2/bouton";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
+import type { Tab } from "@/components/admin/contrat";
 
 interface FilArianeItem {
   label: string;
@@ -18,7 +19,7 @@ interface PageShellProps {
   utilisateur: UtilisateurPlateforme | null;
   titrePage: string;
   filAriane?: FilArianeItem[];
-  sectionActive?: string;
+  ongletActif?: Tab;
   surRecherche?: (requete: string) => void;
   className?: string;
 }
@@ -28,18 +29,28 @@ export function PageShell({
   utilisateur,
   titrePage,
   filAriane = [],
-  sectionActive = "tableau-bord",
+  ongletActif = "home",
   surRecherche,
   className = "",
 }: PageShellProps) {
   const [barreLateraleOuverte, setBarreLateraleOuverte] = useState(false);
   const [groupeReplie, setGroupeReplie] = useState<Record<string, boolean>>({});
   const [toutesSectionsOuvert, setToutesSectionsOuvert] = useState(false);
+  const [estBureau, setEstBureau] = useState(false);
   const { ajouter } = useToast();
+
+  useEffect(() => {
+    function verifierTaille() {
+      setEstBureau(window.innerWidth >= 1024);
+    }
+    verifierTaille();
+    window.addEventListener("resize", verifierTaille);
+    return () => window.removeEventListener("resize", verifierTaille);
+  }, []);
 
   // Construire le fil d'Ariane complet
   const filArianeComplet = useCallback((): FilArianeItem[] => {
-    const base: FilArianeItem[] = [{ label: "Tableau de bord", href: "/console" }];
+    const base: FilArianeItem[] = [{ label: "Tableau de bord", href: "home" }];
     if (filAriane.length > 0) {
       return [...base, ...filAriane];
     }
@@ -58,8 +69,23 @@ export function PageShell({
     setGroupeReplie((prev) => ({ ...prev, [groupeId]: !prev[groupeId] }));
   }, []);
 
-  const naviguer = useCallback((href: string) => {
-    window.location.href = href;
+  // Navigation par hash (SPA) - ne pas recharger la page
+  const naviguer = useCallback((cible: Tab) => {
+    const fragment = `#${cible}`;
+    if (window.location.hash !== fragment) {
+      window.history.replaceState(null, "", fragment);
+    }
+    // Déclencher le hashchange pour que DashboardRouter mette à jour l'onglet
+    window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+    // Fermer la barre latérale sur mobile
+    if (window.innerWidth < 1024) {
+      setBarreLateraleOuverte(false);
+    }
+    // Scroll instantané en haut
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      document.getElementById(`panneau-${cible}`)?.focus({ preventScroll: true });
+    });
   }, []);
 
   const ouvrirToutesSections = useCallback(() => {
@@ -75,15 +101,16 @@ export function PageShell({
         titrePage={titrePage}
         surRecherche={surRecherche}
         surBasculerBarreLaterale={basculerBarreLaterale}
-        barreLateraleOuverte={!barreLateraleOuverte || window.innerWidth >= 1024}
+        surNaviguer={naviguer}
+        barreLateraleOuverte={!barreLateraleOuverte || estBureau}
       />
 
       <div className="pageshell-corps">
         {/* Sidebar - bureau */}
         <Sidebar
           utilisateur={utilisateur}
-          sectionActive={sectionActive}
-          groupeReplie={groupeReplie}
+          ongletActif={ongletActif}
+          groupesReplis={groupeReplie}
           surNaviguer={naviguer}
           surBasculerGroupe={basculerGroupe}
           surFermer={fermerBarreLaterale}
@@ -97,7 +124,7 @@ export function PageShell({
         {/* Bottom Nav - mobile */}
         <BottomNav
           utilisateur={utilisateur}
-          sectionActive={sectionActive}
+          ongletActif={ongletActif}
           surNaviguer={naviguer}
           surOuvrirToutesSections={ouvrirToutesSections}
         />
@@ -107,7 +134,7 @@ export function PageShell({
           ouvert={toutesSectionsOuvert}
           onFermer={() => setToutesSectionsOuvert(false)}
           utilisateur={utilisateur}
-          sectionActive={sectionActive}
+          ongletActif={ongletActif}
           surNaviguer={naviguer}
         />
       </div>
@@ -119,7 +146,7 @@ export function PageShell({
 interface CreerPageConsoleProps {
   titre: string;
   filAriane?: FilArianeItem[];
-  sectionActive?: string;
+  ongletActif?: Tab;
   enfants: React.ReactNode;
   utilisateur: UtilisateurPlateforme | null;
   surRecherche?: (requete: string) => void;
@@ -128,7 +155,7 @@ interface CreerPageConsoleProps {
 export function CreerPageConsole({
   titre,
   filAriane = [],
-  sectionActive = "tableau-bord",
+  ongletActif = "home",
   enfants,
   utilisateur,
   surRecherche,
@@ -137,7 +164,7 @@ export function CreerPageConsole({
     <PageShell
       titrePage={titre}
       filAriane={filAriane}
-      sectionActive={sectionActive}
+      ongletActif={ongletActif}
       utilisateur={utilisateur}
       surRecherche={surRecherche}
       enfants={enfants}

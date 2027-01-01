@@ -122,8 +122,8 @@ export function ExecutivePanel({
   };
   const sante = santeConfig[santeGlobale] || santeConfig.saine;
 
-  const formatNombre = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
-  const formatMonnaie = (n: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "XOF", maximumFractionDigits: 0 }).format(n);
+  const formatNombre = (n: number | null | undefined) => n == null ? "—" : new Intl.NumberFormat("fr-FR").format(n);
+  const formatMonnaie = (n: number | null | undefined) => n == null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "XOF", maximumFractionDigits: 0 }).format(n);
 
   return (
     <div className={styles.executivePanel}>

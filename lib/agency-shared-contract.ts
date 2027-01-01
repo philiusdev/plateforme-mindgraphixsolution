@@ -68,10 +68,9 @@
 /** Devise de reference du projet : le franc CFA (XOF). */
 export const DEVISE_PAR_DEFAUT = "XOF";
 
-export const TYPES_SITE = ["boutique", "vitrine", "application", "custom", "demo"] as const;
+export const TYPES_SITE = ["boutique", "vitrine", "application", "custom"] as const;
 export type TypeSite = (typeof TYPES_SITE)[number];
 export const LIBELLES_TYPES_SITE: Record<TypeSite, string> = {
-  demo: "Projet de démonstration",
   boutique: "Boutique e-commerce",
   vitrine: "Site vitrine",
   application: "Application / mobile",

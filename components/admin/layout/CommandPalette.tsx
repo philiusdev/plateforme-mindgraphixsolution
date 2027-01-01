@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import { Bouton } from "@/components/ui/v2/bouton";
 import { Badge } from "@/components/ui/v2/badge";
 import {
@@ -24,8 +23,10 @@ import {
   IconeX,
   IconeAide,
 } from "@/components/admin/console-ui";
+import { NIVEAUX_ADMINISTRATION, type NiveauAdministration } from "@/lib/niveaux-administration";
 import { estAdministrateurPlateformeClient } from "@/lib/platform-admin-auth-client";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
+import type { Tab } from "@/components/admin/contrat";
 
 interface ActionPalette {
   id: string;
@@ -35,7 +36,7 @@ interface ActionPalette {
   icone: React.ReactNode;
   motsCles: string[];
   action: () => void;
-  roles?: ("admin" | "membre" | "support")[];
+  roles?: NiveauAdministration[];
   badge?: string | number;
 }
 
@@ -43,7 +44,7 @@ interface CommandPaletteProps {
   ouverte: boolean;
   onFermer: () => void;
   utilisateur: UtilisateurPlateforme | null;
-  sectionsNavigation?: Array<{ id: string; label: string; href: string; icone: React.ReactNode; roles: ("admin" | "membre" | "support")[] }>;
+  sectionsNavigation?: Array<{ id: string; label: string; onglet: Tab; icone: React.ReactNode; roles: NiveauAdministration[] }>;
 }
 
 export function CommandPalette({
@@ -52,7 +53,6 @@ export function CommandPalette({
   utilisateur,
   sectionsNavigation = [],
 }: CommandPaletteProps) {
-  const router = useRouter();
   const [requete, setRequete] = useState("");
   const [selectionIndex, setSelectionIndex] = useState(0);
   const [historique, setHistorique] = useState<string[]>([]);
@@ -79,7 +79,7 @@ export function CommandPalette({
 
     // Navigation
     sectionsNavigation.forEach((section) => {
-      if (utilisateur && section.roles.includes(utilisateur.role as "admin" | "membre" | "support")) {
+      if (utilisateur && section.roles.includes(utilisateur.role as NiveauAdministration)) {
         liste.push({
           id: `nav-${section.id}`,
           type: "navigation",
@@ -87,13 +87,20 @@ export function CommandPalette({
           description: `Aller à ${section.label}`,
           icone: section.icone,
           motsCles: [section.label.toLowerCase(), "aller", "ouvrir", "navigation"],
-          action: () => { window.location.href = section.href; onFermer(); },
+          action: () => {
+            const fragment = `#${section.onglet}`;
+            if (window.location.hash !== fragment) {
+              window.history.replaceState(null, "", fragment);
+            }
+            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+            onFermer();
+          },
           roles: section.roles,
         });
       }
     });
 
-    // Actions rapides
+    // Actions rapides - accessible aux owner, administrator, developer
     if (estAdmin) {
       liste.push(
         {
@@ -103,8 +110,15 @@ export function CommandPalette({
           description: "Créer un nouveau site client",
           icone: <IconePlus aria-hidden="true" />,
           motsCles: ["nouveau", "créer", "site", "client", "ajouter"],
-          action: () => { router.push("/console/sites/nouveau"); onFermer(); },
-          roles: ["admin"],
+          action: () => {
+            const fragment = "#sites/nouveau";
+            if (window.location.hash !== fragment) {
+              window.history.replaceState(null, "", fragment);
+            }
+            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+            onFermer();
+          },
+          roles: ["owner", "administrator", "developer"],
         },
         {
           id: "action-nouveau-client",
@@ -113,8 +127,15 @@ export function CommandPalette({
           description: "Ajouter un nouveau client",
           icone: <IconePlus aria-hidden="true" />,
           motsCles: ["nouveau", "créer", "client", "ajouter"],
-          action: () => { router.push("/console/clients/nouveau"); onFermer(); },
-          roles: ["admin"],
+          action: () => {
+            const fragment = "#clients/nouveau";
+            if (window.location.hash !== fragment) {
+              window.history.replaceState(null, "", fragment);
+            }
+            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+            onFermer();
+          },
+          roles: ["owner", "administrator", "accounting"],
         },
         {
           id: "action-nouvelle-demande",
@@ -123,13 +144,21 @@ export function CommandPalette({
           description: "Créer une nouvelle demande de projet",
           icone: <IconePlus aria-hidden="true" />,
           motsCles: ["nouveau", "créer", "demande", "projet", "devis"],
-          action: () => { router.push("/console/demandes/nouvelle"); onFermer(); },
-          roles: ["admin"],
+          action: () => {
+            const fragment = "#support/nouvelle";
+            if (window.location.hash !== fragment) {
+              window.history.replaceState(null, "", fragment);
+            }
+            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+            onFermer();
+          },
+          roles: ["owner", "administrator", "support"],
         }
       );
     }
 
-    // Actions système
+    // Actions système - accessibles à tous les rôles
+    const tousRoles = [...NIVEAUX_ADMINISTRATION];
     liste.push(
       {
         id: "action-actualiser",
@@ -139,7 +168,7 @@ export function CommandPalette({
         icone: <IconeActualiser aria-hidden="true" />,
         motsCles: ["actualiser", "recharger", "rafraîchir", "reload", "refresh"],
         action: () => { window.location.reload(); },
-        roles: ["admin", "membre"],
+        roles: tousRoles,
       },
       {
         id: "action-theme",
@@ -152,7 +181,7 @@ export function CommandPalette({
           document.documentElement.classList.toggle("sombre");
           localStorage.setItem("theme", document.documentElement.classList.contains("sombre") ? "sombre" : "clair");
         },
-        roles: ["admin", "membre"],
+        roles: tousRoles,
       },
       {
         id: "action-raccourcis",
@@ -162,16 +191,16 @@ export function CommandPalette({
         icone: <IconeAide aria-hidden="true" />,
         motsCles: ["raccourci", "clavier", "shortcut", "aide", "help", "touches"],
         action: () => { /* TODO: ouvrir modal raccourcis */ },
-        roles: ["admin", "membre"],
+        roles: tousRoles,
       }
     );
 
     return liste;
-  }, [utilisateur, sectionsNavigation, onFermer, router]);
+  }, [utilisateur, sectionsNavigation, onFermer]);
 
   // Filtrer les actions selon la requête
   const actionsFiltrees = actions().filter((action) => {
-    if (!utilisateur || (action.roles && !action.roles.includes(utilisateur.role as "admin" | "membre" | "support"))) return false;
+    if (!utilisateur || (action.roles && !action.roles.includes(utilisateur.role as NiveauAdministration))) return false;
     if (!requete.trim()) return true;
     const terme = requete.toLowerCase();
     return (

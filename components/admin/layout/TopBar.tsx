@@ -29,6 +29,7 @@ import {
 import { PaletteCommandes } from "./CommandPalette";
 import { estAdministrateurPlateformeClient } from "@/lib/platform-admin-auth-client";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
+import type { Tab } from "@/components/admin/contrat";
 
 export interface FilArianeItem {
   label: string;
@@ -44,27 +45,30 @@ interface TopBarProps {
   surOuvrirNotifications?: () => void;
   surOuvrirMenuUtilisateur?: () => void;
   surBasculerBarreLaterale?: () => void;
+  surNaviguer?: (onglet: Tab) => void;
   barreLateraleOuverte?: boolean;
 }
+
+import { NIVEAUX_ADMINISTRATION, type NiveauAdministration } from "@/lib/niveaux-administration";
 
 interface SectionNavigation {
   id: string;
   label: string;
   icone: React.ReactNode;
-  href: string;
-  roles: ("admin" | "membre" | "support")[];
+  onglet: Tab; // Onglet cible (hash fragment)
+  roles: NiveauAdministration[];
 }
 
 const SECTIONS_NAVIGATION: SectionNavigation[] = [
-  { id: "tableau-bord", label: "Tableau de bord", icone: <IconeMaison aria-hidden="true" />, href: "/console", roles: ["admin", "membre"] },
-  { id: "sites", label: "Sites", icone: <IconeTableau aria-hidden="true" />, href: "/console/sites", roles: ["admin"] },
-  { id: "clients", label: "Clients", icone: <IconeUtilisateurs aria-hidden="true" />, href: "/console/clients", roles: ["admin"] },
-  { id: "demandes", label: "Demandes", icone: <IconeEtoile aria-hidden="true" />, href: "/console/demandes", roles: ["admin"] },
-  { id: "facturation", label: "Facturation", icone: <IconeFacture aria-hidden="true" />, href: "/console/facturation", roles: ["admin"] },
-  { id: "securite", label: "Sécurité", icone: <IconeBouclier aria-hidden="true" />, href: "/console/securite", roles: ["admin"] },
-  { id: "developpement", label: "Développement", icone: <IconeCode aria-hidden="true" />, href: "/console/developpement", roles: ["admin"] },
-  { id: "configuration-agence", label: "Configuration agence", icone: <IconeParametres aria-hidden="true" />, href: "/console/configuration", roles: ["admin"] },
-  { id: "registre-admins", label: "Registre administrateurs", icone: <IconeCle aria-hidden="true" />, href: "/console/administrateurs", roles: ["admin"] },
+  { id: "tableau-bord", label: "Tableau de bord", icone: <IconeMaison aria-hidden="true" />, onglet: "home", roles: ["owner", "administrator", "support", "developer", "accounting", "read_only"] },
+  { id: "sites", label: "Sites", icone: <IconeTableau aria-hidden="true" />, onglet: "sites", roles: ["owner", "administrator", "developer"] },
+  { id: "clients", label: "Clients", icone: <IconeUtilisateurs aria-hidden="true" />, onglet: "clients", roles: ["owner", "administrator", "accounting"] },
+  { id: "demandes", label: "Demandes", icone: <IconeEtoile aria-hidden="true" />, onglet: "support", roles: ["owner", "administrator", "support"] },
+  { id: "facturation", label: "Facturation", icone: <IconeFacture aria-hidden="true" />, onglet: "billing", roles: ["owner", "administrator", "accounting"] },
+  { id: "securite", label: "Sécurité", icone: <IconeBouclier aria-hidden="true" />, onglet: "security", roles: ["owner", "administrator"] },
+  { id: "developpement", label: "Développement", icone: <IconeCode aria-hidden="true" />, onglet: "development", roles: ["owner", "administrator", "developer"] },
+  { id: "configuration-agence", label: "Configuration agence", icone: <IconeParametres aria-hidden="true" />, onglet: "vitrine", roles: ["owner", "administrator"] },
+  { id: "registre-admins", label: "Registre administrateurs", icone: <IconeCle aria-hidden="true" />, onglet: "registre", roles: ["owner"] },
 ];
 
 export function TopBar({
@@ -76,6 +80,7 @@ export function TopBar({
   surOuvrirNotifications,
   surOuvrirMenuUtilisateur,
   surBasculerBarreLaterale,
+  surNaviguer,
   barreLateraleOuverte = true,
 }: TopBarProps) {
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
@@ -127,7 +132,7 @@ export function TopBar({
   }, [rechercheValeur, surRecherche]);
 
   const sectionsVisibles = SECTIONS_NAVIGATION.filter((s) =>
-    utilisateur ? s.roles.includes(utilisateur.role as "admin" | "membre" | "support") : false
+    utilisateur ? s.roles.includes(utilisateur.role as NiveauAdministration) : false
   );
 
   const estAdmin = utilisateur ? estAdministrateurPlateformeClient(utilisateur) : false;
@@ -150,8 +155,13 @@ export function TopBar({
             {barreLateraleOuverte ? <IconeX aria-hidden="true" /> : <IconeMenu aria-hidden="true" />}
           </Bouton>
 
-          {/* Logo / Marque */}
-          <a href="/console" className="topbar-marque" aria-label="Tableau de bord MGS">
+          {/* Logo / Marque - navigation hash sans rechargement */}
+          <button
+            type="button"
+            className="topbar-marque"
+            aria-label="Tableau de bord MGS"
+            onClick={() => surNaviguer?.("home")}
+          >
             <span className="topbar-marque-icone" aria-hidden="true">
               <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect width="28" height="28" rx="7" fill="currentColor"/>
@@ -159,9 +169,9 @@ export function TopBar({
               </svg>
             </span>
             <span className="topbar-marque-texte">MGS Console</span>
-          </a>
+          </button>
 
-          {/* Fil d'Ariane */}
+          {/* Fil d'Ariane - navigation hash sans rechargement */}
           <nav className="topbar-fil-ariane" aria-label="Fil d'Ariane" role="navigation">
             <ol className="topbar-fil-ariane-liste">
               {filAriane.map((item, index) => (
@@ -174,9 +184,13 @@ export function TopBar({
                     </span>
                   )}
                   {item.href ? (
-                    <a href={item.href} className={index === filAriane.length - 1 ? "topbar-fil-ariane-actuel" : ""}>
+                    <button
+                      type="button"
+                      className={index === filAriane.length - 1 ? "topbar-fil-ariane-actuel" : ""}
+                      onClick={() => { const h = item.href!; surNaviguer?.(h.replace(/^#?\//, "") as any); }}
+                    >
                       {item.label}
-                    </a>
+                    </button>
                   ) : (
                     <span className="topbar-fil-ariane-actuel" aria-current="page">{item.label}</span>
                   )}
@@ -356,26 +370,26 @@ export function TopBar({
               </li>
               <li role="none"><hr className="topbar-menu-separateur" /></li>
               <li role="none">
-                <a href="/console" role="menuitem" className="topbar-menu-item" onClick={() => setMenuUtilisateurOuvert(false)}>
-                  <IconeTableauBord aria-hidden="true" /> Tableau de bord
-                </a>
+                <button role="menuitem" className="topbar-menu-item" onClick={() => { surNaviguer?.("home"); setMenuUtilisateurOuvert(false); }}>
+                  <IconeMaison aria-hidden="true" /> Tableau de bord
+                </button>
               </li>
               <li role="none">
-                <a href="/console/profil" role="menuitem" className="topbar-menu-item" onClick={() => setMenuUtilisateurOuvert(false)}>
+                <button role="menuitem" className="topbar-menu-item" onClick={() => { surNaviguer?.("resume"); setMenuUtilisateurOuvert(false); }}>
                   <IconeUtilisateur aria-hidden="true" /> Mon profil
-                </a>
+                </button>
               </li>
               {estAdmin && (
                 <li role="none">
-                  <a href="/console/configuration" role="menuitem" className="topbar-menu-item" onClick={() => setMenuUtilisateurOuvert(false)}>
+                  <button role="menuitem" className="topbar-menu-item" onClick={() => { surNaviguer?.("vitrine"); setMenuUtilisateurOuvert(false); }}>
                     <IconeParametres aria-hidden="true" /> Configuration agence
-                  </a>
+                  </button>
                 </li>
               )}
               <li role="none">
-                <a href="/console/securite/2fa" role="menuitem" className="topbar-menu-item" onClick={() => setMenuUtilisateurOuvert(false)}>
+                <button role="menuitem" className="topbar-menu-item" onClick={() => { surNaviguer?.("security"); setMenuUtilisateurOuvert(false); }}>
                   <IconeCle aria-hidden="true" /> Authentification à 2 facteurs
-                </a>
+                </button>
               </li>
               <li role="none"><hr className="topbar-menu-separateur" /></li>
               <li role="none">
@@ -415,17 +429,5 @@ export function TopBar({
         />
       )}
     </>
-  );
-}
-
-// Icônes manquantes pour le menu utilisateur
-function IconeTableauBord({ className, ...props }: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" className={className} {...props}>
-      <rect x="2" y="2" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5"/>
-      <rect x="10" y="2" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5"/>
-      <rect x="2" y="10" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5"/>
-      <rect x="10" y="10" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5"/>
-    </svg>
   );
 }

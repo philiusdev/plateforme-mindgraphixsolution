@@ -37,10 +37,10 @@ import {
   FILTRES_SITES_DEFAUT,
   FILTRES_ESPACES_DEFAUT,
   FILTRES_DEMANDES_DEFAUT,
-  ongletsVisibles,
   type EtatFacturation,
 } from "@/components/admin/contrat";
 import { demanderSections, bornerPage } from "@/components/admin/donnees";
+import { ongletsVisibles } from "@/components/admin/navigation-onglets";
 import { raisonDepuisErreur } from "@/components/admin/raison-erreur";
 import { patcherFiltres } from "@/components/admin/etats";
 import { useEnLigne } from "@/components/admin/reseau";
@@ -144,10 +144,6 @@ const PanneauCommerce = dynamic(
   () => import("@/components/admin/panels/commerce-panel").then((m) => m.CommercePanel),
   { ssr: false, loading: chargementPanneau },
 );
-const PanneauEspaceClient = dynamic(
-  () => import("@/components/admin/panels/espace-client-panel").then((m) => m.EspaceClientPanel),
-  { ssr: false, loading: chargementPanneau },
-);
 
 // Mapping des panneaux par onglet
 const PANNEAU_PAR_ONGLET: Record<Tab, React.ComponentType<{ relecture?: number; [key: string]: unknown }>> = {
@@ -170,7 +166,6 @@ const PANNEAU_PAR_ONGLET: Record<Tab, React.ComponentType<{ relecture?: number; 
   resume: PanneauResume,
   admins: PanneauAdmins,
   commerce: PanneauCommerce,
-  espace_client: PanneauEspaceClient,
 };
 
 const ICONE_PAR_ONGLET: Record<Tab, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
@@ -193,7 +188,6 @@ const ICONE_PAR_ONGLET: Record<Tab, React.ComponentType<React.SVGProps<SVGSVGEle
   resume: IconeMaison,
   admins: IconeUtilisateurs,
   commerce: IconePlus,
-  espace_client: IconeUtilisateurs,
 };
 
 interface OngletNav {
@@ -347,7 +341,7 @@ export function DashboardRouter({ debutSessionMs }: { debutSessionMs?: number | 
   // Lecture onglet
   const role = dashboard?.admin_role ?? "read_only";
   const etatFacturation: EtatFacturation = !dashboard ? "configuree" : !lues.has("billing") ? "inconnue" : dashboard.billing === null ? "absente" : "configuree";
-  const visibles = useMemo(() => ongletsVisibles(role, etatFacturation), [role, etatFacturation]);
+  const visibles = useMemo(() => ongletsVisibles(etatFacturation, role), [role, etatFacturation]);
   const familles = useMemo(() => famillesVisibles(visibles), [visibles]);
   const onglet = visibles.some((v) => v.id === tab) ? tab : visibles[0]?.id ?? "home";
 
@@ -560,13 +554,149 @@ export function DashboardRouter({ debutSessionMs }: { debutSessionMs?: number | 
         lues={lues}
         setLues={setLues}
         lire={lire}
-        ecrire={async () => ({ ok: false, corps: null, rafraichie: false })}
-        ecrireSimple={async () => false}
-        renouvelerCles={async () => null}
-        creerProjet={async () => null}
-        changerArchiveSite={async () => false}
-        supprimerEspaceClient={async () => false}
-        supprimerSite={async () => false}
+        // ecrire: mutation generique PATCH vers /api/admin
+        ecrire={async (kind: string, donnees: Record<string, unknown>) => {
+          try {
+            const reponse = await fetch("/api/admin", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind, ...donnees }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Erreur lors de la modification" });
+              return { ok: false, corps, rafraichie: false };
+            }
+            await lire(["metrics"]);
+            return { ok: true, corps, rafraichie: true };
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return { ok: false, corps: null, rafraichie: false };
+          }
+        }}
+        // ecrireSimple: mutation PATCH simple sans rafraichissement force
+        ecrireSimple={async (kind: string, donnees: Record<string, unknown>) => {
+          try {
+            const reponse = await fetch("/api/admin", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind, ...donnees }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Erreur lors de la modification" });
+              return false;
+            }
+            return true;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return false;
+          }
+        }}
+        // renouvelerCles: rotation des identifiants site
+        renouvelerCles={async (site: { id: string; name: string }) => {
+          try {
+            const reponse = await fetch("/api/admin/sites/credential", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ site_id: site.id }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Échec du renouvellement des clés" });
+              return null;
+            }
+            ajouter?.({ ton: "vert", message: `Clés renouvelées pour ${site.name}` });
+            return corps;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return null;
+          }
+        }}
+        // creerProjet: creation GitHub + Vercel pour un site
+        creerProjet={async (site: { id: string; name: string }) => {
+          try {
+            const reponse = await fetch("/api/admin/sites/deploy", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ site_id: site.id }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Échec de la création du projet" });
+              return null;
+            }
+            ajouter?.({ ton: "vert", message: `Projet créé pour ${site.name}` });
+            await lire(["sites", "tenants", "metrics"]);
+            return corps;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return null;
+          }
+        }}
+        // changerArchiveSite: archiver/restaurer un site
+        changerArchiveSite={async (siteId: string, action: "archiver" | "restaurer", raison?: string, commentaire?: string) => {
+          try {
+            const reponse = await fetch("/api/admin/sites/archive", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ site_id: siteId, action, raison, commentaire }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Échec de l'archivage/restauration" });
+              return false;
+            }
+            ajouter?.({ ton: "vert", message: action === "archiver" ? "Site archivé" : "Site restauré" });
+            await lire(["sites", "tenants", "metrics"]);
+            return true;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return false;
+          }
+        }}
+        // supprimerEspaceClient: suppression definitive d'un espace (tenant)
+        supprimerEspaceClient={async (tenantId: string, confirmation: string, portee: "site" | "espace" = "espace") => {
+          try {
+            const reponse = await fetch("/api/admin/sites/suppression", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ site_id: tenantId, confirmation, portee }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Échec de la suppression" });
+              return false;
+            }
+            ajouter?.({ ton: "vert", message: "Espace client supprimé" });
+            await lire(["sites", "tenants", "metrics"]);
+            return true;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return false;
+          }
+        }}
+        // supprimerSite: suppression definitive d'un site
+        supprimerSite={async (siteId: string, confirmation: string, portee: "site" | "espace" = "site") => {
+          try {
+            const reponse = await fetch("/api/admin/sites/suppression", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ site_id: siteId, confirmation, portee }),
+            });
+            const corps = await reponse.json().catch(() => null);
+            if (!reponse.ok) {
+              ajouter?.({ ton: "rouge", message: corps?.error || "Échec de la suppression" });
+              return false;
+            }
+            ajouter?.({ ton: "vert", message: "Site supprimé" });
+            await lire(["sites", "tenants", "metrics"]);
+            return true;
+          } catch {
+            ajouter?.({ ton: "rouge", message: "Erreur réseau" });
+            return false;
+          }
+        }}
       />
     </>
   );
@@ -576,7 +706,7 @@ export function DashboardRouter({ debutSessionMs }: { debutSessionMs?: number | 
       utilisateur={utilisateur}
       titrePage={titrePage}
       filAriane={filAriane}
-      sectionActive={onglet}
+      ongletActif={onglet}
       enfants={panelContent}
     />
   );
