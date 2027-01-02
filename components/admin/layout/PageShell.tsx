@@ -7,7 +7,7 @@ import { Sidebar, BottomNav, ToutesSectionsDrawer } from "./Sidebar";
 import { useToast } from "@/components/ui/v2/toast";
 import { Bouton } from "@/components/ui/v2/bouton";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
-import type { Tab } from "@/components/admin/contrat";
+import type { Tab, EtatFacturation } from "@/components/admin/contrat";
 
 interface FilArianeItem {
   label: string;
@@ -22,6 +22,7 @@ interface PageShellProps {
   ongletActif?: Tab;
   surRecherche?: (requete: string) => void;
   className?: string;
+  etatFacturation?: EtatFacturation;
 }
 
 export function PageShell({
@@ -32,6 +33,7 @@ export function PageShell({
   ongletActif = "home",
   surRecherche,
   className = "",
+  etatFacturation = "configuree",
 }: PageShellProps) {
   const [barreLateraleOuverte, setBarreLateraleOuverte] = useState(false);
   const [groupeReplie, setGroupeReplie] = useState<Record<string, boolean>>({});
@@ -114,6 +116,7 @@ export function PageShell({
           surNaviguer={naviguer}
           surBasculerGroupe={basculerGroupe}
           surFermer={fermerBarreLaterale}
+          etatFacturation={etatFacturation}
         />
 
         {/* Contenu principal */}
@@ -127,6 +130,7 @@ export function PageShell({
           ongletActif={ongletActif}
           surNaviguer={naviguer}
           surOuvrirToutesSections={ouvrirToutesSections}
+          etatFacturation={etatFacturation}
         />
 
         {/* Drawer "Toutes les sections" - mobile */}
@@ -136,6 +140,7 @@ export function PageShell({
           utilisateur={utilisateur}
           ongletActif={ongletActif}
           surNaviguer={naviguer}
+          etatFacturation={etatFacturation}
         />
       </div>
     </div>

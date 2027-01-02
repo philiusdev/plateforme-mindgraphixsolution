@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Bouton } from "@/components/ui/v2/bouton";
 import { Badge } from "@/components/ui/v2/badge";
 import {
@@ -26,7 +26,8 @@ import {
 import { NIVEAUX_ADMINISTRATION, type NiveauAdministration } from "@/lib/niveaux-administration";
 import { estAdministrateurPlateformeClient } from "@/lib/platform-admin-auth-client";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
-import type { Tab } from "@/components/admin/contrat";
+import { ongletsVisibles, type Tab, type EtatFacturation, TABS } from "@/components/admin/navigation-onglets";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
 
 interface ActionPalette {
   id: string;
@@ -44,14 +45,39 @@ interface CommandPaletteProps {
   ouverte: boolean;
   onFermer: () => void;
   utilisateur: UtilisateurPlateforme | null;
-  sectionsNavigation?: Array<{ id: string; label: string; onglet: Tab; icone: React.ReactNode; roles: NiveauAdministration[] }>;
+  etatFacturation?: EtatFacturation;
+}
+
+function iconePourOngletPalette(onglet: Tab): React.ReactNode {
+  const map: Record<Tab, React.ReactNode> = {
+    home: <IconeMaison aria-hidden="true" />,
+    resume: <IconeMaison aria-hidden="true" />,
+    sites: <IconeTableau aria-hidden="true" />,
+    realisations: <IconeEtoile aria-hidden="true" />,
+    clients: <IconeUtilisateurs aria-hidden="true" />,
+    development: <IconeCode aria-hidden="true" />,
+    commerce: <IconePlus aria-hidden="true" />,
+    admins: <IconeUtilisateurs aria-hidden="true" />,
+    support: <IconeSupport aria-hidden="true" />,
+    billing: <IconeFacture aria-hidden="true" />,
+    agency: <IconeEtoile aria-hidden="true" />,
+    vitrine: <IconeParametres aria-hidden="true" />,
+    announcements: <IconeSupport aria-hidden="true" />,
+    client_activity: <IconeUtilisateurs aria-hidden="true" />,
+    journal: <IconeDocumentation aria-hidden="true" />,
+    security: <IconeBouclier aria-hidden="true" />,
+    registre: <IconeCle aria-hidden="true" />,
+    propositions: <IconeDocumentation aria-hidden="true" />,
+    guide: <IconeAide aria-hidden="true" />,
+  };
+  return map[onglet] || <IconeMaison aria-hidden="true" />;
 }
 
 export function CommandPalette({
   ouverte,
   onFermer,
   utilisateur,
-  sectionsNavigation = [],
+  etatFacturation = "configuree",
 }: CommandPaletteProps) {
   const [requete, setRequete] = useState("");
   const [selectionIndex, setSelectionIndex] = useState(0);
@@ -73,88 +99,93 @@ export function CommandPalette({
   }, [ouverte]);
 
   // Construire la liste des actions disponibles
-  const actions = useCallback((): ActionPalette[] => {
-    const estAdmin = utilisateur ? estAdministrateurPlateformeClient(utilisateur) : false;
+  const actions = useMemo((): ActionPalette[] => {
+    if (!utilisateur) return [];
+    const estAdmin = estAdministrateurPlateformeClient(utilisateur);
+    const role = utilisateur.role as NiveauAdministration;
     const liste: ActionPalette[] = [];
 
-    // Navigation
-    sectionsNavigation.forEach((section) => {
-      if (utilisateur && section.roles.includes(utilisateur.role as NiveauAdministration)) {
-        liste.push({
-          id: `nav-${section.id}`,
-          type: "navigation",
-          label: section.label,
-          description: `Aller à ${section.label}`,
-          icone: section.icone,
-          motsCles: [section.label.toLowerCase(), "aller", "ouvrir", "navigation"],
-          action: () => {
-            const fragment = `#${section.onglet}`;
-            if (window.location.hash !== fragment) {
-              window.history.replaceState(null, "", fragment);
-            }
-            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
-            onFermer();
-          },
-          roles: section.roles,
-        });
-      }
+    // Navigation - utiliser ongletsVisibles du contrat
+    const onglets = ongletsVisibles(etatFacturation, role);
+    onglets.forEach((onglet) => {
+      const tabDef = TABS.find((t) => t.id === onglet.id);
+      if (!tabDef) return;
+      liste.push({
+        id: `nav-${onglet.id}`,
+        type: "navigation",
+        label: tabDef.label,
+        description: `Aller à ${tabDef.label}`,
+        icone: iconePourOngletPalette(onglet.id),
+        motsCles: [tabDef.label.toLowerCase(), "aller", "ouvrir", "navigation", onglet.id],
+        action: () => {
+          const fragment = `#${onglet.id}`;
+          if (window.location.hash !== fragment) {
+            window.history.replaceState(null, "", fragment);
+          }
+          window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+          onFermer();
+        },
+        roles: [role],
+      });
     });
 
-    // Actions rapides - accessible aux owner, administrator, developer
-    if (estAdmin) {
-      liste.push(
-        {
-          id: "action-nouveau-site",
-          type: "action",
-          label: "Nouveau site",
-          description: "Créer un nouveau site client",
-          icone: <IconePlus aria-hidden="true" />,
-          motsCles: ["nouveau", "créer", "site", "client", "ajouter"],
-          action: () => {
-            const fragment = "#sites/nouveau";
-            if (window.location.hash !== fragment) {
-              window.history.replaceState(null, "", fragment);
-            }
-            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
-            onFermer();
-          },
-          roles: ["owner", "administrator", "developer"],
+    // Actions rapides - selon les permissions réelles
+    if (roleAutorisePermission(role, "sites.manage")) {
+      liste.push({
+        id: "action-nouveau-site",
+        type: "action",
+        label: "Nouveau site",
+        description: "Créer un nouveau site client",
+        icone: <IconePlus aria-hidden="true" />,
+        motsCles: ["nouveau", "créer", "site", "client", "ajouter"],
+        action: () => {
+          const fragment = "#sites/nouveau";
+          if (window.location.hash !== fragment) {
+            window.history.replaceState(null, "", fragment);
+          }
+          window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+          onFermer();
         },
-        {
-          id: "action-nouveau-client",
-          type: "action",
-          label: "Nouveau client",
-          description: "Ajouter un nouveau client",
-          icone: <IconePlus aria-hidden="true" />,
-          motsCles: ["nouveau", "créer", "client", "ajouter"],
-          action: () => {
-            const fragment = "#clients/nouveau";
-            if (window.location.hash !== fragment) {
-              window.history.replaceState(null, "", fragment);
-            }
-            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
-            onFermer();
-          },
-          roles: ["owner", "administrator", "accounting"],
+        roles: ["owner", "administrator", "developer"],
+      });
+    }
+    if (roleAutorisePermission(role, "clients.manage")) {
+      liste.push({
+        id: "action-nouveau-client",
+        type: "action",
+        label: "Nouveau client",
+        description: "Ajouter un nouveau client",
+        icone: <IconePlus aria-hidden="true" />,
+        motsCles: ["nouveau", "créer", "client", "ajouter"],
+        action: () => {
+          const fragment = "#clients/nouveau";
+          if (window.location.hash !== fragment) {
+            window.history.replaceState(null, "", fragment);
+          }
+          window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+          onFermer();
         },
-        {
-          id: "action-nouvelle-demande",
-          type: "action",
-          label: "Nouvelle demande",
-          description: "Créer une nouvelle demande de projet",
-          icone: <IconePlus aria-hidden="true" />,
-          motsCles: ["nouveau", "créer", "demande", "projet", "devis"],
-          action: () => {
-            const fragment = "#support/nouvelle";
-            if (window.location.hash !== fragment) {
-              window.history.replaceState(null, "", fragment);
-            }
-            window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
-            onFermer();
-          },
-          roles: ["owner", "administrator", "support"],
-        }
-      );
+        roles: ["owner", "administrator", "accounting"],
+      });
+    }
+    if (roleAutorisePermission(role, "support.manage") || roleAutorisePermission(role, "agency.manage")) {
+      liste.push({
+        id: "action-nouvelle-demande",
+        type: "action",
+        label: "Nouvelle demande",
+        description: "Créer une nouvelle demande de projet",
+        icone: <IconePlus aria-hidden="true" />,
+        motsCles: ["nouveau", "créer", "demande", "projet", "devis"],
+        action: () => {
+          const fragment = "#support/nouvelle";
+          if (window.location.hash !== fragment) {
+            window.history.replaceState(null, "", fragment);
+          }
+          window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+          onFermer();
+        },
+        roles: ["owner", "administrator", "support"],
+      });
     }
 
     // Actions système - accessibles à tous les rôles
@@ -196,17 +227,17 @@ export function CommandPalette({
     );
 
     return liste;
-  }, [utilisateur, sectionsNavigation, onFermer]);
+  }, [utilisateur, etatFacturation, onFermer]);
 
   // Filtrer les actions selon la requête
-  const actionsFiltrees = actions().filter((action) => {
+  const actionsFiltrees = actions.filter((action: ActionPalette) => {
     if (!utilisateur || (action.roles && !action.roles.includes(utilisateur.role as NiveauAdministration))) return false;
     if (!requete.trim()) return true;
     const terme = requete.toLowerCase();
     return (
       action.label.toLowerCase().includes(terme) ||
       action.description.toLowerCase().includes(terme) ||
-      action.motsCles.some((m) => m.includes(terme))
+      action.motsCles.some((m: string) => m.includes(terme))
     );
   });
 
@@ -310,7 +341,7 @@ export function CommandPalette({
             // Afficher les actions récentes / suggérées
             <div className="palette-commandes-suggestions" role="group" aria-label="Suggestions">
               <h4 className="palette-commandes-groupe-titre">Actions rapides</h4>
-              {actions().filter((a) => a.type === "action").slice(0, 4).map((action, index) => (
+              {actions.filter((a) => a.type === "action").slice(0, 4).map((action, index) => (
                 <div
                   key={action.id}
                   ref={(el) => { elementsRef.current[index] = el!; }}

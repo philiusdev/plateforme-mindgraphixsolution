@@ -708,6 +708,7 @@ export function DashboardRouter({ debutSessionMs }: { debutSessionMs?: number | 
       filAriane={filAriane}
       ongletActif={onglet}
       enfants={panelContent}
+      etatFacturation={etatFacturation}
     />
   );
 }

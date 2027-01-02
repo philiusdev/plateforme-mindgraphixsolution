@@ -1,4 +1,5 @@
 import "../console.css";
+import "@/components/admin/layout/layout.css";
 
 /**
  * Segment authentifie de la racine.

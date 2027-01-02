@@ -44,6 +44,7 @@ interface SidebarProps {
   surFermer?: () => void;
   classe?: string;
   "aria-label"?: string;
+  etatFacturation: import("@/components/admin/contrat").EtatFacturation;
 }
 
 export function Sidebar({
@@ -55,6 +56,7 @@ export function Sidebar({
   surFermer,
   classe = "",
   "aria-label": ariaLabel = "Navigation principale",
+  etatFacturation = "configuree",
 }: SidebarProps) {
   const [estMobile, setEstMobile] = useState(false);
 
@@ -72,9 +74,9 @@ export function Sidebar({
 
   const familles = useMemo(() => {
     if (!role) return [];
-    const visibles = ongletsVisibles("configuree", role);
+    const visibles = ongletsVisibles(etatFacturation, role);
     return famillesVisibles(visibles);
-  }, [role]);
+  }, [role, etatFacturation]);
 
   const groupesEtats = groupesReplis;
 
@@ -244,9 +246,10 @@ interface BottomNavProps {
   ongletActif: Tab;
   surNaviguer: (onglet: Tab) => void;
   surOuvrirToutesSections: () => void;
+  etatFacturation: import("@/components/admin/contrat").EtatFacturation;
 }
 
-export function BottomNav({ utilisateur, ongletActif, surNaviguer, surOuvrirToutesSections }: BottomNavProps) {
+export function BottomNav({ utilisateur, ongletActif, surNaviguer, surOuvrirToutesSections, etatFacturation }: BottomNavProps) {
   const role = utilisateur?.role as NiveauAdministration | undefined;
   const [estBureau, setEstBureau] = useState(false);
 
@@ -261,9 +264,9 @@ export function BottomNav({ utilisateur, ongletActif, surNaviguer, surOuvrirTout
 
   const familles = useMemo(() => {
     if (!role) return [];
-    const visibles = ongletsVisibles("configuree", role);
+    const visibles = ongletsVisibles(etatFacturation, role);
     return famillesVisibles(visibles);
-  }, [role]);
+  }, [role, etatFacturation]);
 
   const ongletsPrincipaux = useMemo(() => {
     return familles.flatMap((f) => f.membres).slice(0, 5);
@@ -316,15 +319,16 @@ interface ToutesSectionsDrawerProps {
   utilisateur: UtilisateurPlateforme | null;
   ongletActif: Tab;
   surNaviguer: (onglet: Tab) => void;
+  etatFacturation: import("@/components/admin/contrat").EtatFacturation;
 }
 
-export function ToutesSectionsDrawer({ ouvert, onFermer, utilisateur, ongletActif, surNaviguer }: ToutesSectionsDrawerProps) {
+export function ToutesSectionsDrawer({ ouvert, onFermer, utilisateur, ongletActif, surNaviguer, etatFacturation }: ToutesSectionsDrawerProps) {
   const role = utilisateur?.role as NiveauAdministration | undefined;
   const familles = useMemo(() => {
     if (!role) return [];
-    const visibles = ongletsVisibles("configuree", role);
+    const visibles = ongletsVisibles(etatFacturation, role);
     return famillesVisibles(visibles);
-  }, [role]);
+  }, [role, etatFacturation]);
 
   return (
     <Drawer

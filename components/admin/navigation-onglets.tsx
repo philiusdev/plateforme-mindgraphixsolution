@@ -27,6 +27,10 @@ import { hintRaccourciOnglet } from "./clavier";
 import { OngletErrorBoundary } from "./onglet-error-boundary";
 import styles from "../admin-dashboard.module.css";
 
+// Re-export types for consumers
+export type { Tab, EtatFacturation, Mesures };
+export { TABS };
+
 function IconeOnglet({ id }: { id: Tab }) {
   const contenu = (() => {
     switch (id) {

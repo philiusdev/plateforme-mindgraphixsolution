@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Bouton } from "@/components/ui/v2/bouton";
 import { Drawer } from "@/components/ui/v2/drawer";
@@ -20,16 +20,21 @@ import {
   IconeMaison,
   IconeTableau,
   IconeEtoile,
-  IconeBouclier,
-  IconeCode,
   IconeUtilisateurs,
+  IconeCode,
+  IconePlus,
+  IconeSupport,
   IconeFacture,
+  IconeBouclier,
+  IconeDocumentation,
   IconeAide,
 } from "@/components/admin/console-ui";
 import { PaletteCommandes } from "./CommandPalette";
 import { estAdministrateurPlateformeClient } from "@/lib/platform-admin-auth-client";
 import type { UtilisateurPlateforme } from "@/lib/platform-admin-auth-client";
-import type { Tab } from "@/components/admin/contrat";
+import { ongletsVisibles, type Tab, type EtatFacturation, TABS } from "@/components/admin/navigation-onglets";
+import { roleAutorisePermission } from "@/lib/permissions-administration";
+import type { NiveauAdministration } from "@/lib/niveaux-administration";
 
 export interface FilArianeItem {
   label: string;
@@ -47,29 +52,33 @@ interface TopBarProps {
   surBasculerBarreLaterale?: () => void;
   surNaviguer?: (onglet: Tab) => void;
   barreLateraleOuverte?: boolean;
+  etatFacturation?: EtatFacturation;
 }
 
-import { NIVEAUX_ADMINISTRATION, type NiveauAdministration } from "@/lib/niveaux-administration";
-
-interface SectionNavigation {
-  id: string;
-  label: string;
-  icone: React.ReactNode;
-  onglet: Tab; // Onglet cible (hash fragment)
-  roles: NiveauAdministration[];
+function iconePourOnglet(onglet: Tab): React.ReactNode {
+  const map: Record<Tab, React.ReactNode> = {
+    home: <IconeMaison aria-hidden="true" />,
+    resume: <IconeMaison aria-hidden="true" />,
+    sites: <IconeTableau aria-hidden="true" />,
+    realisations: <IconeEtoile aria-hidden="true" />,
+    clients: <IconeUtilisateurs aria-hidden="true" />,
+    development: <IconeCode aria-hidden="true" />,
+    commerce: <IconePlus aria-hidden="true" />,
+    admins: <IconeUtilisateurs aria-hidden="true" />,
+    support: <IconeSupport aria-hidden="true" />,
+    billing: <IconeFacture aria-hidden="true" />,
+    agency: <IconeEtoile aria-hidden="true" />,
+    vitrine: <IconeParametres aria-hidden="true" />,
+    announcements: <IconeSupport aria-hidden="true" />,
+    client_activity: <IconeUtilisateurs aria-hidden="true" />,
+    journal: <IconeDocumentation aria-hidden="true" />,
+    security: <IconeBouclier aria-hidden="true" />,
+    registre: <IconeCle aria-hidden="true" />,
+    propositions: <IconeDocumentation aria-hidden="true" />,
+    guide: <IconeAide aria-hidden="true" />,
+  };
+  return map[onglet] || <IconeMaison aria-hidden="true" />;
 }
-
-const SECTIONS_NAVIGATION: SectionNavigation[] = [
-  { id: "tableau-bord", label: "Tableau de bord", icone: <IconeMaison aria-hidden="true" />, onglet: "home", roles: ["owner", "administrator", "support", "developer", "accounting", "read_only"] },
-  { id: "sites", label: "Sites", icone: <IconeTableau aria-hidden="true" />, onglet: "sites", roles: ["owner", "administrator", "developer"] },
-  { id: "clients", label: "Clients", icone: <IconeUtilisateurs aria-hidden="true" />, onglet: "clients", roles: ["owner", "administrator", "accounting"] },
-  { id: "demandes", label: "Demandes", icone: <IconeEtoile aria-hidden="true" />, onglet: "support", roles: ["owner", "administrator", "support"] },
-  { id: "facturation", label: "Facturation", icone: <IconeFacture aria-hidden="true" />, onglet: "billing", roles: ["owner", "administrator", "accounting"] },
-  { id: "securite", label: "Sécurité", icone: <IconeBouclier aria-hidden="true" />, onglet: "security", roles: ["owner", "administrator"] },
-  { id: "developpement", label: "Développement", icone: <IconeCode aria-hidden="true" />, onglet: "development", roles: ["owner", "administrator", "developer"] },
-  { id: "configuration-agence", label: "Configuration agence", icone: <IconeParametres aria-hidden="true" />, onglet: "vitrine", roles: ["owner", "administrator"] },
-  { id: "registre-admins", label: "Registre administrateurs", icone: <IconeCle aria-hidden="true" />, onglet: "registre", roles: ["owner"] },
-];
 
 export function TopBar({
   utilisateur,
@@ -82,6 +91,7 @@ export function TopBar({
   surBasculerBarreLaterale,
   surNaviguer,
   barreLateraleOuverte = true,
+  etatFacturation = "configuree",
 }: TopBarProps) {
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
   const [rechercheValeur, setRechercheValeur] = useState("");
@@ -131,11 +141,21 @@ export function TopBar({
     }
   }, [rechercheValeur, surRecherche]);
 
-  const sectionsVisibles = SECTIONS_NAVIGATION.filter((s) =>
-    utilisateur ? s.roles.includes(utilisateur.role as NiveauAdministration) : false
-  );
-
   const estAdmin = utilisateur ? estAdministrateurPlateformeClient(utilisateur) : false;
+  const role = utilisateur?.role as NiveauAdministration | undefined;
+  const facturation = etatFacturation ?? "configuree";
+
+  const sectionsVisibles = useMemo(() => {
+    if (!role) return [];
+    const onglets = ongletsVisibles(facturation, role);
+    return onglets.map((onglet: { id: Tab; label: string }) => ({
+      id: onglet.id,
+      label: onglet.label,
+      icone: iconePourOnglet(onglet.id),
+      onglet: onglet.id,
+      roles: [role], // Pour compatibilité avec l'interface existante
+    }));
+  }, [role, facturation]);
 
   return (
     <>
@@ -424,8 +444,8 @@ export function TopBar({
         <PaletteCommandes
           ouverte={paletteCommandesOuverte}
           onFermer={() => setPaletteCommandesOuverte(false)}
-          sectionsNavigation={sectionsVisibles}
           utilisateur={utilisateur}
+          etatFacturation={etatFacturation}
         />
       )}
     </>
